@@ -63,11 +63,12 @@ stage=inputs
 if [[ "$mode" == frames ]]; then
     [[ "${VT_IOS_FRAME_MODE-}" =~ ^(timing|screen|diagnostic|stream-profile|stream-input|stream-abc|listener-regression|listener-acceptance|tail-c|tail-native-c|tail-product-c|tail-product-abc)$ && "${PAIR-}" =~ ^[1-5]$ ]]
     if [[ "$VT_IOS_FRAME_MODE" == stream-* ]]; then
-        [[ "${FIRST-}" =~ ^After@[0-9]+$ ]]
         if [[ "$VT_IOS_FRAME_MODE" == stream-abc ]]; then
-            [[ "${VT_IOS_C_ONLY-}" == 0 && "${SECOND-}" =~ ^StreamTrial@[0-9]+$ ]]
+            [[ "${VT_IOS_C_ONLY-}" == 0 && "${FIRST-}" =~ ^(After|M2)@[0-9]+$ ]]
+            [[ -z "${SECOND-}" || ( "${FIRST-}" =~ ^After@ && "${SECOND-}" =~ ^StreamTrial@[0-9]+$ ) ||
+                ( "${FIRST-}" =~ ^M2@ && "${SECOND-}" =~ ^After@[0-9]+$ && "${FIRST#*@}" != "${SECOND#*@}" ) ]]
         else
-            [[ "${VT_IOS_C_ONLY-}" == 1 && ( -z "${SECOND-}" || "${SECOND-}" =~ ^StreamTrial@[0-9]+$ ) ]]
+            [[ "${FIRST-}" =~ ^After@[0-9]+$ && "${VT_IOS_C_ONLY-}" == 1 && ( -z "${SECOND-}" || "${SECOND-}" =~ ^StreamTrial@[0-9]+$ ) ]]
         fi
     elif [[ "$VT_IOS_FRAME_MODE" == listener-regression || "$VT_IOS_FRAME_MODE" == listener-acceptance || "$VT_IOS_FRAME_MODE" == tail-c ]]; then
         [[ "${FIRST-}" =~ ^(M2|ListenerFix)@[0-9]+$ && "${SECOND-}" =~ ^(M2|ListenerFix)@[0-9]+$ ]]

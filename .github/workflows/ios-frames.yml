@@ -2,6 +2,11 @@ name: iOS C stream comparison
 on:
   workflow_dispatch:
     inputs:
+      simulator:
+        description: iOS Simulator target
+        type: choice
+        options: [iphone17, iphone-x]
+        default: iphone17
       first:
         description: First product and same-repository build run, such as M2@12345
         type: string
@@ -27,12 +32,14 @@ permissions:
 jobs:
   compare:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: xcode-27
+    runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_16.4.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
     strategy:
       fail-fast: false
       matrix:
-        pair: ${{ fromJSON(inputs.mode == 'timing' && '[1,2,3,4,5]' || (inputs.mode == 'screen' || inputs.mode == 'stream-abc' || inputs.mode == 'tail-c' || inputs.mode == 'tail-product-c' || inputs.mode == 'tail-product-abc') && '[1,2]' || '[1]') }}
+        pair: ${{ fromJSON(inputs.mode == 'timing' && '[1,2,3,4,5]' || (inputs.mode == 'screen' || (inputs.mode == 'stream-abc' && inputs.second != '') || inputs.mode == 'tail-c' || inputs.mode == 'tail-product-c' || inputs.mode == 'tail-product-abc') && '[1,2]' || '[1]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,9 +47,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Install Apple iOS 16.4 simulator runtime
+        if: inputs.simulator == 'iphone-x'
+        run: bash bench-m2/public-ci/install-ios16.sh
       - name: Compare paired simulations
         env:
-          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+          VT_IOS_SIM_DEVICE: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimDeviceType.iPhone-X' || 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' }}
+          VT_IOS_SIM_RUNTIME: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimRuntime.iOS-16-4' || 'com.apple.CoreSimulator.SimRuntime.iOS-27-2' }}
           FIRST: ${{ inputs.first }}
           SECOND: ${{ inputs.second }}
           PAIR: ${{ matrix.pair }}
