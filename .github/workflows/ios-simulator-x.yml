@@ -1,7 +1,7 @@
-name: iPhone X Simulator
+name: iOS 16.4 WebCore symbols
 on:
   push:
-    branches: [experiment/ios16-simulator]
+    branches: [experiment/ios16-webcore-symbols]
     paths: [.github/workflows/ios-simulator-x.yml]
   workflow_dispatch:
 
@@ -28,10 +28,207 @@ jobs:
             fi
           fi
           xcrun simctl list runtimes
-      - name: Boot iPhone X and launch Settings
+      - name: Boot iPhone X
         run: |
           set -euo pipefail
           device=$(xcrun simctl create Veridis-iPhone-X com.apple.CoreSimulator.SimDeviceType.iPhone-X com.apple.CoreSimulator.SimRuntime.iOS-16-4)
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
-          xcrun simctl launch "$device" com.apple.Preferences
+          printf 'SIMULATOR_UDID=%s\n' "$device" >> "$GITHUB_ENV"
+      - name: Resolve the WebCore offsets in the Apple runtime
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=next(x for x in json.load(sys.stdin)["runtimes"] if x["identifier"].endswith(".iOS-16-4")); assert r["buildversion"] == "20E247", r["buildversion"]'
+          cat > "$RUNNER_TEMP/webcore-symbols.cpp" <<'CPP'
+          #include <cstdio>
+          #include <cstdlib>
+          #include <cstring>
+          #include <cxxabi.h>
+          #include <dlfcn.h>
+          #include <mach-o/dyld.h>
+          #include <mach-o/loader.h>
+          #include <mach-o/nlist.h>
+          #include <mach/vm_prot.h>
+          #include <cstdint>
+
+          static const uint64_t offsets[] = {
+              273216, 34921376, 12158948, 35039928, 35033968, 35113628, 35106944, 35558860, 35182124
+          };
+
+          static const char *symbolName(const char *name, char **owned) {
+              if (!name) return "-";
+              if (name[0] == '_' && name[1] == '_' && name[2] == 'Z') ++name;
+              if (name[0] == '_' && name[1] == 'Z') *owned = abi::__cxa_demangle(name, nullptr, nullptr, nullptr);
+              return *owned ? *owned : name;
+          }
+
+          int main() {
+              dlopen("/System/Library/Frameworks/WebKit.framework/WebKit", RTLD_LAZY | RTLD_LOCAL);
+              dlopen("/System/Library/PrivateFrameworks/WebCore.framework/WebCore", RTLD_LAZY | RTLD_LOCAL);
+              unsigned i = 0;
+              for (; i < _dyld_image_count(); ++i) {
+                  const char *path = _dyld_get_image_name(i);
+                  const char *tail = path ? std::strrchr(path, '/') : nullptr;
+                  if (tail && !std::strcmp(tail, "/WebCore")) break;
+              }
+              if (i == _dyld_image_count()) {
+                  std::fprintf(stderr, "WebCore is unavailable: %s\n", dlerror());
+                  return 2;
+              }
+              auto *header = reinterpret_cast<const mach_header_64 *>(_dyld_get_image_header(i));
+              if (!header || header->magic != MH_MAGIC_64 || header->cputype != CPU_TYPE_ARM64) return 3;
+              const auto slide = _dyld_get_image_vmaddr_slide(i);
+              const auto base = reinterpret_cast<uintptr_t>(header);
+              const segment_command_64 *linkedit = nullptr;
+              const segment_command_64 *executable = nullptr;
+              const linkedit_data_command *starts = nullptr;
+              const symtab_command *table = nullptr;
+              const uuid_command *uuid = nullptr;
+              for (auto *c = reinterpret_cast<const load_command *>(header + 1), *end = c;
+                   c < reinterpret_cast<const load_command *>(reinterpret_cast<const char *>(end) + header->sizeofcmds);
+                   c = reinterpret_cast<const load_command *>(reinterpret_cast<const char *>(c) + c->cmdsize)) {
+                  if (c->cmd == LC_SEGMENT_64) {
+                      auto *seg = reinterpret_cast<const segment_command_64 *>(c);
+                      if (!std::strcmp(seg->segname, SEG_LINKEDIT)) linkedit = seg;
+                      if ((seg->initprot & VM_PROT_EXECUTE) && (!executable || seg->vmsize > executable->vmsize)) executable = seg;
+                  } else if (c->cmd == LC_FUNCTION_STARTS) starts = reinterpret_cast<const linkedit_data_command *>(c);
+                  else if (c->cmd == LC_SYMTAB) table = reinterpret_cast<const symtab_command *>(c);
+                  else if (c->cmd == LC_UUID) uuid = reinterpret_cast<const uuid_command *>(c);
+              }
+              if (!linkedit || !uuid || !executable) return 4;
+              const auto data = linkedit->vmaddr + slide - linkedit->fileoff;
+              const auto inLinkedit = [&](uint64_t offset, uint64_t size) {
+                  return offset >= linkedit->fileoff && offset - linkedit->fileoff <= linkedit->filesize &&
+                         size <= linkedit->filesize - (offset - linkedit->fileoff);
+              };
+              std::printf("image\t%s\t%llx\t", _dyld_get_image_name(i), static_cast<unsigned long long>(base - slide));
+              for (auto b : uuid->uuid) std::printf("%02x", b);
+              std::printf("\t%s\n", std::getenv("SIMULATOR_ROOT") ? std::getenv("SIMULATOR_ROOT") : "-");
+              for (const auto offset : offsets) {
+                  if (base + offset < executable->vmaddr + slide ||
+                      base + offset >= executable->vmaddr + slide + executable->vmsize) {
+                      std::printf("frame\t%llu\t0\t-\t0\toutside executable segment\n", static_cast<unsigned long long>(offset));
+                      continue;
+                  }
+                  uint64_t function = 0;
+                  if (starts && inLinkedit(starts->dataoff, starts->datasize)) {
+                      const auto *p = reinterpret_cast<const uint8_t *>(data + starts->dataoff);
+                      const auto *end = p + starts->datasize;
+                      while (p < end) {
+                          uint64_t delta = 0;
+                          unsigned bit = 0;
+                          uint8_t b;
+                          do {
+                              if (p == end || bit >= 64) return 5;
+                              b = *p++;
+                              delta |= static_cast<uint64_t>(b & 127) << bit;
+                              bit += 7;
+                          } while (b & 128);
+                          if (!delta || delta > offset - function) break;
+                          function += delta;
+                      }
+                  }
+                  const char *exact = nullptr;
+                  if (table && function && inLinkedit(table->symoff, uint64_t(table->nsyms) * sizeof(nlist_64)) &&
+                      inLinkedit(table->stroff, table->strsize)) {
+                      const auto *sym = reinterpret_cast<const nlist_64 *>(data + table->symoff);
+                      const auto *strings = reinterpret_cast<const char *>(data + table->stroff);
+                      for (unsigned j = 0; j < table->nsyms; ++j) {
+                          const auto index = sym[j].n_un.n_strx;
+                          if ((sym[j].n_type & (N_STAB | N_TYPE)) == N_SECT && index && index < table->strsize &&
+                              sym[j].n_value + slide == base + function && std::memchr(strings + index, 0, table->strsize - index)) {
+                              exact = strings + index;
+                              break;
+                          }
+                      }
+                  }
+                  Dl_info info{};
+                  dladdr(reinterpret_cast<const void *>(base + offset), &info);
+                  const auto nearest = reinterpret_cast<uintptr_t>(info.dli_saddr);
+                  if (!exact && function && nearest == base + function) exact = info.dli_sname;
+                  char *exactName = nullptr, *nearestName = nullptr;
+                  std::printf("frame\t%llu\t%llu\t%s\t%llu\t%s\n",
+                      static_cast<unsigned long long>(offset), static_cast<unsigned long long>(function),
+                      symbolName(exact, &exactName), static_cast<unsigned long long>(nearest >= base ? nearest - base : 0),
+                      symbolName(info.dli_sname, &nearestName));
+                  std::free(exactName);
+                  std::free(nearestName);
+              }
+          }
+          CPP
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          xcrun --sdk iphonesimulator clang++ -target arm64-apple-ios16.4-simulator -isysroot "$sdk" -std=c++17 -O2 \
+            "$RUNNER_TEMP/webcore-symbols.cpp" -o "$RUNNER_TEMP/webcore-symbols"
+          codesign --force --sign - "$RUNNER_TEMP/webcore-symbols"
+          xcrun simctl spawn "$SIMULATOR_UDID" "$RUNNER_TEMP/webcore-symbols" | tee "$RUNNER_TEMP/webcore-symbols.tsv"
+          python3 - "$RUNNER_TEMP/webcore-symbols.tsv" "$SIMULATOR_UDID" <<'PY'
+          from pathlib import Path
+          import json, os, re, subprocess, sys
+
+          def command(args, timeout=45):
+              try:
+                  proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=True)
+                  return proc.stdout.strip()
+              except (OSError, subprocess.SubprocessError):
+                  return ''
+
+          lines = [line.split('\t') for line in Path(sys.argv[1]).read_text().splitlines()]
+          (_, name, preferred, uuid, root), = [row for row in lines if row[0] == 'image']
+          frames = [row for row in lines if row[0] == 'frame']
+          assert len(frames) == 9
+          pending = [int(row[1]) for row in frames if row[3] == '-']
+          if not pending:
+              print('Every offset has an exact symbol at its containing function start.')
+              sys.exit(0)
+
+          runtimes = json.loads(command(['xcrun', 'simctl', 'list', 'runtimes', '-j']))['runtimes']
+          runtime = next(item for item in runtimes if item['identifier'].endswith('.iOS-16-4') and item['buildversion'] == '20E247')
+          roots = [Path(value) for value in (root, runtime.get('runtimeRoot'),
+                   str(Path(runtime.get('bundlePath', '/')) / 'Contents/Resources/RuntimeRoot')) if value and value != '-']
+          binary_paths = [base / name.lstrip('/') for base in roots]
+
+          def verified_binary():
+              for binary in binary_paths:
+                  if not binary.is_file():
+                      continue
+                  ids = command(['xcrun', 'dwarfdump', '--uuid', str(binary)])
+                  if any(uuid in line.replace('-', '').lower() and '(arm64)' in line for line in ids.splitlines()):
+                      return binary
+              return None
+
+          def resolve(binary):
+              if not binary or not pending:
+                  return
+              addresses = [hex(int(preferred, 16) + offset) for offset in pending]
+              results = command(['xcrun', 'atos', '-arch', 'arm64', '-o', str(binary), '-l', hex(int(preferred, 16)), *addresses]).splitlines()
+              print(f'Apple atos on UUID-matched WebCore {uuid}:')
+              resolved = []
+              for offset, result in zip(pending, results):
+                  print(f'atos\t{offset}\t{result}')
+                  if not re.match(r'^0x[0-9a-fA-F]+(?:\s|$)', result):
+                      resolved.append(offset)
+              pending[:] = [offset for offset in pending if offset not in resolved]
+
+          resolve(verified_binary())
+          if pending:
+              tool = command(['xcrun', '--find', 'dyld_shared_cache_util'])
+              system_tool = Path('/usr/bin/dyld_shared_cache_util')
+              tool = tool or (str(system_tool) if system_tool.is_file() else '')
+              locations = [p / 'System/Library/dyld' for p in roots] + [
+                  Path('/Library/Developer/CoreSimulator/Caches/dyld'),
+                  Path.home() / 'Library/Developer/CoreSimulator/Caches/dyld',
+              ]
+              caches = sorted({cache.resolve() for folder in locations if folder.is_dir()
+                               for cache in folder.rglob('dyld_shared_cache_arm64')
+                               if '20E247' in str(cache) or any(cache.is_relative_to(base / 'System/Library/dyld') for base in roots)})
+              print(f'Apple dyld cache extractor available: {bool(tool)}; matching cache candidates: {len(caches)}')
+              for i, cache in enumerate(caches[:2] if tool else []):
+                  destination = Path(os.environ['RUNNER_TEMP']) / f'webcore-cache-{i}'
+                  destination.mkdir(exist_ok=True)
+                  command([tool, '-extract', str(destination), str(cache)], timeout=90)
+                  binary_paths.insert(0, destination / name.lstrip('/'))
+                  resolve(verified_binary())
+                  if not pending:
+                      break
+              print(f'Unresolved after Apple tools: {pending}')
+          PY
