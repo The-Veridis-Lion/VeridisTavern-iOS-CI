@@ -52,7 +52,7 @@ jobs:
           #include <cstdint>
 
           static const uint64_t offsets[] = {
-              273216, 34921376, 12158948, 35039928, 35033968, 35113628, 35106944, 35558860, 35182124
+              273216, 12643924, 35039928, 35034164, 35113628, 35106944, 20902116, 21184424, 21558436
           };
 
           static const char *symbolName(const char *name, char **owned) {
