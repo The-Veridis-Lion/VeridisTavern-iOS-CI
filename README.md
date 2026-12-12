@@ -6,7 +6,7 @@ This fork packages iOS Simulator builds of [TauriTavern at commit `039a2784`](ht
 | --- | --- | --- |
 | [M1](patches/M1.patch) | Chat targeting, settings persistence, and request handling | `7b4b882dd47e5441b7171e82cee051f573e86d3b4d917db3c95d997dadd605a9` |
 | [M2](patches/M2.patch) | M1 plus native persistence of the selected character chat | `b86beb0840dbb77561ae38309942daf55d303f8634beab380f09ea8e01e35af0` |
-| [After](patches/After.patch) | M2 with the iOS notification lookup moved to a blocking worker and a transparent SVG shadow for iOS 16.4 | `40b994b9de374388378d109295df2f377174d49bb822f927ed53183ecc84ad41` |
+| [After](patches/After.patch) | Simulator diagnostic only. Compare worker and UI clocks during one stream on the iOS comparison build | `037d703357f00f94e2b764828721355f5c4aa9c4838ad615147c2e9add4fcaaa` |
 
 In GitHub Actions, run **iOS Simulator build** and choose a variant. **M2** is the default. **After** is the iOS comparison build and retains M2's streaming and Markdown behavior. The workflow uses GitHub's standard `xcode-27` arm64 runner with Xcode 27.2. The artifact `<variant>-iOS-Simulator` contains an unsigned arm64 Simulator application with the frontend bundled. It can be installed on an iOS Simulator on Apple silicon.
 
