@@ -1613,3 +1613,73 @@ diff --git a/src/scripts/extensions/agent-system/style.css b/src/scripts/extensi
      transition: filter var(--ttas-transition), transform var(--ttas-transition);
  }
  
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4398,6 +4398,39 @@
+     return splitExamples;
+ }
+ 
++/**
++ * A long user turn can fill hundreds of screens. Let WebKit skip its offscreen
++ * paragraphs while the reply changes, retaining the actual laid-out heights.
++ * @param {number} messageId Assistant row receiving the stream.
++ * @returns {(() => void) | undefined}
++ */
++function skipOffscreenUserParagraphs(messageId) {
++    if (!chat[messageId - 1]?.is_user || document.hidden
++        || !CSS.supports('content-visibility', 'auto')
++        || !CSS.supports('contain-intrinsic-block-size', 'auto 100px')) return;
++
++    const body = chatSurface.getMessageElement(messageId - 1)?.querySelector('.mes_text');
++    if (!body || body.childElementCount < 80) return;
++    const paragraphs = Array.from(body.querySelectorAll(':scope > p'))
++        .filter(p => !p.matches('[style], [contenteditable], [tabindex]') &&
++            !p.querySelector(':not(br, q, em, strong, b, i), [style], [contenteditable], [tabindex]'));
++    if (paragraphs.length < 80) return;
++
++    // Read every height before changing styles so the loop does not force a layout per paragraph.
++    const heights = paragraphs.map(p => getComputedStyle(p).height);
++    if (!heights.every(h => h.endsWith('px') && parseFloat(h) > 0)) return;
++    paragraphs.forEach((p, index) => {
++        p.style.containIntrinsicBlockSize = 'auto ' + heights[index];
++        p.style.contentVisibility = 'auto';
++    });
++
++    return () => paragraphs.forEach((p, index) => {
++        if (p.style.contentVisibility === 'auto') p.style.removeProperty('content-visibility');
++        if (p.style.containIntrinsicBlockSize === 'auto ' + heights[index]) p.style.removeProperty('contain-intrinsic-block-size');
++        if (!p.style.length) p.removeAttribute('style');
++    });
++}
++
+ export function isStreamingEnabled() {
+     return (
+         (main_api == 'openai' &&
+@@ -4769,6 +4802,7 @@
+         const isContinue = this.type == 'continue';
+         this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
+ 
++        let restoreParagraphs;
+         try {
+             const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
+             const sw = new Stopwatch(getStreamingRenderInterval({
+@@ -4801,6 +4835,9 @@
+                 this.requestContext = state?.requestContext ?? null;
+                 this.promptCache = getPromptCacheUsage(state?.usage);
+                 await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
++                if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
++                    restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
++                }
+                 sw.interval = getStreamingRenderInterval({
+                     configuredFps: streamingFps,
+                     hidden: document.hidden,
+@@ -4816,6 +4853,8 @@
+                 await this.onErrorStreaming();
+             }
+             return this.result;
++        } finally {
++            restoreParagraphs?.();
+         }
+ 
+         this.isFinished = true;
