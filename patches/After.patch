@@ -1613,3 +1613,69 @@ diff --git a/src/scripts/extensions/agent-system/style.css b/src/scripts/extensi
      transition: filter var(--ttas-transition), transform var(--ttas-transition);
  }
  
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4769,7 +4769,27 @@
+         const isContinue = this.type == 'continue';
+         this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
+ 
++        // Give the editor or history scroll a chance to paint before the next full preview.
++        // A held preview never blocks chunk delivery, provider state or extension token events.
++        const inputPriority = hostPlatform() === 'ios' && this.type === 'normal' ? new AbortController() : null;
++        let previewFrame = null;
++        let unpaintedPreview = false;
+         try {
++            if (inputPriority) {
++                const yieldToInput = () => {
++                    if (previewFrame !== null || document.hidden) return;
++                    previewFrame = requestAnimationFrame(() => {
++                        previewFrame = requestAnimationFrame(() => { previewFrame = null; });
++                    });
++                };
++                const options = { passive: true, signal: inputPriority.signal };
++                this.sendTextarea.addEventListener('beforeinput', yieldToInput, options);
++                chatElement[0].addEventListener('touchmove', yieldToInput, options);
++                chatElement[0].addEventListener('scroll', () => {
++                    if (scrollLock) yieldToInput();
++                }, options);
++            }
++
+             const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
+             const sw = new Stopwatch(getStreamingRenderInterval({
+                 configuredFps: streamingFps,
+@@ -4805,7 +4825,14 @@
+                     configuredFps: streamingFps,
+                     hidden: document.hidden,
+                 });
+-                await sw.tick(async () => await this.onProgressStreaming(this.messageId, this.continueMessage + text));
++                if (previewFrame !== null && !document.hidden) {
++                    unpaintedPreview = true;
++                    continue;
++                }
++                await sw.tick(async () => {
++                    unpaintedPreview = false;
++                    await this.onProgressStreaming(this.messageId, this.continueMessage + text);
++                });
+             }
+             const seconds = (timestamps[timestamps.length - 1] - timestamps[0]) / 1000;
+             console.warn(`Stream stats: ${timestamps.length} tokens, ${seconds.toFixed(2)} seconds, rate: ${Number(timestamps.length / seconds).toFixed(2)} TPS`);
+@@ -4813,9 +4840,17 @@
+             // in the case of a self-inflicted abort, we have already cleaned up
+             if (!this.isFinished) {
+                 console.error(err);
+-                await this.onErrorStreaming();
++                try {
++                    // A failed stream has no final onProgressStreaming call to commit the partial reply.
++                    if (unpaintedPreview) await this.onProgressStreaming(this.messageId, this.continueMessage + this.result);
++                } finally {
++                    await this.onErrorStreaming();
++                }
+             }
+             return this.result;
++        } finally {
++            inputPriority?.abort();
++            if (previewFrame !== null) cancelAnimationFrame(previewFrame);
+         }
+ 
+         this.isFinished = true;
