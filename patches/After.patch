@@ -1573,14 +1573,13 @@ index ceab111aefd84be5f0ccd14f23ce67f42089576b..1feec54d3ed51d3ca1ed150d8a4c86ea
      await reset('character');
      await openExplicit('target-chat');
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 3a02cabcc4c229fe1daec0a1f4a8b30b5a3868ae..6860f91599df9650a2303ed7d0e753cf1d354a8f 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -8,6 +8,7 @@ overrides:
    lodash-es: 4.18.1
  
  patchedDependencies:
-+  showdown@2.1.0: d71604cdc9326f918192eaee21de84bbcfb0f75ec6f73f4dfad50106ac524d34
++  showdown@2.1.0: 8762c1a9971d3ab4b62609259ac47dd417ace24caaf98ae6b8e41d16fd26b2eb
    style-mod@4.1.3: d084c85302b981e803483ab3d52c410b7096207c020df42692db46e7d1b70eb7
  
  importers:
@@ -1589,7 +1588,7 @@ index 3a02cabcc4c229fe1daec0a1f4a8b30b5a3868ae..6860f91599df9650a2303ed7d0e753cf
        showdown:
          specifier: ^2.1.0
 -        version: 2.1.0
-+        version: 2.1.0(patch_hash=d71604cdc9326f918192eaee21de84bbcfb0f75ec6f73f4dfad50106ac524d34)
++        version: 2.1.0(patch_hash=8762c1a9971d3ab4b62609259ac47dd417ace24caaf98ae6b8e41d16fd26b2eb)
        yaml:
          specifier: ^2.8.3
          version: 2.8.3
@@ -1598,7 +1597,7 @@ index 3a02cabcc4c229fe1daec0a1f4a8b30b5a3868ae..6860f91599df9650a2303ed7d0e753cf
    shebang-regex@3.0.0: {}
  
 -  showdown@2.1.0:
-+  showdown@2.1.0(patch_hash=d71604cdc9326f918192eaee21de84bbcfb0f75ec6f73f4dfad50106ac524d34):
++  showdown@2.1.0(patch_hash=8762c1a9971d3ab4b62609259ac47dd417ace24caaf98ae6b8e41d16fd26b2eb):
      dependencies:
        commander: 9.5.0
  
@@ -1614,34 +1613,86 @@ index 2c120dd446069768722c53cc607bf04c18b4939f..5b1acff82eb8c71d9c379e352df57b18
    style-mod@4.1.3: patches/style-mod@4.1.3.patch
 diff --git a/patches/showdown@2.1.0.patch b/patches/showdown@2.1.0.patch
 new file mode 100644
-index 0000000000000000000000000000000000000000..c00b3f76cbac0c36e86af86b30ea66f85750f7d0
+index 0000000000000000000000000000000000000000..f7c967228afd07a3133b4ff63008fe633eefcdf4
 --- /dev/null
 +++ b/patches/showdown@2.1.0.patch
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,79 @@
 +diff --git a/dist/showdown.js b/dist/showdown.js
-+index 0607f73f771ce754b0283156ea49cd9fcc363918..5f5a5730024c06dbf117f050325247b73a8d0650 100644
++index 0607f73f771ce754b0283156ea49cd9fcc363918..c16ff4b84c3594d68b99aa14ef40060a638d7ef1 100644
 +--- a/dist/showdown.js
 ++++ b/dist/showdown.js
-+@@ -3519,8 +3519,20 @@
-+     });
++@@ -3462,6 +3462,45 @@ showdown.subParser('hashElement', function (text, options, globals) {
++   };
++ });
++ 
+++function hashHTMLBlocksTagFilter(showdown) {
+++  // Skip only failed searches that would call the stock, synchronous helpers.
+++  // Inspect descriptors to avoid calling a helper accessor one extra time.
+++  var descriptor = Object.getOwnPropertyDescriptor,
+++      helper = showdown.helper,
+++      names = ['regexIndexOf', 'isString', 'splitAtIndex', 'replaceRecursiveRegExp', 'isFunction'],
+++      original = names.map(function (name) { return helper[name]; });
+++
+++  function isStock() {
+++    var object = descriptor(showdown, 'helper');
+++    return object && object.value === helper && names.every(function (name, index) {
+++      var property = descriptor(helper, name);
+++      return property && property.value === original[index];
+++    });
+++  }
+++
+++  function scan(text) {
+++    if (typeof text !== 'string' || !isStock()) return null;
+++    var tags = Object.create(null);
+++    // A preceding replacement can expose an opener at the start of a line.
+++    // Scan anywhere for the complete ASCII word after '<', like the \b in /im.
+++    // String operations also leave the RegExp legacy captures untouched.
+++    for (var angle = text.indexOf('<'); angle !== -1; angle = text.indexOf('<', angle + 1)) {
+++      var end = angle + 1;
+++      while (end < text.length) {
+++        var char = text.charCodeAt(end), lower = char | 32;
+++        if (!(lower >= 97 && lower <= 122 || char >= 48 && char <= 57 || char === 95)) break;
+++        ++end;
+++      }
+++      if (end !== angle + 1) tags[text.slice(angle + 1, end).toLowerCase()] = true;
+++    }
+++    return tags;
+++  }
+++
+++  return { scan: scan, isStock: isStock };
+++}
+++
+++var hashHTMLBlockTags = hashHTMLBlocksTagFilter(showdown);
+++
++ showdown.subParser('hashHTMLBlocks', function (text, options, globals) {
++   'use strict';
++   text = globals.converter._dispatch('hashHTMLBlocks.before', text, options, globals);
++@@ -3507,6 +3546,8 @@ showdown.subParser('hashHTMLBlocks', function (text, options, globals) {
++         // check if this html element is marked as markdown
++         // if so, it's contents should be parsed as markdown
++         if (left.search(/\bmarkdown\b/) !== -1) {
+++          // Recursive converters can run listeners that change the helpers.
+++          possibleTags = null;
++           txt = left + globals.converter.makeHtml(match) + right;
++         }
++         return '\n\n¨K' + (globals.gHtmlBlocks.push(txt) - 1) + 'K\n\n';
++@@ -3520,7 +3561,11 @@ showdown.subParser('hashHTMLBlocks', function (text, options, globals) {
 +   }
 + 
-+-  // hash HTML Blocks
-+-  for (var i = 0; i < blockTags.length; ++i) {
-++  // A block opener may follow up to three ASCII spaces from a line start.
-++  var hasBlockOpener = typeof text !== 'string';
-++  for (var angle = hasBlockOpener ? -1 : text.indexOf('<'); angle !== -1; angle = text.indexOf('<', angle + 1)) {
-++    var before = angle - 1;
-++    while (before >= 0 && angle - before <= 3 && text.charCodeAt(before) === 32) {
-++      --before;
++   // hash HTML Blocks
+++  var possibleTags = hashHTMLBlockTags.scan(text);
++   for (var i = 0; i < blockTags.length; ++i) {
+++    if (possibleTags && !possibleTags[blockTags[i]]) {
+++      continue;
 ++    }
-++    var char = text.charCodeAt(before);
-++    if (before < 0 || char === 10 || char === 13 || char === 0x2028 || char === 0x2029) {
-++      hasBlockOpener = true;
-++      break;
-++    }
-++  }
-++  for (var i = 0; hasBlockOpener && i < blockTags.length; ++i) {
 + 
 +     var opTagPos,
 +         rgx1     = new RegExp('^ {0,3}(<' + blockTags[i] + '\\b[^>]*>)', 'im'),
++@@ -3538,6 +3583,7 @@ showdown.subParser('hashHTMLBlocks', function (text, options, globals) {
++           newSubText1 = showdown.helper.replaceRecursiveRegExp(subTexts[1], repFunc, patLeft, patRight, 'im');
++ 
++       // prevent an infinite loop
+++      if (possibleTags && !hashHTMLBlockTags.isStock()) possibleTags = null;
++       if (newSubText1 === subTexts[1]) {
++         break;
++       }
