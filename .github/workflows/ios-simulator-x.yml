@@ -1,0 +1,37 @@
+name: iPhone X Simulator
+on:
+  push:
+    branches: [experiment/ios16-simulator]
+    paths: [.github/workflows/ios-simulator-x.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  boot:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - name: Install the iOS 16.4 runtime from Apple
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          if ! xcrun simctl list runtimes available | grep -Fq 'com.apple.CoreSimulator.SimRuntime.iOS-16-4'; then
+            if ! xcodebuild -downloadPlatform iOS -buildVersion 16.4; then
+              image="$RUNNER_TEMP/iOS_16.4_Simulator_Runtime.dmg"
+              curl --fail --location --silent --show-error --max-time 540 \
+                'https://download.developer.apple.com/Developer_Tools/iOS_16.4_Simulator_Runtime/iOS_16.4_Simulator_Runtime.dmg' -o "$image"
+              hdiutil imageinfo "$image" >/dev/null
+              xcrun simctl runtime add "$image"
+            fi
+          fi
+          xcrun simctl list runtimes
+      - name: Boot iPhone X and launch Settings
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl create Veridis-iPhone-X com.apple.CoreSimulator.SimDeviceType.iPhone-X com.apple.CoreSimulator.SimRuntime.iOS-16-4)
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl launch "$device" com.apple.Preferences
