@@ -67,6 +67,8 @@ if [[ "$mode" == frames ]]; then
             [[ "${VT_IOS_C_ONLY-}" == 0 && "${FIRST-}" =~ ^(After|M2)@[0-9]+$ ]]
             [[ -z "${SECOND-}" || ( "${FIRST-}" =~ ^After@ && "${SECOND-}" =~ ^StreamTrial@[0-9]+$ ) ||
                 ( "${FIRST-}" =~ ^M2@ && "${SECOND-}" =~ ^After@[0-9]+$ && "${FIRST#*@}" != "${SECOND#*@}" ) ]]
+        elif [[ "$VT_IOS_FRAME_MODE" == stream-profile && "${FIRST-}" =~ ^M2@[0-9]+$ ]]; then
+            [[ "${VT_IOS_C_ONLY-}" == 1 && "${SECOND-}" =~ ^After@[0-9]+$ && "${FIRST#*@}" != "${SECOND#*@}" ]]
         else
             [[ "${FIRST-}" =~ ^After@[0-9]+$ && "${VT_IOS_C_ONLY-}" == 1 && ( -z "${SECOND-}" || "${SECOND-}" =~ ^StreamTrial@[0-9]+$ ) ]]
         fi
