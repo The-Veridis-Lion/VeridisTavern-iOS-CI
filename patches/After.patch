@@ -1782,3 +1782,38 @@ diff --git a/src/scripts/openai.js b/src/scripts/openai.js
          }
      };
  
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -1522,6 +1522,23 @@
+     return normalizeChatFileName(latest.file_name);
+ }
+ 
++// JS-Slash-Runner normally retires character frames on CHAT_CHANGED. That event
++// runs after the next chat is populated, so the outgoing card could still write
++// into the new chat during its initial render.
++function retireOutgoingCharacterScripts(nextAvatar) {
++    const current = characters[this_chid];
++    if (hostPlatform() !== 'ios' || !current || current.avatar === nextAvatar) return;
++    const trees = globalThis.TavernHelper?.getScriptTrees?.({ type: 'character' });
++    if (!Array.isArray(trees)) return;
++
++    for (const item of trees) {
++        for (const script of item.type === 'folder' ? item.scripts : [item]) {
++            const frame = document.getElementById(`TH-script--${script.name}--${script.id}`);
++            if (frame instanceof HTMLIFrameElement) frame.remove();
++        }
++    }
++}
++
+ /**
+  * Switches the currently selected character to the one with the given ID. (character index, not the character key!)
+  *
+@@ -1552,6 +1569,7 @@
+         if (!is_send_press) {
+             const chatFiles = chatFile === undefined ? await listPersistedCharacterChats(avatar, { simple: true }) : [];
+             const allowNewChat = chatFile === undefined && chatFiles.length === 0;
++            retireOutgoingCharacterScripts(avatar);
+             setCharacterId(undefined);
+             setCharacterName('');
+             resetSelectedGroup();

@@ -6,7 +6,7 @@ This fork packages iOS Simulator builds of [TauriTavern at commit `039a2784`](ht
 | --- | --- | --- |
 | [M1](patches/M1.patch) | Chat targeting, settings persistence, and request handling | `7b4b882dd47e5441b7171e82cee051f573e86d3b4d917db3c95d997dadd605a9` |
 | [M2](patches/M2.patch) | M1 plus native persistence of the selected character chat | `b86beb0840dbb77561ae38309942daf55d303f8634beab380f09ea8e01e35af0` |
-| [After](patches/After.patch) | iOS comparison build plus measured offscreen paragraph sizing on long user turns during normal streams with explicit indicator shadow colors. Only prime System speech when the provider is active and TTS is enabled. Let Prompt Manager wait for generation to finish before starting a preview. | `5d0499f3928ecc45bb9deef5213b73787b3673d8c8dc9fb8069c76dee2bca654` |
+| [After](patches/After.patch) | iOS comparison build plus measured offscreen paragraph sizing on long user turns during normal streams with explicit indicator shadow colors. Only prime System speech when the provider is active and TTS is enabled. Let Prompt Manager wait for generation to finish before starting a preview. Retire outgoing character script frames before switching cards. | `e9b2781144079f12c279fcf9e34af3fca59f72972f729b92456ab8ac4573b3a3` |
 
 In GitHub Actions, run **iOS Simulator build** and choose a variant. **M2** is the default. **After** is the iOS comparison build and retains M2's streaming and Markdown behavior. The workflow uses GitHub's standard `xcode-27` arm64 runner with Xcode 27.2. The artifact `<variant>-iOS-Simulator` contains an unsigned arm64 Simulator application with the frontend bundled. It can be installed on an iOS Simulator on Apple silicon.
 
