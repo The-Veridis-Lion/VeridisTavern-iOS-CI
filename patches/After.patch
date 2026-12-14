@@ -1736,3 +1736,22 @@ diff --git a/src/scripts/extensions/agent-system/style.css b/src/scripts/extensi
  }
  
  .ttas-run-panel.is-collapsed .ttas-run-orb::after,
+diff --git a/src/scripts/extensions/tts/system.js b/src/scripts/extensions/tts/system.js
+--- a/src/scripts/extensions/tts/system.js
++++ b/src/scripts/extensions/tts/system.js
+@@ -1,3 +1,4 @@
++import { extension_settings } from '../../extensions.js';
+ import { isMobile } from '../../RossAscends-mods.js';
+ import { getPreviewString } from './index.js';
+ import { saveTtsProviderSettings } from './index.js';
+@@ -159,7 +160,9 @@
+             let hasEnabledVoice = false;
+ 
+             document.addEventListener('click', () => {
+-                if (hasEnabledVoice) {
++                // A silent utterance still loads iOS speech frameworks. Leave the first
++                // click available for the user to enable System TTS.
++                if (hasEnabledVoice || !extension_settings.tts.enabled || extension_settings.tts.currentProvider !== 'System') {
+                     return;
+                 }
+                 const utterance = new Utterance(' . ');
