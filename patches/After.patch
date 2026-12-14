@@ -1683,3 +1683,56 @@ diff --git a/src/script.js b/src/script.js
          }
  
          this.isFinished = true;
+diff --git a/src/scripts/extensions/agent-system/style.css b/src/scripts/extensions/agent-system/style.css
+--- a/src/scripts/extensions/agent-system/style.css
++++ b/src/scripts/extensions/agent-system/style.css
+@@ -476,13 +476,14 @@
+ }
+ 
+ .ttas-run-orb {
++    --ttas-orb-color: var(--ttas-run-panel-accent);
+     position: relative;
+     display: grid;
+     flex: none;
+     place-items: center;
+     width: 22px;
+     height: 22px;
+-    color: var(--ttas-run-panel-accent);
++    color: var(--ttas-orb-color);
+     border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
+     border-radius: 50%;
+     background:
+@@ -490,7 +491,7 @@
+         color-mix(in srgb, var(--SmartThemeBlurTintColor) 72%, transparent);
+     box-shadow:
+         inset 0 0 0 1px color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent),
+-        0 0 14px color-mix(in srgb, currentColor 18%, transparent);
++        0 0 14px color-mix(in srgb, var(--ttas-orb-color) 18%, transparent);
+ }
+ 
+ .ttas-run-panel.is-running .ttas-run-orb::after {
+@@ -568,20 +569,20 @@
+     height: 11px;
+     border: 0;
+     background: currentColor;
+-    box-shadow: 0 0 10px color-mix(in srgb, currentColor 24%, transparent);
++    box-shadow: 0 0 10px color-mix(in srgb, var(--ttas-orb-color) 24%, transparent);
+ }
+ 
+ .ttas-run-panel[data-ttas-status="failed"] .ttas-run-orb,
+ .ttas-run-panel[data-ttas-status="cancelled"] .ttas-run-orb {
+-    color: var(--ttas-run-tone-error);
++    --ttas-orb-color: var(--ttas-run-tone-error);
+ }
+ 
+ .ttas-run-panel[data-ttas-status="partial"] .ttas-run-orb {
+-    color: var(--ttas-run-tone-warn);
++    --ttas-orb-color: var(--ttas-run-tone-warn);
+ }
+ 
+ .ttas-run-panel[data-ttas-status="completed"] .ttas-run-orb {
+-    color: var(--ttas-run-tone-success);
++    --ttas-orb-color: var(--ttas-run-tone-success);
+ }
+ 
+ .ttas-run-panel.is-collapsed .ttas-run-orb::after,
