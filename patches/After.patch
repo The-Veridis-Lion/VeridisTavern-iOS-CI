@@ -1755,3 +1755,30 @@ diff --git a/src/scripts/extensions/tts/system.js b/src/scripts/extensions/tts/s
                      return;
                  }
                  const utterance = new Utterance(' . ');
+diff --git a/src/scripts/openai.js b/src/scripts/openai.js
+--- a/src/scripts/openai.js
++++ b/src/scripts/openai.js
+@@ -28,6 +28,7 @@
+     substituteParams,
+     system_message_types,
+     this_chid,
++    waitForGenerationIdle,
+ } from '../script.js';
+ import { getGroupNames, selected_group } from './group-chats.js';
+ import { extension_prompt_roles, extension_prompt_types } from './extension-prompts.js';
+@@ -1160,11 +1161,12 @@
+         return new Promise((resolve) => eventSource.once(event_types.SETTINGS_UPDATED, resolve));
+     };
+ 
+-    promptManager.tryGenerate = () => {
++    promptManager.tryGenerate = async () => {
++        // Generate enters the host lifecycle before the send button changes state.
++        // Avoid dispatching preview events while the real prompt is being assembled.
++        await waitForGenerationIdle();
+         if (characters[this_chid]) {
+             return Generate('normal', {}, true);
+-        } else {
+-            return Promise.resolve();
+         }
+     };
+ 
