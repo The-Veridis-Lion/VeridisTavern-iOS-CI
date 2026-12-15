@@ -1817,3 +1817,143 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src-tauri/crates/tt-application/src/services/generation_runtime/stream_session.rs b/src-tauri/crates/tt-application/src/services/generation_runtime/stream_session.rs
+--- a/src-tauri/crates/tt-application/src/services/generation_runtime/stream_session.rs
++++ b/src-tauri/crates/tt-application/src/services/generation_runtime/stream_session.rs
+@@ -47,6 +47,7 @@
+         stream_id: &str,
+         after_seq: u64,
+     ) -> Result<GenerationStreamReadResultDto, ApplicationError> {
++        let started = clock_ms();
+         let session = self
+             .active
+             .read()
+@@ -57,7 +58,12 @@
+                 ApplicationError::NotFound(format!("Generation stream not found: {stream_id}"))
+             })?;
+ 
+-        session.read(after_seq).await
++        let result = session.read(after_seq).await;
++        let ended = clock_ms();
++        if let Ok(batch) = &result {
++            session.state.lock().await.reads.push([after_seq, started, ended, batch.events.len() as u64]);
++        }
++        result
+     }
+ 
+     pub(super) async fn append(
+@@ -96,8 +102,22 @@
+         };
+ 
+         session.close().await;
++        if let Some(path) = std::env::var_os("VT_STREAM_CLOCK") {
++            let state = session.state.lock().await;
++            let report = format!("[{:?},{:?}]", state.arrivals, state.reads);
++            drop(state);
++            let _ = std::fs::write(path, report);
++        }
+         true
+     }
++}
++
++// Simulator trace: collect numbers in memory, without formatting or logging in the read loop.
++fn clock_ms() -> u64 {
++    std::time::SystemTime::now()
++        .duration_since(std::time::UNIX_EPOCH)
++        .unwrap_or_default()
++        .as_millis() as u64
+ }
+ 
+ struct StreamSession {
+@@ -144,6 +164,7 @@
+             .events
+             .push_back(GenerationStreamEventDto::Chunk { seq, data });
+ 
++        state.arrivals.push([seq, clock_ms()]);
+         if provider_done {
+             let seq = state.next_seq;
+             state.next_seq += 1;
+@@ -273,6 +294,8 @@
+     delivered_seq: u64,
+     acknowledged_seq: u64,
+     buffered_bytes: usize,
++    arrivals: Vec<[u64; 2]>,
++    reads: Vec<[u64; 4]>,
+ }
+ 
+ impl Default for StreamSessionState {
+@@ -284,6 +307,8 @@
+             delivered_seq: 0,
+             acknowledged_seq: 0,
+             buffered_bytes: 0,
++            arrivals: Vec::new(),
++            reads: Vec::new(),
+         }
+     }
+ }
+diff --git a/src-tauri/crates/tauritavern/src/platform/generation_background.rs b/src-tauri/crates/tauritavern/src/platform/generation_background.rs
+--- a/src-tauri/crates/tauritavern/src/platform/generation_background.rs
++++ b/src-tauri/crates/tauritavern/src/platform/generation_background.rs
+@@ -359,8 +359,54 @@
+         }
+     }
+ 
++    // This simulator-only branch handles one measured generation per fresh app process.
++    // [OS timer, async task started, UI callback started, run_on_main_thread returned]
++    static PROBES: Mutex<Vec<[u64; 4]>> = Mutex::new(Vec::new());
++    static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++    fn stamp() -> u64 {
++        std::time::SystemTime::now()
++            .duration_since(std::time::UNIX_EPOCH)
++            .unwrap_or_default()
++            .as_millis() as u64
++    }
++
++    fn trace_queues(app: AppHandle) {
++        if std::env::var_os("VT_STREAM_CLOCK").is_none()
++            || RUNNING.swap(true, std::sync::atomic::Ordering::Relaxed) {
++            return;
++        }
++        std::thread::spawn(move || {
++            while RUNNING.load(std::sync::atomic::Ordering::Relaxed) {
++                let index = {
++                    let mut rows = PROBES.lock().unwrap();
++                    rows.push([stamp(), 0, 0, 0]);
++                    rows.len() - 1
++                };
++                tauri::async_runtime::spawn(async move {
++                    PROBES.lock().unwrap()[index][1] = stamp();
++                });
++                let _ = app.run_on_main_thread(move || {
++                    PROBES.lock().unwrap()[index][2] = stamp();
++                });
++                PROBES.lock().unwrap()[index][3] = stamp();
++                std::thread::sleep(std::time::Duration::from_millis(150));
++            }
++        });
++    }
++
++    fn finish_trace() {
++        if RUNNING.swap(false, std::sync::atomic::Ordering::Relaxed) {
++            let rows = PROBES.lock().unwrap().clone();
++            if let Some(path) = std::env::var_os("VT_STREAM_CLOCK") {
++                let _ = std::fs::write(std::path::PathBuf::from(path).with_extension("ticks"), format!("{rows:?}"));
++            }
++        }
++    }
++
+     impl GenerationBackgroundRuntime for IosGenerationBackgroundRuntime {
+         fn start(&self, task_id: &str, user_visible: bool) -> Result<(), DomainError> {
++            if user_visible { trace_queues(self.app_handle.clone()); }
+             if user_visible && AnyClass::get(c"BGContinuedProcessingTaskRequest").is_some() {
+                 self.start_continued(task_id)
+             } else {
+@@ -401,6 +447,7 @@
+             _notify_completion: bool,
+         ) -> Result<(), DomainError> {
+             let task_id = task_id.to_string();
++            finish_trace();
+             let legacy_tasks = self.legacy_tasks.clone();
+             let continued_tasks = self.continued_tasks.clone();
+             let succeeded = matches!(outcome, GenerationBackgroundOutcome::Succeeded);
