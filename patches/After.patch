@@ -1817,3 +1817,35 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src/index.html b/src/index.html
+--- a/src/index.html
++++ b/src/index.html
+@@ -12,6 +12,28 @@
+     <meta name="robots" content="noindex, nofollow" />
+     <meta name="theme-color" content="#333">
+     <script>
++        // Simulator diagnostics only. The replay provides a clock sink during its measured window.
++        (() => {
++            const Native = window.MutationObserver;
++            window.MutationObserver = new Proxy(Native, {
++                construct(target, args, type) {
++                    const [notify] = args;
++                    if (typeof notify !== 'function') return Reflect.construct(target, args, type);
++                    const site = new Error().stack;
++                    function observed(...batch) {
++                        const record = window.__vtObserverTime;
++                        if (!record) return Reflect.apply(notify, this, batch);
++                        const start = performance.now();
++                        try {
++                            return Reflect.apply(notify, this, batch);
++                        } finally {
++                            record(notify, site, start, performance.now(), batch[0].length);
++                        }
++                    }
++                    return Reflect.construct(target, [observed], type);
++                },
++            });
++        })();
+         // Restore the device-local appearance before the application modules load.
+         try {
+             if (localStorage.getItem('tauritavern:oled_background') !== null) {
