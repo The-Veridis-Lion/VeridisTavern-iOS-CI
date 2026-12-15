@@ -1817,3 +1817,79 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4416,6 +4416,24 @@
+     return splitExamples;
+ }
+ 
++/** @param {HTMLElement | null} node */
++function hintStreamingBody(node) {
++    if (!node) return;
++    // iOS 16 can keep a stale :has(iframe) style after a card mounts.
++    const marker = 'tt-ios-stream-body';
++    const sync = () => {
++        const interactive = node.hasAttribute('contenteditable') || node.querySelector('iframe, dialog, [contenteditable]');
++        node.classList.toggle(marker, !interactive);
++    };
++    const observer = new MutationObserver(sync);
++    sync();
++    observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
++    return () => {
++        observer.disconnect();
++        node.classList.remove(marker);
++    };
++}
++
+ /**
+  * A long user turn can fill hundreds of screens. Let WebKit skip its offscreen
+  * paragraphs while the reply changes, retaining the actual laid-out heights.
+@@ -4821,6 +4839,7 @@
+         this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
+ 
+         let restoreParagraphs;
++        let restoreStreamingBody;
+         try {
+             const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
+             const sw = new Stopwatch(getStreamingRenderInterval({
+@@ -4855,6 +4874,9 @@
+                 await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
+                 if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
+                     restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
++                    if (!this.isStopped && !this.abortController.signal.aborted) {
++                        restoreStreamingBody = hintStreamingBody(this.messageTextDom);
++                    }
+                 }
+                 sw.interval = getStreamingRenderInterval({
+                     configuredFps: streamingFps,
+@@ -4867,11 +4889,14 @@
+         } catch (err) {
+             // in the case of a self-inflicted abort, we have already cleaned up
+             if (!this.isFinished) {
++                restoreStreamingBody?.();
++                restoreStreamingBody = undefined;
+                 console.error(err);
+                 await this.onErrorStreaming();
+             }
+             return this.result;
+         } finally {
++            restoreStreamingBody?.();
+             restoreParagraphs?.();
+         }
+ 
+diff --git a/src/style.css b/src/style.css
+--- a/src/style.css
++++ b/src/style.css
+@@ -1640,6 +1640,11 @@
+     padding-top: 5px;
+     padding-bottom: 5px;
+     padding-right: var(--mes-right-spacing);
++}
++
++/* Limit WebKit's compositing hint to the current iOS reply during streaming. */
++.mes_text.tt-ios-stream-body {
++    will-change: opacity;
+ }
+ 
+ .mes_text hr {
