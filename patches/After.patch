@@ -1817,3 +1817,58 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src/scripts/RossAscends-mods.js b/src/scripts/RossAscends-mods.js
+--- a/src/scripts/RossAscends-mods.js
++++ b/src/scripts/RossAscends-mods.js
+@@ -1,4 +1,4 @@
+-import { isMobileHost } from './util/host-identity.js';
++import { hostPlatform, isMobileHost } from './util/host-identity.js';
+ import { DOMPurify, Bowser } from '../lib.js';
+ import { ChatInputFocusIntent, focusChatInput } from './chat-input-focus.js';
+ import { installChatInputFullscreenEditor } from './chat-input-fullscreen-editor.js';
+@@ -897,15 +897,12 @@
+         chatBlockResizeObserver.observe(chatBlock);
+     }
+ 
+-    sendTextArea.addEventListener('input', () => {
+-        saveUserInputDebounced();
+-
+-        if (cssAutofit) {
+-            // Unset modifications made with a manual resize
+-            sendTextArea.style.height = 'auto';
+-            return;
+-        }
+-
++    // Older iOS has no field-sizing. Measure its current draft once before paint
++    // instead of forcing synchronous text layout inside each input event.
++    const frameFit = !cssAutofit && hostPlatform() === 'ios';
++    let pendingFit = 0;
++    function fitCurrentDraft() {
++        pendingFit = 0;
+         const hasContent = sendTextArea.value !== '';
+         const fitsCurrentSize = sendTextArea.scrollHeight <= sendTextArea.offsetHeight;
+         const isScrollbarShown = sendTextArea.clientWidth < sendTextArea.offsetWidth;
+@@ -913,6 +910,23 @@
+         const needsDebounce = hasContent && (fitsCurrentSize || (isScrollbarShown && isHalfScreenHeight));
+         if (needsDebounce) autoFitSendTextAreaDebounced();
+         else autoFitSendTextArea();
++    }
++
++    sendTextArea.addEventListener('input', () => {
++        saveUserInputDebounced();
++
++        if (cssAutofit) {
++            // Unset modifications made with a manual resize
++            sendTextArea.style.height = 'auto';
++            return;
++        }
++
++        if (frameFit && sendTextArea.value !== '') {
++            if (!pendingFit) pendingFit = requestAnimationFrame(fitCurrentDraft);
++            return;
++        }
++        if (pendingFit) cancelAnimationFrame(pendingFit);
++        fitCurrentDraft();
+     });
+ 
+     installChatInputFullscreenEditor({
