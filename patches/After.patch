@@ -2133,3 +2133,36 @@ diff --git a/src/style.css b/src/style.css
  }
  
  #options_button {
+diff --git a/src/tauri/main/services/ai/generation-stream.js b/src/tauri/main/services/ai/generation-stream.js
+--- a/src/tauri/main/services/ai/generation-stream.js
++++ b/src/tauri/main/services/ai/generation-stream.js
+@@ -189,6 +189,9 @@
+     /** @type {string[]} */
+     const pendingFrames = [];
+ 
++    const ios = globalThis.__TAURITAVERN_HOST__?.platform === 'ios';
++    let lastFlush = -Infinity;
++
+     const flushFrames = () => {
+         if (!controllerRef || pendingFrames.length === 0) {
+             return;
+@@ -196,11 +199,19 @@
+ 
+         const framed = pendingFrames.map((data) => encodeSseDataFrame(data)).join('');
+         pendingFrames.length = 0;
++        if (ios) lastFlush = performance.now();
+         controllerRef.enqueue(encoder.encode(framed));
+     };
+ 
+     const scheduleFlush = () => {
+         if (flushTimer !== null || isClosed) {
++            return;
++        }
++
++        // A sparse iOS read can already have waited longer than the batching window.
++        // Keep one batch per read and the original timer for closely spaced reads.
++        if (ios && performance.now() - lastFlush >= STREAM_FRAME_INTERVAL_MS) {
++            if (pendingFrames.length === 1) queueMicrotask(flushFrames);
+             return;
+         }
+ 
