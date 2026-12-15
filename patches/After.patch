@@ -1944,3 +1944,52 @@ diff --git a/src/style.css b/src/style.css
  .mes_text.tt-ios-stream-body {
      will-change: opacity;
  }
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -1522,19 +1522,43 @@
+     return normalizeChatFileName(latest.file_name);
+ }
+ 
++// JSR binds its event functions to each window when it creates a script.
++// An import can finish after pagehide and register from an already removed card.
++const retiredCardWindows = new WeakSet();
++let observedCardBindings;
++function guardRetiredCardRegistrations() {
++    const api = globalThis.TavernHelper?._bind;
++    if (!api || api === observedCardBindings) return;
++    observedCardBindings = api;
++    for (const name of ['_eventOn', '_eventOnce', '_eventMakeFirst', '_eventMakeLast']) {
++        const register = api[name];
++        if (typeof register !== 'function') continue;
++        api[name] = function (...args) {
++            if (retiredCardWindows.has(this)) return { stop() {} };
++            return Reflect.apply(register, this, args);
++        };
++    }
++}
++
+ // JS-Slash-Runner normally retires character frames on CHAT_CHANGED. That event
+ // runs after the next chat is populated, so the outgoing card could still write
+ // into the new chat during its initial render.
+ function retireOutgoingCharacterScripts(nextAvatar) {
+     const current = characters[this_chid];
+-    if (hostPlatform() !== 'ios' || !current || current.avatar === nextAvatar) return;
++    if (hostPlatform() !== 'ios') return;
++    // Install before the incoming card binds any listeners, including the first selection.
++    guardRetiredCardRegistrations();
++    if (!current || current.avatar === nextAvatar) return;
+     const trees = globalThis.TavernHelper?.getScriptTrees?.({ type: 'character' });
+     if (!Array.isArray(trees)) return;
+ 
+     for (const item of trees) {
+         for (const script of item.type === 'folder' ? item.scripts : [item]) {
+             const frame = document.getElementById(`TH-script--${script.name}--${script.id}`);
+-            if (frame instanceof HTMLIFrameElement) frame.remove();
++            if (frame instanceof HTMLIFrameElement) {
++                if (frame.contentWindow) retiredCardWindows.add(frame.contentWindow);
++                frame.remove();
++            }
+         }
+     }
+ }
