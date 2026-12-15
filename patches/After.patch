@@ -1817,3 +1817,56 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4821,6 +4821,7 @@
+         this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
+ 
+         let restoreParagraphs;
++        let streamingBody;
+         try {
+             const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
+             const sw = new Stopwatch(getStreamingRenderInterval({
+@@ -4855,6 +4856,8 @@
+                 await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
+                 if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
+                     restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
++                    streamingBody = this.messageTextDom;
++                    streamingBody?.classList.add('tt-ios-stream-body');
+                 }
+                 sw.interval = getStreamingRenderInterval({
+                     configuredFps: streamingFps,
+@@ -4867,11 +4870,14 @@
+         } catch (err) {
+             // in the case of a self-inflicted abort, we have already cleaned up
+             if (!this.isFinished) {
++                streamingBody?.classList.remove('tt-ios-stream-body');
++                streamingBody = undefined;
+                 console.error(err);
+                 await this.onErrorStreaming();
+             }
+             return this.result;
+         } finally {
++            streamingBody?.classList.remove('tt-ios-stream-body');
+             restoreParagraphs?.();
+         }
+ 
+diff --git a/src/style.css b/src/style.css
+--- a/src/style.css
++++ b/src/style.css
+@@ -1640,6 +1640,14 @@
+     padding-top: 5px;
+     padding-bottom: 5px;
+     padding-right: var(--mes-right-spacing);
++}
++
++/* Limit WebKit's compositing hint to the current iOS reply during streaming. */
++.mes_text.tt-ios-stream-body:not([contenteditable]):not(:has(
++    iframe, dialog, [contenteditable], .TH-render, .xiaobaix-iframe-wrapper,
++    [data-tt-runtime-slot-id], custom-style, style, [style*="position" i]
++)) {
++    will-change: transform;
+ }
+ 
+ .mes_text hr {
