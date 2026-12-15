@@ -2133,3 +2133,41 @@ diff --git a/src/style.css b/src/style.css
  }
  
  #options_button {
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -1151,6 +1151,26 @@
+     return response.json();
+ }
+ 
++// Avoid compiling unrelated settings IDs on every composer keystroke.
++function narrowComposerInputDelegation() {
++    const handlers = jQuery.event.handlers;
++    jQuery.event.handlers = function (event, registered) {
++        if (this !== document || event.type !== 'input' || !registered.delegateCount
++            || event.target !== document.getElementById('send_textarea')) {
++            return handlers.apply(this, arguments);
++        }
++
++        const onPath = new Set();
++        for (let node = event.target; node && node !== document; node = node.parentNode) {
++            if (node.id) onPath.add('#' + node.id);
++        }
++        const queue = registered.filter(({ selector }, i) => i >= registered.delegateCount
++            || !/^#[\w-]+$/.test(selector) || onPath.has(selector));
++        queue.delegateCount = registered.delegateCount - (registered.length - queue.length);
++        return handlers.call(this, event, queue);
++    };
++}
++
+ //MARK: firstLoadInit
+ async function firstLoadInit() {
+     const startupStatus = createStartupStatusOverlay();
+@@ -1177,6 +1197,7 @@
+         await nextPaint();
+ 
+         registerPromptManagerMigration();
++        if (hostPlatform() === 'ios') narrowComposerInputDelegation();
+         initDomHandlers();
+         initStandaloneMode();
+         initLibraryShims();
