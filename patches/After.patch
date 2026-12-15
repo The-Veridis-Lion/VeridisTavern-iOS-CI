@@ -2133,3 +2133,14 @@ diff --git a/src/style.css b/src/style.css
  }
  
  #options_button {
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -50,6 +50,7 @@
+ triviumdb = "0.8.8"
+ 
+ [profile.dev]
++opt-level = "s"
+ debug = "line-tables-only"
+ incremental = true
+ 
