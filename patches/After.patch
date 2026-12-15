@@ -1993,3 +1993,143 @@ diff --git a/src/script.js b/src/script.js
          }
      }
  }
+diff --git a/src/style.css b/src/style.css
+--- a/src/style.css
++++ b/src/style.css
+@@ -1052,81 +1052,61 @@
+ }
+ 
+ 
+-#form_sheld.isExecutingCommandsFromChatInput {
+-
+-    #send_but,
+-    #mes_continue {
+-        visibility: hidden;
+-        width: 0;
+-        height: 0;
+-        opacity: 0;
+-    }
+-
+-    #rightSendForm>div:not(.mes_send).stscript_btn {
+-
+-        &.stscript_pause,
+-        &.stscript_stop {
+-            display: flex;
+-        }
+-    }
+-
+-    &.script_paused {
+-        #rightSendForm>div:not(.mes_send).stscript_btn {
+-            &.stscript_pause {
+-                display: none;
+-            }
+-
+-            &.stscript_continue {
+-                display: flex;
+-            }
+-        }
+-    }
+-}
+-
+-@supports not selector(&) {
+-    .stscript_btn {
+-        display: none;
+-    }
+-}
+-
+-#rightSendForm>div:not(.mes_send) {
+-    &.stscript_btn {
+-        padding-right: 2px;
+-        place-self: center;
+-        cursor: pointer;
+-        transition: var(--animation-duration-2x);
+-        opacity: 1;
+-        display: none;
+-
+-        &.stscript_pause>.fa-solid {
+-            background-color: rgb(146, 190, 252);
+-        }
+-
+-        &.stscript_continue>.fa-solid {
+-            background-color: rgb(146, 190, 252);
+-        }
+-
+-        &.stscript_stop>.fa-solid {
+-            background-color: rgb(215, 136, 114);
+-        }
+-
+-        >.fa-solid {
+-            --toastInfoColor: #2F96B4;
+-            --progColor: rgba(0, 128, 0, 0.839);
+-            border-radius: 35%;
+-            border: 0 solid var(--progColor);
+-            aspect-ratio: 1 / 1;
+-            display: flex;
+-            color: rgb(24 24 24);
+-            font-size: 0.5em;
+-            height: var(--bottomFormIconSize);
+-            justify-content: center;
+-            align-items: center;
+-            box-shadow:
+-                0 0 0 var(--progColor),
+-                0 0 0 var(--progColor);
+-        }
+-    }
++/* iOS 16.4 needs flat selectors. The generic flex rule otherwise wins while idle. */
++#form_sheld.isExecutingCommandsFromChatInput #send_but,
++#form_sheld.isExecutingCommandsFromChatInput #mes_continue {
++    visibility: hidden;
++    width: 0;
++    height: 0;
++    opacity: 0;
++}
++
++#form_sheld.isExecutingCommandsFromChatInput #rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause,
++#form_sheld.isExecutingCommandsFromChatInput #rightSendForm>div:not(.mes_send).stscript_btn.stscript_stop {
++    display: flex;
++}
++
++#form_sheld.isExecutingCommandsFromChatInput.script_paused #rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause {
++    display: none;
++}
++
++#form_sheld.isExecutingCommandsFromChatInput.script_paused #rightSendForm>div:not(.mes_send).stscript_btn.stscript_continue {
++    display: flex;
++}
++
++#rightSendForm>div:not(.mes_send).stscript_btn {
++    padding-right: 2px;
++    place-self: center;
++    cursor: pointer;
++    transition: var(--animation-duration-2x);
++    opacity: 1;
++    display: none;
++}
++
++#rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause>.fa-solid,
++#rightSendForm>div:not(.mes_send).stscript_btn.stscript_continue>.fa-solid {
++    background-color: rgb(146, 190, 252);
++}
++
++#rightSendForm>div:not(.mes_send).stscript_btn.stscript_stop>.fa-solid {
++    background-color: rgb(215, 136, 114);
++}
++
++#rightSendForm>div:not(.mes_send).stscript_btn>.fa-solid {
++    --toastInfoColor: #2F96B4;
++    --progColor: rgba(0, 128, 0, 0.839);
++    border-radius: 35%;
++    border: 0 solid var(--progColor);
++    aspect-ratio: 1 / 1;
++    display: flex;
++    color: rgb(24 24 24);
++    font-size: 0.5em;
++    height: var(--bottomFormIconSize);
++    justify-content: center;
++    align-items: center;
++    box-shadow:
++        0 0 0 var(--progColor),
++        0 0 0 var(--progColor);
+ }
+ 
+ #options_button {
