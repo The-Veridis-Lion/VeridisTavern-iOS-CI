@@ -2133,3 +2133,33 @@ diff --git a/src/style.css b/src/style.css
  }
  
  #options_button {
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4456,10 +4456,13 @@
+     sync();
+     observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
+     editor?.classList.add('tt-ios-stream-editor');
++    const viewport = chatElement[0];
++    viewport?.classList.add('tt-ios-stream-viewport');
+     return () => {
+         observer.disconnect();
+         node.classList.remove(marker);
+         editor?.classList.remove('tt-ios-stream-editor');
++        viewport?.classList.remove('tt-ios-stream-viewport');
+     };
+ }
+ 
+diff --git a/src/style.css b/src/style.css
+--- a/src/style.css
++++ b/src/style.css
+@@ -1622,7 +1622,8 @@
+     padding-right: var(--mes-right-spacing);
+ }
+ 
+-/* Restore both WebKit hints as soon as the ordinary iOS reply stops streaming. */
++/* Keep these WebKit hints only while an ordinary iOS reply is streaming. */
++#chat.tt-ios-stream-viewport,
+ #send_textarea.tt-ios-stream-editor,
+ .mes_text.tt-ios-stream-body {
+     will-change: opacity;
