@@ -1817,3 +1817,103 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -1551,6 +1551,7 @@
+  * @returns {Promise<void>} A promise that resolves when the character is switched.
+  */
+ export async function selectCharacterById(id, { switchMenu = true, chatFile } = {}) {
++    globalThis.__vtChatRef?.(11, chat_metadata, new Error().stack);
+     if (characters[id] === undefined) {
+         return;
+     }
+@@ -1579,6 +1580,7 @@
+             selected_button = 'character_edit';
+             setCharacterId(id);
+             chat_metadata = {};
++            globalThis.__vtChatRef?.(1, chat_metadata, new Error().stack);
+ 
+             await unshallowCharacter(id);
+             if (selected_group || String(this_chid) !== String(id)) {
+@@ -2133,6 +2135,7 @@
+     const wasOpen = isChatOpen({ avatar }, fileName);
+     if (wasOpen) {
+         chat_metadata = {};
++        globalThis.__vtChatRef?.(2, chat_metadata, new Error().stack);
+         character.chat = nextName;
+         $('#selected_chat_pole').val(nextName);
+         await getChat({ allowNewChat: !existingChat });
+@@ -2416,6 +2419,7 @@
+  * @returns {Promise<void>} A promise that resolves when the chat is reloaded.
+  */
+ export async function reloadCurrentChatUnsafe() {
++    globalThis.__vtChatRef?.(10, chat_metadata, new Error().stack);
+     preserveNeutralChat();
+     await clearChat({ clearData: true });
+ 
+@@ -8692,6 +8696,7 @@
+     replaceChatContents(SAFETY_CHAT);
+     // resets chat metadata
+     chat_metadata = {};
++    globalThis.__vtChatRef?.(3, chat_metadata, new Error().stack);
+     // resets the characters array, forcing getcharacters to reset
+     characters.length = 0;
+ }
+@@ -9268,6 +9273,8 @@
+ }
+ 
+ export async function getChat({ allowNewChat = false } = {}) {
++    const metadataReadStack = globalThis.__vtChatRef && new Error().stack;
++    globalThis.__vtChatRef?.(9, chat_metadata, metadataReadStack);
+     const startedChid = this_chid;
+     const startedSelectedGroup = selected_group;
+     const isStillSelected = () => startedSelectedGroup === selected_group && startedChid === this_chid;
+@@ -9300,6 +9307,7 @@
+         /** @type {ChatHeader} */
+         const chatHeader = data.shift();
+         chat_metadata = chatHeader?.chat_metadata ?? {};
++        globalThis.__vtChatRef?.(4, chat_metadata, metadataReadStack);
+         replaceChatContents(data);
+         chat.forEach(ensureMessageMediaIsArray);
+ 
+@@ -9391,6 +9399,7 @@
+  * @param {string} [avatar] Avatar file name, defaults to the character selected at invocation
+  */
+ export async function openCharacterChat(fileName, avatar = characters[this_chid]?.avatar) {
++    globalThis.__vtChatRef?.(12, chat_metadata, new Error().stack);
+     await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
+     const characterId = characters.findIndex(character => character.avatar === avatar);
+     if (characterId === -1) throw new Error(`Character not found: ${avatar}`);
+@@ -10728,6 +10737,7 @@
+  */
+ export function updateChatMetadata(newValues, reset) {
+     chat_metadata = reset ? { ...newValues } : { ...chat_metadata, ...newValues };
++    globalThis.__vtChatRef?.(5, chat_metadata, new Error().stack, Boolean(reset));
+ }
+ 
+ 
+@@ -12593,6 +12603,7 @@
+     } else {
+         //RossAscends: added character name to new chat filenames and replaced Date.now() with humanizedDateTime;
+         chat_metadata = {};
++        globalThis.__vtChatRef?.(6, chat_metadata, new Error().stack);
+         characters[this_chid].chat = `${name2} - ${humanizedDateTime()}`;
+         $('#selected_chat_pole').val(characters[this_chid].chat);
+         await getChat({ allowNewChat: true });
+@@ -12744,6 +12755,7 @@
+         setActiveGroup(null);
+         this_edit_mes_id = undefined;
+         chat_metadata = {};
++        globalThis.__vtChatRef?.(7, chat_metadata, new Error().stack);
+         selected_button = 'characters';
+         setSelectedCharacterName('');
+         select_rm_characters();
+@@ -12961,6 +12973,7 @@
+     }
+     replaceChatContents([]);
+     chat_metadata = {};
++    globalThis.__vtChatRef?.(8, chat_metadata, new Error().stack);
+     setCharacterName(neutralCharacterName);
+     sendSystemMessage(system_message_types.ASSISTANT_NOTE);
+ }
