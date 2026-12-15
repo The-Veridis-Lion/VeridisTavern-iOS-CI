@@ -1817,3 +1817,124 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src/scripts/extensions/regex/index.js b/src/scripts/extensions/regex/index.js
+--- a/src/scripts/extensions/regex/index.js
++++ b/src/scripts/extensions/regex/index.js
+@@ -14,6 +14,7 @@
+ import { getPresetManager } from '../../preset-manager.js';
+ import { debounce_timeout } from '../../constants.js';
+ import { mountCodeMirrorEditor } from '../../tauri/codemirror-editor.js';
++import { hostPlatform } from '../../util/host-identity.js';
+ 
+ // Re-exports for legacy extensions
+ export { getRegexScripts };
+@@ -699,6 +700,11 @@
+     setToggleAllIcon(false);
+ 
+     const scriptTemplate = $(await renderExtensionTemplateAsync('regex', 'scriptTemplate'));
++    // A clone has the same descendant order as the template. Resolve each
++    // control selector once while keeping the original per-row event targets.
++    const templateElements = hostPlatform() === 'ios' ? scriptTemplate.find('*').get() : null;
++    /** @type {Map<string, number[]>} */
++    const controlIndexes = new Map();
+ 
+     /**
+      * Renders a script to the UI.
+@@ -710,6 +716,19 @@
+     function renderScript(container, script, scriptType, index) {
+         // Have to clone here
+         const scriptHtml = scriptTemplate.clone();
++        const rowElements = templateElements && scriptHtml.find('*').get();
++        /** @param {string} selector */
++        const findControl = (selector) => {
++            if (!templateElements || !rowElements) {
++                return scriptHtml.find(selector);
++            }
++            let indexes = controlIndexes.get(selector);
++            if (!indexes) {
++                indexes = scriptTemplate.find(selector).get().map(element => templateElements.indexOf(element));
++                controlIndexes.set(selector, indexes);
++            }
++            return $(indexes.map(index => rowElements[index]));
++        };
+         const save = () => saveRegexScript(script, index, scriptType);
+ 
+         if (!script.id) {
+@@ -717,22 +736,22 @@
+         }
+ 
+         scriptHtml.attr('id', script.id);
+-        scriptHtml.find('.regex_script_name').text(script.scriptName).attr('title', script.scriptName);
+-        scriptHtml.find('.disable_regex').prop('checked', script.disabled ?? false)
++        findControl('.regex_script_name').text(script.scriptName).attr('title', script.scriptName);
++        findControl('.disable_regex').prop('checked', script.disabled ?? false)
+             .on('input', async function () {
+                 script.disabled = !!$(this).prop('checked');
+                 await save();
+             });
+-        scriptHtml.find('.regex-toggle-on').on('click', function () {
++        findControl('.regex-toggle-on').on('click', function () {
+             scriptHtml.find('.disable_regex').prop('checked', true).trigger('input');
+         });
+-        scriptHtml.find('.regex-toggle-off').on('click', function () {
++        findControl('.regex-toggle-off').on('click', function () {
+             scriptHtml.find('.disable_regex').prop('checked', false).trigger('input');
+         });
+-        scriptHtml.find('.edit_existing_regex').on('click', async function () {
++        findControl('.edit_existing_regex').on('click', async function () {
+             await onRegexEditorOpenClick(scriptHtml.attr('id'), scriptType);
+         });
+-        scriptHtml.find('.move_to_global').on('click', async function () {
++        findControl('.move_to_global').on('click', async function () {
+             const confirm = await callGenericPopup(t`Are you sure you want to move this regex script to global?`, POPUP_TYPE.CONFIRM);
+ 
+             if (!confirm) {
+@@ -740,7 +759,7 @@
+             }
+             await moveRegexScript(script, SCRIPT_TYPES.GLOBAL, scriptType);
+         });
+-        scriptHtml.find('.move_to_scoped').on('click', async function () {
++        findControl('.move_to_scoped').on('click', async function () {
+             if (this_chid === undefined) {
+                 toastr.error(t`No character selected.`);
+                 return;
+@@ -755,7 +774,7 @@
+             }
+             await moveRegexScript(script, SCRIPT_TYPES.SCOPED, scriptType);
+         });
+-        scriptHtml.find('.move_to_preset').on('click', async function () {
++        findControl('.move_to_preset').on('click', async function () {
+             const confirm = await callGenericPopup(
+                 t`Are you sure you want to move this regex script to preset?`,
+                 POPUP_TYPE.CONFIRM,
+@@ -765,12 +784,12 @@
+             }
+             await moveRegexScript(script, SCRIPT_TYPES.PRESET, scriptType);
+         });
+-        scriptHtml.find('.export_regex').on('click', async function () {
++        findControl('.export_regex').on('click', async function () {
+             const fileName = `regex-${sanitizeFileName(script.scriptName)}.json`;
+             const fileData = JSON.stringify(script, null, 4);
+             download(fileData, fileName, 'application/json');
+         });
+-        scriptHtml.find('.delete_regex').on('click', async function () {
++        findControl('.delete_regex').on('click', async function () {
+             const confirm = await callGenericPopup(t`Are you sure you want to delete this regex script?`, POPUP_TYPE.CONFIRM);
+             if (!confirm) {
+                 return;
+@@ -778,13 +797,13 @@
+             await deleteRegexScript(script.id, scriptType);
+             requestRegexChatRefresh();
+         });
+-        scriptHtml.find('.regex_bulk_checkbox').on('change', function () {
++        findControl('.regex_bulk_checkbox').on('change', function () {
+             setMoveButtonsVisibility();
+             const checkboxes = $('#regex_container .regex_bulk_checkbox');
+             const allAreChecked = checkboxes.length === checkboxes.filter(':checked').length;
+             setToggleAllIcon(allAreChecked);
+         });
+-        scriptHtml.find('input[name="regex_expand"]').on('change', function () {
++        findControl('input[name="regex_expand"]').on('change', function () {
+             if (!(this instanceof HTMLInputElement)) {
+                 return;
+             }
