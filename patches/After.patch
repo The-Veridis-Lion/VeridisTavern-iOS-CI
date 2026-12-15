@@ -1893,3 +1893,54 @@ diff --git a/src/style.css b/src/style.css
  }
  
  .mes_text hr {
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4416,8 +4416,11 @@
+     return splitExamples;
+ }
+ 
+-/** @param {HTMLElement | null} node */
+-function hintStreamingBody(node) {
++/**
++ * @param {HTMLElement | null} node
++ * @param {HTMLTextAreaElement | null} editor
++ */
++function hintStreamingBody(node, editor) {
+     if (!node) return;
+     // iOS 16 can keep a stale :has(iframe) style after a card mounts.
+     const marker = 'tt-ios-stream-body';
+@@ -4428,9 +4431,11 @@
+     const observer = new MutationObserver(sync);
+     sync();
+     observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
++    editor?.classList.add('tt-ios-stream-editor');
+     return () => {
+         observer.disconnect();
+         node.classList.remove(marker);
++        editor?.classList.remove('tt-ios-stream-editor');
+     };
+ }
+ 
+@@ -4875,7 +4880,7 @@
+                 if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
+                     restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
+                     if (!this.isStopped && !this.abortController.signal.aborted) {
+-                        restoreStreamingBody = hintStreamingBody(this.messageTextDom);
++                        restoreStreamingBody = hintStreamingBody(this.messageTextDom, this.sendTextarea);
+                     }
+                 }
+                 sw.interval = getStreamingRenderInterval({
+diff --git a/src/style.css b/src/style.css
+--- a/src/style.css
++++ b/src/style.css
+@@ -1642,7 +1642,8 @@
+     padding-right: var(--mes-right-spacing);
+ }
+ 
+-/* Limit WebKit's compositing hint to the current iOS reply during streaming. */
++/* Restore both WebKit hints as soon as the ordinary iOS reply stops streaming. */
++#send_textarea.tt-ios-stream-editor,
+ .mes_text.tt-ios-stream-body {
+     will-change: opacity;
+ }
