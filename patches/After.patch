@@ -2133,3 +2133,35 @@ diff --git a/src/style.css b/src/style.css
  }
  
  #options_button {
+diff --git a/src/scripts/tauri/message/block-content.js b/src/scripts/tauri/message/block-content.js
+--- a/src/scripts/tauri/message/block-content.js
++++ b/src/scripts/tauri/message/block-content.js
+@@ -21,20 +21,24 @@ export function createBlockContent() {
+     let nodes = [];
+     let foreign = true;
+     // Watches the element from one write to the next; the first change by anyone else ends it.
+-    const observer = new MutationObserver(() => {
++    const observer = new MutationObserver(releaseForeignContent);
++
++    function releaseForeignContent() {
+         foreign = true;
++        // The next write reads the live children. The previous nodes may now be detached.
++        blocks = [];
++        nodes = [];
+         observer.disconnect();
+-    });
++    }
+ 
+     /**
+      * @param {HTMLElement} target
+      * @returns {boolean} Whether the element holds what the last write left, untouched since
+      */
+     function owns(target) {
+         if (observer.takeRecords().length) {
+-            foreign = true;
+-            observer.disconnect();
++            releaseForeignContent();
+         }
+         return target === element && !foreign;
+     }
+ 
