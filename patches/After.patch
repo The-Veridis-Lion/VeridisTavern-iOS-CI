@@ -1817,3 +1817,30 @@ diff --git a/src/script.js b/src/script.js
              setCharacterId(undefined);
              setCharacterName('');
              resetSelectedGroup();
+diff --git a/src-tauri/crates/tauritavern/src/app/composition/repositories.rs b/src-tauri/crates/tauritavern/src/app/composition/repositories.rs
+--- a/src-tauri/crates/tauritavern/src/app/composition/repositories.rs
++++ b/src-tauri/crates/tauritavern/src/app/composition/repositories.rs
+@@ -160,7 +160,7 @@ pub(in crate::app::composition) async fn settings_repository(
+         default_user_settings,
+         initial_tauritavern_settings(),
+         environment.page_generation.clone(),
+-        crate::platform::ipc::COMMIT_FRAME_BYTES,
++        crate::platform::ipc::SETTINGS_COMMIT_FRAME_BYTES,
+     )))
+ }
+ 
+diff --git a/src-tauri/crates/tauritavern/src/platform/ipc.rs b/src-tauri/crates/tauritavern/src/platform/ipc.rs
+--- a/src-tauri/crates/tauritavern/src/platform/ipc.rs
++++ b/src-tauri/crates/tauritavern/src/platform/ipc.rs
+@@ -11,6 +11,11 @@ pub const COMMIT_FRAME_BYTES: u64 = match HOST_IDENTITY.platform {
+     }
+ };
+ 
++pub const SETTINGS_COMMIT_FRAME_BYTES: u64 = match HOST_IDENTITY.platform {
++    HostPlatform::Ios => 2 * 1024 * 1024,
++    _ => COMMIT_FRAME_BYTES,
++};
++
+ pub const UPLOAD_CHUNK_BYTES: u64 = match HOST_IDENTITY.platform {
+     HostPlatform::Android | HostPlatform::Ios => 1024 * 1024,
+     HostPlatform::Windows | HostPlatform::Macos | HostPlatform::Linux | HostPlatform::Ohos => {
