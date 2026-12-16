@@ -2133,3 +2133,45 @@ diff --git a/src/style.css b/src/style.css
  }
  
  #options_button {
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4456,10 +4456,25 @@
+     sync();
+     observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
+     editor?.classList.add('tt-ios-stream-editor');
++
++    // The preceding long turn can still fill the viewport during a reply.
++    // Keep its static masked decoration out of the changing reply's paint work.
++    const previous = node.closest('.mes')?.previousElementSibling;
++    const block = previous?.matches('.mes[is_user="true"]') ? previous.querySelector('.mes_block') : null;
++    let decoration;
++    if ((block?.querySelector('.mes_text')?.childElementCount ?? 0) >= 80) {
++        const style = getComputedStyle(block, '::before');
++        const mask = style.maskImage || style.webkitMaskImage;
++        if (mask && mask !== 'none' && style.willChange === 'auto') {
++            decoration = block;
++            decoration.classList.add('tt-ios-stream-prior');
++        }
++    }
+     return () => {
+         observer.disconnect();
+         node.classList.remove(marker);
+         editor?.classList.remove('tt-ios-stream-editor');
++        decoration?.classList.remove('tt-ios-stream-prior');
+     };
+ }
+ 
+diff --git a/src/style.css b/src/style.css
+--- a/src/style.css
++++ b/src/style.css
+@@ -1622,7 +1622,8 @@
+     padding-right: var(--mes-right-spacing);
+ }
+ 
+-/* Restore both WebKit hints as soon as the ordinary iOS reply stops streaming. */
++/* Restore the WebKit hints as soon as the ordinary iOS reply stops streaming. */
++#chat > .mes[is_user="true"] .mes_block.tt-ios-stream-prior::before,
+ #send_textarea.tt-ios-stream-editor,
+ .mes_text.tt-ios-stream-body {
+     will-change: opacity;
