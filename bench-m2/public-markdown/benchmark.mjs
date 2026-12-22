@@ -276,12 +276,19 @@ async function runBlock(variant, stateFile) {
     const evalMain = script => rpc('eval', { window: 'main', script });
     const pong = await rpc('ping');
     assert.ok(pong?.status === 'ok' && pong.plugin_version === '0.8.1', 'pilot-version');
-    const resolveBy = Date.now() + 90_000;
+    const start = Date.now(), resolveBy = start + 240_000;
+    let lastStage;
+
     let readiness;
     let onboardingAccepted = false;
     while (Date.now() < resolveBy) {
         const status = await evalMain(`(${pageReadiness.toString()})(${!onboardingAccepted})`).catch(() => null);
-        if (status) readiness = status;
+        if (status) {
+            readiness = status;
+            const label = [status.stage, !!status.onboarding, !!status.appFull].join('/');
+            if (lastStage !== label) console.error('boot', Date.now() - start, label);
+            lastStage = label;
+        }
         if (status?.acceptedOnboarding === true) onboardingAccepted = true;
         if (status?.startupFailed || (status?.documentReady === 'complete' && status.visible &&
             status.nativeIos && status.invokeReady && status.assetsReady && status.appFull)) break;
