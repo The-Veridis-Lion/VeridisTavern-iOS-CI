@@ -30,10 +30,11 @@ udid="$(xcrun simctl create 'iOS prose' "$VT_IOS_SIM_DEVICE" "$VT_IOS_SIM_RUNTIM
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 echo "$udid" > "$RUNNER_TEMP/udid"
-xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
-xcrun simctl spawn "$udid" defaults read com.apple.webinspectord RemoteInspectorEnabled
-xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
+pids() {
+    /bin/ps -axww -o pid=,comm= | awk '/[[:space:]\/](com\.apple\.)?WebKit\.WebContent(\.Development)?$/ {print $1}' | sort
+}
 xcrun simctl install "$udid" "$app"
+pids > "$RUNNER_TEMP/before.wk"
 xcrun simctl launch "$udid" "$id"
 data="$(xcrun simctl get_app_container "$udid" "$id" data)"
 for ((i=0;i<180;i++));do
@@ -42,21 +43,28 @@ for ((i=0;i<180;i++));do
 done
 test -s "$data/Documents/warm"
 echo 'Both warmup passes completed'
-python3 -u "$here/profile.py" "$RUNNER_TEMP/trace.json" &
-pid=$!
-for ((i=0;i<250;i++));do
+pids > "$RUNNER_TEMP/after.wk"
+fresh="$(comm -13 "$RUNNER_TEMP/before.wk" "$RUNNER_TEMP/after.wk")"
+sample="$RUNNER_TEMP/summary.json"
+echo '[]' > "$sample"
+if [[ "$fresh" =~ ^[0-9]+$ ]]; then
+    node "$here/sample.mjs" "$fresh" "$data/Documents" "$sample" &
+    pid=$!
+else
+    echo 'No unique new WebContent process'
+fi
+for ((i=0;i<300;i++));do
     if [[ -s "$data/Documents/x-webkit.json" ]];then
-        touch "$RUNNER_TEMP/trace.stop"
-        wait "$pid"
-        node - "$data/Documents/x-webkit.json" "$RUNNER_TEMP/trace.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
-const d=require(process.argv[2]),trace=require(process.argv[3]);
+        if [[ -n "${pid:-}" ]];then wait "$pid" || echo 'No samples'; fi
+        node - "$data/Documents/x-webkit.json" "$sample" "$RUNNER_TEMP/x-webkit.json" <<'JS'
+const d=require(process.argv[2]),sample=require(process.argv[3]);
 if(d.error)throw Error(d.error);
-if(d.length!==4||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156))throw Error('missing sample');
-for(const b of d){
-    b.clock=[trace.status,trace.skew];
-    b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
+if(d.length!==16 || !d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.moves.length===4))throw Error('missing sample');
+for(const [i,b] of d.entries()){
+    if(b.mode==='sample') b.cpu=sample[i%4]||null;
+    if(b.mode==='flush' && b.flush.length!==78) throw Error('layout probes');
 }
-console.log(trace.status,d.map(b=>[b.optimized,b.elapsed,b.timeline.length,b.match]));
+console.log(d.map(b=>[b.mode,b.optimized,b.elapsed,b.cpu?.status,b.moves.filter(m=>m[7]!=null).length]));
 require('node:fs').writeFileSync(process.argv[4],JSON.stringify(d));
 JS
         exit 0

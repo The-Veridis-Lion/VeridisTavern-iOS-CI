@@ -31,7 +31,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, register) {
+async function measure(optimized, update, register, phase=0) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -80,6 +80,7 @@ async function measure(optimized, update, register) {
     };
     document.addEventListener('visibilitychange',markVis);
     markVis();
+    stats.flush=[];
     const heartbeat=setInterval(()=>stats.ticks.push(clock()),50);
 
     const round=x=>Math.round(x*10)/10;
@@ -92,6 +93,12 @@ async function measure(optimized, update, register) {
         const refs=probe?[...live.querySelectorAll('p')]:[];
         update(live,b);
         const z=clock();
+        if(!probe && window.__flushProbe){
+            const color=getComputedStyle(live.lastElementChild||live).color, c=clock();
+            const h=live.offsetHeight, end=clock();
+            if(!h||!color)throw Error('empty layout');
+            stats.flush.push([n,c-z,end-c,z-begin]);
+        }
         if(probe){
             const height=live.offsetHeight, end=clock();
             const goal=live.cloneNode(false);goal.innerHTML=b;
@@ -125,15 +132,30 @@ async function measure(optimized, update, register) {
         const done=clock(), r1=await frame(), r2=await frame();
         stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when)]);
     };
-    const move=async when=>{
-        const due=await later(when), t=clock(), top=chat.scrollTop;
-        chat.scrollTop=top-160;
-        const r1=await frame(),r2=await frame();
-        stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-chat.scrollTop)]);
+    let pending=null;
+    const scrolled=()=>{
+        if(!pending)return;
+        pending.at=clock();
+        pending=null;
     };
-    const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...[850,2500,4250,6000].map(move)];
+    chat.addEventListener('scroll',scrolled,{passive:true});
+    const move=async when=>{
+        const due=await later(when), t=clock(), top=chat.scrollTop, read=clock();
+        if(pending) pending.merged=true;
+        const ticket=pending={at:null,merged:false};
+        chat.scrollTop=top-160;
+        const done=clock(), r1=await frame(),r2=await frame(), pos=chat.scrollTop;
+        stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-pos),when,round(read-t),
+            round(done-read),ticket.at==null?null:round(ticket.at-due),Number(ticket.merged),round(clock()-r2)]);
+    };
+    const times=[850,2500,4250,6000].map(x=>x+phase);
+    stats.phase=phase;
+    const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...times.map(move)];
     for(let j=0;j<78;j++){
         await later(100*j);
+        if(j===35 && Number.isInteger(window.__sampleRound)){
+            window.webkit.messageHandlers.done.postMessage('start'+window.__sampleRound);
+        }
         await write(6320+80*j,false);
     }
     await Promise.all(actions);
@@ -142,6 +164,7 @@ async function measure(optimized, update, register) {
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
     stats.seen=document.visibilityState==='visible';
+    chat.removeEventListener('scroll',scrolled);
     clearInterval(heartbeat);
     globalThis.fetch=originalFetch;
     document.removeEventListener('visibilitychange',markVis);
@@ -289,7 +312,7 @@ async function runBlock(variant, stateFile) {
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
             ${parser}
-            (${measure.toString()})(${optimized},update,register).then(
+            (${measure.toString()})(${optimized},update,register,${Number(suffix)>2?35:0}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;

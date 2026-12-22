@@ -23,6 +23,9 @@
 }
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
     NSString *name = [message.body isEqualToString:@"warm"] ? @"Documents/warm" : @"Documents/x-webkit.json";
+    if ([@[@"start0",@"start1",@"start2",@"start3"] containsObject:message.body]) {
+        name = [@"Documents" stringByAppendingPathComponent:message.body];
+    }
     NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:name];
     [message.body writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
