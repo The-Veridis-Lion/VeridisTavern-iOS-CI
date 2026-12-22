@@ -31,7 +31,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, register, phase=0) {
+async function measure(optimized, update, phase=0) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -52,10 +52,22 @@ async function measure(optimized, update, register, phase=0) {
     const raw=lines.join('\n\n'), alt=raw.replaceAll('青色','绿色');
     const sd=globalThis.showdown;
     const stock=sd.subParser('unhashHTMLSpans');
-    let candidate;
-    register((k,f)=>{if(k==='unhashHTMLSpans')candidate=f;});
-    if(typeof stock!=='function'||typeof candidate!=='function')throw Error('parser');
-    const chosen=optimized?candidate:stock;
+    const chosen=stock;
+    // Exercise both installed paths before timing. No parser is replaced.
+    const testGlobals={converter:{_dispatch:(_,text)=>text},gHtmlSpans:['<q>','</q>']};
+    const replaceCount=(key,input,expect)=>{
+        const fn=sd.subParser(key);
+        const original=String.prototype.replace;
+        let calls=0;
+        try{
+            String.prototype.replace=function(...args){calls++;return original.apply(this,args)};
+            if(fn(input,{},testGlobals)!==expect) throw Error('probe output');
+        }finally{String.prototype.replace=original;}
+        return calls;
+    };
+    const calls=[replaceCount('encodeAmpsAndAngles','station','station'),
+        replaceCount('unhashHTMLSpans','\u00a8C0Cx\u00a8C1C','<q>x</q>')];
+    if(!calls.every(x=>optimized?x===0:x>0))throw Error('unexpected installed path '+calls.join(','));
     let spanTime=0,spanCalls=0,spanCount=0,md=0,sanitize=0;
     const purify=globalThis.DOMPurify,clean=purify?.sanitize,make=app.converter.makeHtml;
     sd.subParser('unhashHTMLSpans',function(...args){
@@ -69,7 +81,7 @@ async function measure(optimized, update, register, phase=0) {
     app.converter.makeHtml=function(...args){
         const t=clock();try{return make.apply(this,args);}finally{md+=clock()-t;}
     };
-    const stats={optimized,reuse:true,forced:[],frames:[],writes:[],keys:[],moves:[],same:0,kept:0,examined:0,visibility:[],ticks:[],requests:[]};
+    const stats={optimized,variant:optimized?2:0,calls,reuse:true,forced:[],frames:[],writes:[],keys:[],moves:[],same:0,kept:0,examined:0,visibility:[],ticks:[],requests:[]};
     const markVis=()=>stats.visibility.push([clock(),+document.hidden]);
     const originalFetch=globalThis.fetch;
     globalThis.fetch=function(url,...args){
@@ -161,15 +173,13 @@ async function measure(optimized, update, register, phase=0) {
     sd.subParser('unhashHTMLSpans',stock);
     if(clean)purify.sanitize=clean;
     app.converter.makeHtml=make;
-    stats.match=0;
+    // Return only the generated formatting checks to the local job, outside the timed section.
+    const checks=window.__vtXChecks=[];
     for(let n=6320;n<=12480;n+=80){
-        const a=fmt(raw.slice(0,n)), b=fmt(alt.slice(0,n));
-        sd.subParser('unhashHTMLSpans',candidate);
-        if(a===fmt(raw.slice(0,n)))stats.match++;
-        if(b===fmt(alt.slice(0,n)))stats.match++;
-        sd.subParser('unhashHTMLSpans',stock);
+        checks.push(fmt(raw.slice(0,n)),fmt(alt.slice(0,n)));
         if(n%400===0)await frame();
     }
+    stats.checked=checks.length;
     row.remove();
     editor.value='';
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
@@ -285,7 +295,7 @@ async function runBlock(variant, stateFile) {
     const suffix=process.argv[5];
     const sampled=process.argv[6]==='trace';
     const traceFile=stateFile.replace('simulator.json','block'+suffix+'.json');
-    const parser=fs.readFileSync(new URL('./parser.js',import.meta.url),'utf8');
+    const optimized=variant==='After';
     let inspector;
     if(sampled){
         const child=spawn('python3',[fileURLToPath(new URL('./profile.py',import.meta.url)),traceFile],{stdio:'inherit'});
@@ -293,7 +303,7 @@ async function runBlock(variant, stateFile) {
         for(let i=0;i<380&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
     }
     const pair=[];
-    for(const optimized of variant==='After'?[true,false]:[false,true]){
+    for(const phase of (Number(suffix)%2?[0,35]:[35,0])){
         if(pair.length)await delay(5000);
         const outside=[],rpcTimes=[];
         let last=Date.now();
@@ -301,8 +311,7 @@ async function runBlock(variant, stateFile) {
         const started=await evalMain(`(()=>{
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            ${parser}
-            (${measure.toString()})(${optimized},update,register,${Number(suffix)>2?35:0}).then(
+            (${measure.toString()})(${optimized},update,${phase}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -315,7 +324,24 @@ async function runBlock(variant, stateFile) {
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
-            assert.ok(job.result.seen && job.result.same===14 && job.result.match===156);
+            assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
+                job.result.writes.length===78 && job.result.moves.length===4);
+            clearInterval(beat);
+            const checks=[];
+            for(let offset=0;offset<156;offset+=6){
+                const part=await evalMain('window.__vtXChecks.slice('+offset+','+(offset+6)+')');
+                assert.ok(part.length===6&&part.every(x=>typeof x==='string'&&x.length>0));
+                checks.push(...part);
+            }
+            await evalMain('delete window.__vtXChecks');
+            const ref=stateFile.replace('simulator.json','generated.json');
+            if(!fs.existsSync(ref)){
+                assert.ok(!optimized);
+                fs.writeFileSync(ref,JSON.stringify(checks));
+            }
+            const expected=JSON.parse(fs.readFileSync(ref));
+            job.result.match=checks.filter((t,i)=>expected[i]===t).length;
+            assert.equal(job.result.match,156,'different HTML');
             pair.push({...job.result,pass:pair.length,outside,rpcTimes});
             break;
         }
@@ -340,6 +366,6 @@ if(op==='block'){
     console.log(JSON.stringify(result));
 }else if(op==='compare'){
     const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
-    assert.deepEqual(blocks.map(b=>+b.optimized),[0,1,1,0,1,0,0,1]);
+    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,1,1,1,1,0,0]);
     console.log(JSON.stringify(blocks));
 }

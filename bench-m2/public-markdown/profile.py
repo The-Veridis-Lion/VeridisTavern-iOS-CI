@@ -447,7 +447,7 @@ class Numeric:
             if k=='TimeStamp' and numeric(a):
                 tag=(node.get("data") or {}).get("message")
                 if tag in self.markers:self.markers[tag]=a
-            if numeric(a) and numeric(b) and b-a>=.001 and k in KINDS:
+            if numeric(a) and numeric(b) and b-a>=(.00005 if k in ("Layout","RecalculateStyles","Paint","Composite") else .001) and k in KINDS:
                 self.events.append((a,b,k,0))
             work.extend(node.get("children") or [])
 
