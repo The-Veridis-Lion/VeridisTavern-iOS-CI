@@ -2271,3 +2271,123 @@ diff --git a/src/scripts/util/showdown-patch.js b/src/scripts/util/showdown-patc
  
          for (var i = 0; i < globals.gHtmlSpans.length; ++i) {
              var repText = globals.gHtmlSpans[i],
+diff --git a/patches/showdown@2.1.0.patch b/patches/showdown@2.1.0.patch
+new file mode 100644
+--- /dev/null
++++ b/patches/showdown@2.1.0.patch
+@@ -0,0 +1,77 @@
++diff --git a/dist/showdown.js b/dist/showdown.js
++--- a/dist/showdown.js
+++++ b/dist/showdown.js
++@@ -204,4 +204,7 @@
++ 
++ // Private properties
+++// Keep the original parser for desktop and newer iOS WebKit.
+++var plainMarksOnIOS = globalThis.__TAURITAVERN_HOST__?.platform === 'ios' &&
+++    !CSS.supports('content-visibility', 'auto');
++ var showdown = {},
++     parsers = {},
++@@ -2794,4 +2797,5 @@
++ 
++   text = globals.converter._dispatch('anchors.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("[") === -1 && text.indexOf("@") === -1) return globals.converter._dispatch('anchors.after', text, options, globals);
++ 
++   var writeAnchorTag = function (wholeMatch, linkText, linkId, url, m5, m6, title) {
++@@ -3110,4 +3114,5 @@
++ 
++   text = globals.converter._dispatch('codeSpans.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("`") === -1) return globals.converter._dispatch('codeSpans.after', text, options, globals);
++ 
++   if (typeof (text) === 'undefined') {
++@@ -3256,4 +3261,5 @@
++ 
++   text = globals.converter._dispatch('emoji.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf(":") === -1) return globals.converter._dispatch('emoji.after', text, options, globals);
++ 
++   var emojiRgx = /:([\S]+?):/g;
++@@ -3277,4 +3283,5 @@
++   'use strict';
++   text = globals.converter._dispatch('encodeAmpsAndAngles.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("&") === -1 && text.indexOf("<") === -1 && text.indexOf(">") === -1) return globals.converter._dispatch('encodeAmpsAndAngles.after', text, options, globals);
++ 
++   // Ampersand-encoding based entirely on Nat Irons's Amputator MT plugin:
++@@ -3309,4 +3316,5 @@
++   'use strict';
++   text = globals.converter._dispatch('encodeBackslashEscapes.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("\\") === -1) return globals.converter._dispatch('encodeBackslashEscapes.after', text, options, globals);
++ 
++   text = text.replace(/\\(\\)/g, showdown.helper.escapeCharactersCallback);
++@@ -3348,4 +3356,5 @@
++   'use strict';
++   text = globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.after', text, options, globals);
++ 
++   // Build a regex to find HTML tags.
++@@ -3568,4 +3577,5 @@
++   'use strict';
++   text = globals.converter._dispatch('hashHTMLSpans.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('hashHTMLSpans.after', text, options, globals);
++ 
++   function hashHTMLSpan (html) {
++@@ -3797,4 +3807,5 @@
++ 
++   text = globals.converter._dispatch('images.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("![") === -1) return globals.converter._dispatch('images.after', text, options, globals);
++ 
++   var inlineRegExp      = /!\[([^\]]*?)][ \t]*()\([ \t]?<?([\S]+?(?:\([\S]*?\)[\S]*?)?)>?(?: =([*\d]+[A-Za-z%]{0,4})x([*\d]+[A-Za-z%]{0,4}))?[ \t]*(?:(["'])([^"]*?)\6)?[ \t]?\)/g,
++@@ -3899,4 +3910,5 @@
++ 
++   text = globals.converter._dispatch('italicsAndBold.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("*") === -1 && text.indexOf("_") === -1) return globals.converter._dispatch('italicsAndBold.after', text, options, globals);
++ 
++   // it's faster to have 3 separate regexes for each case than have just one
++@@ -4392,4 +4404,5 @@
++   if (options.strikethrough) {
++     text = globals.converter._dispatch('strikethrough.before', text, options, globals);
+++    if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("~~") === -1) return globals.converter._dispatch('strikethrough.after', text, options, globals);
++     text = text.replace(/(?:~){2}([\s\S]+?)(?:~){2}/g, function (wm, txt) { return parseInside(txt); });
++     text = globals.converter._dispatch('strikethrough.after', text, options, globals);
++@@ -4609,4 +4622,5 @@
++ 
++   text = globals.converter._dispatch('underline.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("_") === -1) return globals.converter._dispatch('underline.after', text, options, globals);
++ 
++   if (options.literalMidWordUnderscores) {
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -8,6 +8,7 @@
+   lodash-es: 4.18.1
+ 
+ patchedDependencies:
++  showdown@2.1.0: 170febcbe06f01a14373e6673ea9a01fefe61cbde53e3c5f01aecea6710d1d4e
+   style-mod@4.1.3: d084c85302b981e803483ab3d52c410b7096207c020df42692db46e7d1b70eb7
+ 
+ importers:
+@@ -100,7 +101,7 @@
+         version: 3.0.5
+       showdown:
+         specifier: ^2.1.0
+-        version: 2.1.0
++        version: 2.1.0(patch_hash=170febcbe06f01a14373e6673ea9a01fefe61cbde53e3c5f01aecea6710d1d4e)
+       yaml:
+         specifier: ^2.8.3
+         version: 2.8.3
+@@ -3810,7 +3811,7 @@
+ 
+   shebang-regex@3.0.0: {}
+ 
+-  showdown@2.1.0:
++  showdown@2.1.0(patch_hash=170febcbe06f01a14373e6673ea9a01fefe61cbde53e3c5f01aecea6710d1d4e):
+     dependencies:
+       commander: 9.5.0
+ 
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -20,4 +20,5 @@
+ overrides:
+   lodash-es: 4.18.1
+ patchedDependencies:
++  showdown@2.1.0: patches/showdown@2.1.0.patch
+   style-mod@4.1.3: patches/style-mod@4.1.3.patch
