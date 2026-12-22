@@ -32,14 +32,23 @@ jobs:
           run-id: ${{ inputs.after_build }}
           name: After-iOS-Simulator
           path: ${{ runner.temp }}/build
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.m2_build }}
+          name: After-iOS-Simulator
+          path: ${{ runner.temp }}/control
       - run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Check same build, stock profile and generated prose only
+      - name: Cross both builds with both writers and generated prose
         run: |
-          cd "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/control"
           echo "f10c8e35ef4a46bd1f65da0f7e12b33881ac784b822d8dd41da7666c12266963  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
+          cd "$RUNNER_TEMP/build"
+          echo "8a17b97a2563717b88ac0de4a10919b8aa60b1bad338df4cf7f3e0b346598390  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
-          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/x-webkit.json"
+          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/control/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/x-webkit.json"
       - uses: actions/upload-artifact@v7
         with:
           name: x-webkit

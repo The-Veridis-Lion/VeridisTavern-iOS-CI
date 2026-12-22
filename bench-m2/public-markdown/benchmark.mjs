@@ -65,7 +65,7 @@ async function measure(reuse, update) {
             stats.same++;
             stats.examined+=refs.length;stats.kept+=refs.filter(p=>p.isConnected).length;
             stats.forced.push([n,round(z-w),round(end-z),round(end-t)]);
-        } else stats.writes.push([n,round(u-t+w-v),round(v-u),round(z-w),round(z-t)]);
+        } else stats.writes.push([n,round(u-t+w-v),round(v-u),round(z-w),round(z-t),round(t-begin)]);
     }
     if(raw.length<12480)throw Error('length');
     for(const k of [800,6400,12000,3200,8600,10000,11760,11840,11920,12000,12080,12160,12240,12320]){
@@ -107,6 +107,9 @@ async function measure(reuse, update) {
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
     stats.seen=document.visibilityState==='visible';
+    row.remove();
+    editor.value='';
+    editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
     return stats;
 }
 
@@ -216,10 +219,15 @@ async function runBlock(variant, stateFile) {
         console.error('native-startup-phase', JSON.stringify({ ...readiness, onboardingAccepted }));
         throw Error(readiness?.startupFailed ? 'native-ios-startup-failed' : 'native-ios-app-not-ready');
     }
+    // Settle the stock app after first-run onboarding. Measure both writers
+    // on this same installation, reversing the order on the next pair.
+    await delay(5000);
+    const pair=[];
+    for (const reuse of process.argv[5]==='reverse'?[true,false]:[false,true]){
     const start = await evalMain(`(() => {
         const task=globalThis.__vtXProbe={};
         const update=(${updater.toString()})();
-        (${measure.toString()})(${variant==='After'},update).then(
+        (${measure.toString()})(${reuse},update).then(
             result=>{task.result=result;task.done=true},
             e=>{task.error=String(e).slice(0,160);task.done=true});
         return true;
@@ -231,17 +239,21 @@ async function runBlock(variant, stateFile) {
         if(!job?.done)continue;
         if(job.error)throw Error(job.error);
         assert.ok(job.result.seen&&job.result.width>0&&job.result.same===14);
-        return job.result;
+        pair.push({...job.result,host:variant==='After'});
+        break;
     }
-    throw Error('timeout');
+    await delay(800);
+    }
+    assert.equal(pair.length,2);
+    return pair;
 }
 const [op,variant,stateFile]=process.argv.slice(2);
 if(op==='block'){
     const result=await runBlock(variant,stateFile);
-    console.error('verified',result.reuse,result.kept,result.examined,result.paragraphs,result.elapsed);
+    console.error('verified',result.map(r=>[r.host,r.reuse,r.kept,r.examined,r.paragraphs,r.elapsed]));
     console.log(JSON.stringify(result));
 }else if(op==='compare'){
-    const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file)));
-    assert.deepEqual(blocks.map(b=>b.reuse),[false,true,true,false]);
+    const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
+    assert.deepEqual(blocks.map(b=>+b.reuse+2*b.host),[0,1,3,2,2,3,1,0]);
     console.log(JSON.stringify(blocks));
 }
