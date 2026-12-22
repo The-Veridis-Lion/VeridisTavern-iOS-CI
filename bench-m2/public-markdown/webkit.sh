@@ -31,13 +31,14 @@ xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 echo "$udid" > "$RUNNER_TEMP/udid"
 xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
+xcrun simctl spawn "$udid" defaults read com.apple.webinspectord RemoteInspectorEnabled
 xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch "$udid" "$id"
 data="$(xcrun simctl get_app_container "$udid" "$id" data)"
-python3 "$here/profile.py" "$RUNNER_TEMP/trace.json" &
+python3 -u "$here/profile.py" "$RUNNER_TEMP/trace.json" &
 pid=$!
-for ((i=0;i<125;i++));do
+for ((i=0;i<250;i++));do
     if [[ -s "$data/Documents/x-webkit.json" ]];then
         touch "$RUNNER_TEMP/trace.stop"
         wait "$pid"

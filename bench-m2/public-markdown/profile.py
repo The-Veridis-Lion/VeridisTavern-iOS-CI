@@ -11,8 +11,8 @@ KINDS = frozenset(("RenderingFrame", "Layout", "RecalculateStyles", "Paint", "Co
 MAX_FRAME = 32 * 1024 * 1024
 MAX_INTERVALS = 250000
 BUNDLE = "dev.veridis.synthetic"
-TIMEOUT = 8
-DISCOVERY_TIMEOUT = 12
+TIMEOUT = 25
+DISCOVERY_TIMEOUT = 60
 CLOCK_SAMPLES = 3
 CLOCK_LIMIT_MS = 5
 DOCUMENT_GUARD = "__vtIOSNativeTraceDocument"
@@ -33,7 +33,7 @@ def numeric(value):
 
 def simctl_output(*command):
     try:
-        result = subprocess.run(["xcrun", "simctl", *command], capture_output=True, text=True, timeout=4)
+        result = subprocess.run(["xcrun", "simctl", *command], capture_output=True, text=True, timeout=30)
         return result.stdout if result.returncode == 0 else ""
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return ""
@@ -450,11 +450,18 @@ def profile(folder, run):
     con=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
     con.settimeout(3)
     con.connect(device_socket(uid))
+    print("simulator connected",flush=True)
     r=Inspector(PlistSocket(con),tick)
     r.select(BUNDLE,native_application(simctl_output('spawn',uid,'launchctl','list'),BUNDLE))
+    print("page selected",flush=True)
     r.setup()
     for cmd in ['Inspector.enable','Page.enable','Timeline.enable']:
         r.command(cmd)
+    ready_deadline=time.monotonic()+125
+    while time.monotonic()<ready_deadline:
+        if r.evaluate("window.__xWarm===true"):
+            break
+        time.sleep(1)
     r.command('Timeline.setInstruments',{'instruments':['Timeline']})
     r.command('Heap.enable')
     r.command('Timeline.start',{'maxCallStackDepth':1})
@@ -463,9 +470,11 @@ def profile(folder, run):
     a=anchor_batch(r,guard)
     run.with_suffix('.ready').touch()
     r.evaluate("window.__xTraced=true")
-    until=time.monotonic()+180
+    print("trace started",flush=True)
+    until=time.monotonic()+230
     while time.monotonic()<until and not run.with_suffix('.stop').exists():
-        r.pump(0.04)
+        r.pump(0.05)
+    print("trace finishing",len(tick.events),flush=True)
     b=anchor_batch(r,guard)
     clear_clock_document(r,guard)
     r.command('Timeline.stop')
