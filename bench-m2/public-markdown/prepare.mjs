@@ -11,6 +11,12 @@ const guarded=Object.keys(markers).map(k=>{
     const src=guardSource(lib.subParser(k).toString(),'', [k]);
     return "['"+k+"',showdown.subParser('"+k+"'),"+src+"]";
 }).join(',\n');
+const block=lib.subParser('hashHTMLBlocks').toString();
+const tags=[...block.match(/var blockTags = \[([^\]]+)\]/)[1].matchAll(/'([a-z0-9]+)'/g)].map(m=>m[1]);
+const loop='for (var i = 0; i < blockTags.length; ++i)';
+if(tags.length!==34||block.split(loop).length!==2)throw Error('block loop');
+const probe='^ {0,3}(<(?:'+tags.join('|')+')\\b[^>]*>)';
+const nextBlock=block.replace(loop,'var scan = typeof text !== "string" || /'+probe+'/im.test(text);\n  for (var i = 0; scan && i < blockTags.length; ++i)');
 const formatter=read(input.replace('tauri/message/block-content.js','util/showdown-patch.js'));
 const register=read(new URL('./parser.js',import.meta.url));
 const host=src=>src.slice(src.indexOf('const MORPH_OPTIONS')).replace('export function','function')+'\n return createBlockContent();';
@@ -35,7 +41,10 @@ fs.writeFileSync(out+'/script.js',`
 window.__TAURITAVERN_HOST__={platform:'ios'};
 const converter=new showdown.Converter({simpleLineBreaks:true,tables:true,emoji:true,literalMidWordUnderscores:true,parseImgDimensions:true,underline:true,strikethrough:true,disableForced4SpacesIndentedSublists:true});
 const gates=[${guarded}];
-const select=which=>{for(const [k,orig,fast] of gates)showdown.subParser(k,which?fast:orig);};
+const oldBlock=showdown.subParser('hashHTMLBlocks'), newBlock=${nextBlock};
+const select=which=>{
+    showdown.subParser('hashHTMLBlocks',which && window.__blockTest?newBlock:oldBlock);
+    for(const [k,orig,fast] of gates)showdown.subParser(k,which?fast:orig);};
 function baseline(morphdom){${host(source)}}
 ${formatter.replace('export function','function')}
 addShowdownPatch(window.showdown);
@@ -52,9 +61,10 @@ ${measure}
     window.webkit.messageHandlers.done.postMessage('warm');
     for(let i=0;!window.__xTraced && i<750;i++)await new Promise(r=>setTimeout(r,100));
     for(const mode of ['plain','phase']){
-        const seq=[0,1,2,2,1,0];
+        const seq=[0,2,4,4,2,0];
         for(const n of seq){
-            window.__guarded=n===2;
+            window.__guarded=n>=2;
+            window.__blockTest=n===4;
             select(window.__guarded);
             await new Promise(r=>setTimeout(r,500));
             const b=await measure(Boolean(n),update,register,mode==='phase'?35:0);
