@@ -1,67 +1,8 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
 
-const variants = ['M2', 'After', 'After', 'M2'];
-const warmups = 3;
-const conversions = 6;
-const hash = value => createHash('sha256').update(value).digest('hex');
-
-// Standalone recipe. This benchmark accepts no text, settings, or replay files.
-export function publicMarkdown() {
-    const paragraphs = 358;
-    const units = 180_016 - 2 * (paragraphs - 1);
-    const sentence = 'An amber kite crossed the quiet square while two clocks marked the hour. 风吹过广场，风筝越过钟楼。 ';
-    return Array.from({ length: paragraphs }, (_, index) => {
-        const size = Math.floor(units / paragraphs) + Number(index < units % paragraphs);
-        const lead = `Paragraph ${index + 1}. The drawing shows a bridge.`;
-        const quote = index === paragraphs - 1 ? ' A sign said <q>Wind from the west</q>.' : '';
-        const remaining = size - lead.length - quote.length;
-        return lead + quote + (' ' + sentence.repeat(Math.ceil(remaining / sentence.length))).slice(0, remaining);
-    }).join('\n\n');
-}
-
-export function measureConversions(converter, showdown, input, warmupCount, sampleCount, now) {
-    const subParser = showdown.subParser('hashHTMLBlocks');
-    let measurement;
-    // Showdown's event observers cannot be removed. These become inert after the
-    // block, and the caller reinstalls the app before each subsequent block.
-    converter.listen('hashHTMLBlocks.before', () => { if (measurement) measurement.beforeEvents++; });
-    converter.listen('hashHTMLBlocks.after', () => { if (measurement) measurement.afterEvents++; });
-    showdown.subParser('hashHTMLBlocks', function (...args) {
-        const start = now();
-        try {
-            return Reflect.apply(subParser, this, args);
-        } finally {
-            measurement.blockCalls++;
-            measurement.blocksMs += now() - start;
-        }
-    });
-    try {
-        let html;
-        const samples = [];
-        for (let run = 0; run < warmupCount + sampleCount; run++) {
-            measurement = { blocksMs: 0, blockCalls: 0, beforeEvents: 0, afterEvents: 0 };
-            const start = now();
-            const result = converter.makeHtml(input);
-            const totalMs = now() - start;
-            html ??= result;
-            if (result !== html || measurement.blockCalls !== 2 || measurement.beforeEvents !== 2 ||
-                measurement.afterEvents !== 2) throw Error('unexpected-markdown-output-or-events');
-            if (run >= warmupCount) samples.push({ totalMs, ...measurement });
-        }
-        return { html, samples };
-    } finally {
-        measurement = undefined;
-        showdown.subParser('hashHTMLBlocks', subParser);
-    }
-}
-
-// Fresh upstream settings pause in the built-in persona dialog. Use its actual
-// Save action and keep the stock input, without seeding or rewriting settings.
 export function pageReadiness(acceptOnboarding) {
     const stage = globalThis.__TAURITAVERN_STARTUP_STAGE__;
     const documentReady = ['loading', 'interactive', 'complete'].includes(document.readyState) ? document.readyState : 'other';
@@ -87,56 +28,139 @@ export function pageReadiness(acceptOnboarding) {
         stage: ['shell', 'core', 'full'].includes(stage) ? stage : 'unknown', onboarding, acceptedOnboarding };
 }
 
-// Identify the installed frontend independently of Xcode's native version metadata.
-export function observeBlockTagScans(converter, showdown) {
-    const helper = showdown.helper;
-    const original = helper.regexIndexOf;
-    let scans = 0;
-    helper.regexIndexOf = function (...args) {
-        if (args[1]?.source?.startsWith('^ {0,3}(<')) scans++;
-        return Reflect.apply(original, this, args);
-    };
-    try {
-        converter.makeHtml('A picture of a <q>small bridge</q> hangs by the door.');
-        const inlineScans = scans;
-        scans = 0;
-        converter.makeHtml('<section>Positive block control.</section>');
-        return { inlineScans, blockControlScans: scans };
-    } finally {
-        helper.regexIndexOf = original;
+// Only generated text and default app assets. No chat import or network requests.
+async function measure(reuse, update) {
+    const asset = p => new URL('/' + p, location.href).href;
+    const app = await import(asset('script.js'));
+    const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
+    if (CSS.supports('content-visibility','auto') || globalThis.__TAURITAVERN_HOST__?.platform !== 'ios') throw Error('device');
+    const chat = document.querySelector('#chat'), editor = document.querySelector('#send_textarea');
+    const row = document.createElement('div');
+    row.className = 'mes'; row.setAttribute('is_user','false');
+    row.innerHTML = '<div class="mes_block"><div class="mes_text tt-ios-stream-body"></div></div>';
+    const live = row.querySelector('.mes_text');
+    chat.appendChild(row);
+    editor.classList.add('tt-ios-stream-editor');
+    const content = createBlockContent();
+    const fmt = s => app.messageFormatting(s,'Demo',false,false,undefined);
+    const clock=()=>performance.now(), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    const frame=()=>new Promise(r=>requestAnimationFrame(()=>r(clock())));
+    const lines = Array.from({length:240},(_,i)=> '第'+(i+1)+'站，海边的列车从灯塔前经过。' +
+        (i%3===1 ? '青色':'蓝色') + '车厢映着清晨的微光。“下一站就是港口了。”旅客收起地图，窗外是一望无际的海岸线。');
+    const raw=lines.join('\n\n'), alt=raw.replaceAll('青色','绿色');
+    const stats={reuse,forced:[],frames:[],writes:[],keys:[],moves:[],same:0,kept:0,examined:0};
+    const round=x=>Math.round(x*10)/10;
+    async function write(n,probe){
+        const t=clock();
+        const a=fmt(raw.slice(0,n)), u=clock();
+        content.prepare(live,[a])?.commit();
+        const v=clock(), b=fmt(alt.slice(0,n)), w=clock();
+        const refs=probe?[...live.querySelectorAll('p')]:[];
+        if(reuse)update(live,b);else live.innerHTML=b;
+        const z=clock();
+        if(probe){
+            const height=live.offsetHeight, end=clock();
+            const goal=live.cloneNode(false);goal.innerHTML=b;
+            if(!height||!refs.length||!live.isEqualNode(goal)) throw Error('mismatch');
+            stats.same++;
+            stats.examined+=refs.length;stats.kept+=refs.filter(p=>p.isConnected).length;
+            stats.forced.push([n,round(z-w),round(end-z),round(end-t)]);
+        } else stats.writes.push([n,round(u-t+w-v),round(v-u),round(z-w),round(z-t)]);
     }
-}
-
-// Runs inside the existing main WKWebView on the booted Simulator.
-async function pageBenchmark(makeInput, measure, observeScans, warmupCount, sampleCount) {
-    const core = globalThis.__TAURI__?.core ?? globalThis.__TAURI_INTERNALS__;
-    if (globalThis.__TAURITAVERN_HOST__?.platform !== 'ios' || document.visibilityState !== 'visible' ||
-        typeof core?.invoke !== 'function') throw Error('native-ios-webview-unavailable');
-    const native = await core.invoke('get_client_version');
-    if (typeof native?.tauriVersion !== 'string' || !native.tauriVersion || typeof native?.agent !== 'string' ||
-        !native.agent.endsWith(':TauriTavern')) throw Error('native-version-unavailable');
-    const asset = path => new URL(path, location.href).href;
-    const [app, lib] = await Promise.all([import(asset('/script.js')), import(asset('/lib.js'))])
-        .catch(() => { throw Error('bundled-markdown-assets-unavailable'); });
-    if (typeof app.converter?.makeHtml !== 'function') throw Error('converter-not-ready');
-    const variantWitness = observeScans(app.converter, lib.showdown);
-    const revision = typeof native.gitRevision === 'string' ? native.gitRevision : '';
-    const nativeRevisionKind = /^(?:m2|after)-[0-9a-f]{9}$/.test(revision) ? 'variant-label'
-        : /^[0-9a-f]{7,40}$/.test(revision) ? 'git-sha' : revision ? 'other' : 'absent';
-    const input = makeInput();
-    const { html, samples } = measure(app.converter, lib.showdown, input, warmupCount, sampleCount, () => performance.now());
-    const encoder = new TextEncoder();
-    const inputBytes = encoder.encode(input);
-    return {
-        nativeIos: true, nativeVersionReported: true, nativeRevisionKind,
-        nativeRevisionSha256: lib.sha256(encoder.encode(revision)), variantWitness, warmups: warmupCount, samples,
-        inputUtf16: input.length, inputBytes: inputBytes.length, inputSha256: lib.sha256(inputBytes),
-        outputSha256: lib.sha256(encoder.encode(html)),
-        outputParagraphs: [...html.matchAll(/<p>/g)].length, outputQuotes: [...html.matchAll(/<q>/g)].length,
+    if(raw.length<12480)throw Error('length');
+    for(const k of [800,6400,12000,3200,8600,10000,11760,11840,11920,12000,12080,12160,12240,12320]){
+        await frame();await write(k,true);
+    }
+    chat.scrollTop=chat.scrollHeight;
+    await sleep(300);
+    const begin=clock();
+    const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
+    let running=true;
+    const monitor=(async()=>{
+        let prev=begin;
+        while(running){
+            const end=await frame();
+            stats.frames.push(round(end-prev));prev=end;
+        }
+    })();
+    const edit=async when=>{
+        const due=await later(when), t=clock();
+        editor.value+='山';
+        editor.dispatchEvent(new InputEvent('input',{bubbles:true,data:'山',inputType:'insertText'}));
+        const done=clock(), r1=await frame(), r2=await frame();
+        stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length]);
     };
+    const move=async when=>{
+        const due=await later(when), t=clock(), top=chat.scrollTop;
+        chat.scrollTop=top-160;
+        const r1=await frame(),r2=await frame();
+        stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-chat.scrollTop)]);
+    };
+    const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...[850,2500,4250,6000].map(move)];
+    for(let j=0;j<78;j++){
+        await later(100*j);
+        await write(6320+80*j,false);
+    }
+    await Promise.all(actions);
+    running=false;await monitor;
+    stats.elapsed=round(clock()-begin);
+    stats.width=live.offsetWidth;
+    stats.paragraphs=live.querySelectorAll('p').length;
+    stats.seen=document.visibilityState==='visible';
+    return stats;
 }
 
-// Pilot 0.8.1 exposes newline-delimited JSON-RPC over the fresh app's Unix socket.
+function updater() {
+    const proseTag = /^(?:p|q|b|i|u|s|em|span|strong|br|del|small|mark|sub|sup|blockquote|div)$/;
+
+    function sameElement(a, b) {
+        if (a.nodeType !== 1 || b.nodeType !== 1 || a.localName !== b.localName ||
+            a.namespaceURI !== b.namespaceURI || a.attributes.length !== b.attributes.length) return false;
+        for (const attr of a.attributes) {
+            if (b.getAttribute(attr.name) !== attr.value) return false;
+        }
+        return true;
+    }
+
+    function syncProse(parent, source) {
+        let before = parent.firstChild;
+        let after = source.firstChild;
+        while (before && after) {
+            const left = before.nextSibling;
+            const right = after.nextSibling;
+            // Reuse text and passive containers only. A live card, control or
+            // disclosure gets the same fresh subtree as a normal innerHTML write.
+            if (before.nodeType === 3 && after.nodeType === 3) {
+                if (before.data !== after.data) before.data = after.data;
+            } else if (proseTag.test(before.localName) && sameElement(before, after) &&
+                !before.matches('[contenteditable],.TH-render,.xiaobaix-iframe-wrapper,.tt-runtime-placeholder,.tt-runtime-ghost')) {
+                syncProse(before, after);
+            } else {
+                parent.replaceChild(after, before);
+            }
+            before = left;
+            after = right;
+        }
+        while (before) {
+            const next = before.nextSibling;
+            parent.removeChild(before);
+            before = next;
+        }
+        while (after) {
+            const next = after.nextSibling;
+            parent.appendChild(after);
+            after = next;
+        }
+    }
+
+    function writeProse(surface, html) {
+        const next = surface.cloneNode(false);
+        next.innerHTML = html;
+        syncProse(surface, next);
+        return true;
+    }
+    return writeProse;
+}
 function pilot(socketPath, method, params) {
     return new Promise((resolve, reject) => {
         const socket = net.createConnection(socketPath);
@@ -192,98 +216,32 @@ async function runBlock(variant, stateFile) {
         console.error('native-startup-phase', JSON.stringify({ ...readiness, onboardingAccepted }));
         throw Error(readiness?.startupFailed ? 'native-ios-startup-failed' : 'native-ios-app-not-ready');
     }
-    // Pilot eval has a short RPC deadline. Launch once and poll only its small report.
-    const started = await evalMain(`(() => {
-        const job = globalThis.__vtPublicMarkdown = {done:false};
-        Promise.resolve().then(() => (${pageBenchmark.toString()})(
-            ${publicMarkdown.toString()}, ${measureConversions.toString()}, ${observeBlockTagScans.toString()},
-            ${warmups}, ${conversions})).then(
-            result => {job.result=result;job.done=true;}, error => {
-                const known = ['native-ios-webview-unavailable', 'native-version-unavailable', 'bundled-markdown-assets-unavailable',
-                    'converter-not-ready', 'unexpected-markdown-output-or-events'];
-                job.failed = known.includes(error?.message) ? error.message : 'native-markdown-benchmark-failed';
-                job.done=true;
-            });
+    const start = await evalMain(`(() => {
+        const task=globalThis.__vtXProbe={};
+        const update=(${updater.toString()})();
+        (${measure.toString()})(${variant==='After'},update).then(
+            result=>{task.result=result;task.done=true},
+            e=>{task.error=String(e).slice(0,160);task.done=true});
         return true;
     })()`);
-    assert.equal(started, true, 'markdown-job-not-started');
-    const deadline = Date.now() + 45000;
-    while (Date.now() < deadline) {
-        await delay(400);
-        const job = await evalMain('globalThis.__vtPublicMarkdown').catch(() => null);
-        if (job?.done) {
-            await evalMain('delete globalThis.__vtPublicMarkdown');
-            if (job.failed) throw Error(job.failed);
-            assert.ok(job.result, 'native-markdown-benchmark-failed');
-            return validateBlock({ ...job.result, onboardingAccepted }, variant);
-        }
+    assert.equal(start,true);
+    for(let i=0;i<90;i++){
+        await delay(500);
+        const job=await evalMain('globalThis.__vtXProbe');
+        if(!job?.done)continue;
+        if(job.error)throw Error(job.error);
+        assert.ok(job.result.seen&&job.result.width>0&&job.result.same===14);
+        return job.result;
     }
-    throw Error('native-markdown-benchmark-timeout');
+    throw Error('timeout');
 }
-
-function validateBlock(input, variant) {
-    const text = publicMarkdown();
-    assert.ok(input?.nativeIos === true && input.nativeVersionReported === true && typeof input.onboardingAccepted === 'boolean' &&
-        ['variant-label', 'git-sha', 'other', 'absent'].includes(input.nativeRevisionKind) &&
-        /^[0-9a-f]{64}$/.test(input.nativeRevisionSha256) &&
-        input.warmups === warmups &&
-        input.inputUtf16 === text.length && input.inputBytes === Buffer.byteLength(text) &&
-        input.inputSha256 === hash(text) && /^[0-9a-f]{64}$/.test(input.outputSha256) &&
-        input.outputParagraphs === 358 && input.outputQuotes === 1 && input.samples.length === conversions, 'invalid-block');
-    const { inlineScans, blockControlScans } = input.variantWitness ?? {};
-    if (inlineScans !== (variant === 'M2' ? 68 : 0) || !Number.isSafeInteger(blockControlScans) || blockControlScans < 34) {
-        console.error('native-parser-witness', JSON.stringify({ variant, inlineScans, blockControlScans,
-            nativeRevisionKind: input.nativeRevisionKind, nativeRevisionSha256: input.nativeRevisionSha256 }));
-        throw Error('installed-parser-does-not-match-variant');
-    }
-    const samples = input.samples.map(({ totalMs, blocksMs, blockCalls, beforeEvents, afterEvents }) => {
-        assert.ok(Number.isFinite(totalMs) && totalMs >= 0 && Number.isFinite(blocksMs) && blocksMs >= 0 &&
-            blocksMs <= totalMs + 1 && blockCalls === 2 && beforeEvents === blockCalls && afterEvents === blockCalls, 'sample-timing-or-events');
-        return { totalMs, blocksMs, blockCalls, beforeEvents, afterEvents };
-    });
-    const { nativeIos, nativeVersionReported, nativeRevisionKind, nativeRevisionSha256, inputUtf16, inputBytes,
-        inputSha256, outputSha256, outputParagraphs, outputQuotes } = input;
-    return { nativeIos, nativeVersionReported, nativeRevisionKind, nativeRevisionSha256, inputUtf16, inputBytes,
-        inputSha256, outputSha256, outputParagraphs, outputQuotes, variantWitness: { inlineScans, blockControlScans },
-        onboardingAccepted: input.onboardingAccepted, warmups, samples };
-}
-
-function summarize(blocks) {
-    assert.equal(blocks.length, variants.length, 'wrong-number-of-blocks');
-    const [first] = blocks;
-    assert.ok(blocks.every(block => block.outputSha256 === first.outputSha256), 'native-variant-html-differs');
-    const { inputUtf16, inputBytes, inputSha256, outputSha256, outputParagraphs, outputQuotes } = first;
-    const both = {};
-    for (const variant of ['M2', 'After']) {
-        const matching = blocks.filter((_, index) => variants[index] === variant);
-        const samples = matching.flatMap(block => block.samples);
-        const mean = key => samples.reduce((sum, sample) => sum + sample[key], 0) / samples.length;
-        const count = key => samples.reduce((sum, sample) => sum + sample[key], 0);
-        both[variant] = { conversions: samples.length, warmups: matching.length * warmups, totalMeanMs: mean('totalMs'),
-            blocksMeanMs: mean('blocksMs'), blockCalls: count('blockCalls'), beforeEvents: count('beforeEvents'),
-            afterEvents: count('afterEvents'), stockOnboardingAccepted: matching.filter(block => block.onboardingAccepted).length,
-            builds: matching.map(({ nativeRevisionKind, nativeRevisionSha256, variantWitness }) =>
-                ({ nativeRevisionKind, nativeRevisionSha256, ...variantWitness })),
-            samples };
-    }
-    return { nativeIos: true, nativeVariantsVerified: true, sameOutput: true, order: variants,
-        inputUtf16, inputBytes, inputSha256, outputSha256, outputParagraphs, outputQuotes, variants: both };
-}
-
-async function main() {
-    const [command, ...args] = process.argv.slice(2);
-    let report;
-    if (command === 'block' && args.length === 2 && ['M2', 'After'].includes(args[0])) report = await runBlock(...args);
-    else if (command === 'compare' && args.length === variants.length) {
-        report = summarize(args.map((file, index) => validateBlock(JSON.parse(fs.readFileSync(file, 'utf8')), variants[index])));
-    } else throw Error('usage: benchmark.mjs block <M2|After> <fresh-simulator.json> or compare <four block reports>');
-    console.log(JSON.stringify(report, null, 2));
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    main().catch(error => {
-        const message = /^[a-z0-9 -]+$/.test(error.message) ? error.message : 'public-markdown-benchmark-error';
-        console.error(message);
-        process.exitCode = 1;
-    });
+const [op,variant,stateFile]=process.argv.slice(2);
+if(op==='block'){
+    const result=await runBlock(variant,stateFile);
+    console.error('verified',result.reuse,result.kept,result.examined,result.paragraphs,result.elapsed);
+    console.log(JSON.stringify(result));
+}else if(op==='compare'){
+    const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file)));
+    assert.deepEqual(blocks.map(b=>b.reuse),[false,true,true,false]);
+    console.log(JSON.stringify(blocks));
 }
