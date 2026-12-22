@@ -33,6 +33,15 @@ echo "$udid" > "$RUNNER_TEMP/udid"
 xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
 xcrun simctl spawn "$udid" defaults read com.apple.webinspectord RemoteInspectorEnabled
 xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
+if ! python3 -u "$here/profile.py" probe "$udid"; then
+    echo 'No Inspector reply on first boot, restarting just this new simulator'
+    xcrun simctl shutdown "$udid"
+    xcrun simctl boot "$udid"
+    xcrun simctl bootstatus "$udid" -b
+    xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
+    xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
+    python3 -u "$here/profile.py" probe "$udid" || true
+fi
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch "$udid" "$id"
 data="$(xcrun simctl get_app_container "$udid" "$id" data)"
@@ -51,7 +60,7 @@ for ((i=0;i<250;i++));do
         node - "$data/Documents/x-webkit.json" "$RUNNER_TEMP/trace.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
 const d=require(process.argv[2]),trace=require(process.argv[3]);
 if(d.error)throw Error(d.error);
-if(d.length!==4||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156))throw Error('missing sample');
+if(d.length!==8||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156))throw Error('missing sample');
 for(const b of d){
     b.clock=[trace.status,trace.skew];
     b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
