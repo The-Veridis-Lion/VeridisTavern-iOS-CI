@@ -2175,3 +2175,46 @@ diff --git a/src/style.css b/src/style.css
  #send_textarea.tt-ios-stream-editor,
  .mes_text.tt-ios-stream-body {
      will-change: opacity;
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -4470,7 +4470,39 @@
+             decoration.classList.add('tt-ios-stream-prior');
+         }
+     }
++    // A short turn can leave both the user's bubble and the preceding reply
++    // in view. Keep their static layers separate from the growing reply.
++    const history = new Set();
++    let visibility;
++    function release(row) {
++        if (history.delete(row) && row.style.willChange === 'opacity') {
++            row.style.removeProperty('will-change');
++        }
++    }
++    const viewport = previous?.parentElement;
++    // Keep the existing path on older WebKit: extra layers slowed down iOS 16.4.
++    if (block && viewport?.id === 'chat' && !decoration && CSS.supports('content-visibility', 'auto')
++        && (block.querySelector('.mes_text')?.childElementCount ?? 0) < 80) {
++        visibility = new IntersectionObserver(entries => {
++            if (!visibility) return;
++            for (const { target: row, isIntersecting } of entries) {
++                if (!isIntersecting) {
++                    release(row);
++                } else if (!history.has(row) && !row.style.willChange &&
++                    !row.querySelector('iframe, dialog, [contenteditable]') && getComputedStyle(row).willChange === 'auto') {
++                    row.style.willChange = 'opacity';
++                    history.add(row);
++                }
++            }
++        }, { root: viewport });
++        visibility.observe(previous);
++        const older = previous.previousElementSibling;
++        if (older?.matches('.mes')) visibility.observe(older);
++    }
+     return () => {
++        visibility?.disconnect();
++        visibility = undefined;
++        history.forEach(release);
+         observer.disconnect();
+         node.classList.remove(marker);
+         editor?.classList.remove('tt-ios-stream-editor');
