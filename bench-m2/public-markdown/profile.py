@@ -70,7 +70,7 @@ class PlistSocket:
 
     def send(self, selector, args):
         payload = plistlib.dumps({"__selector": selector, "__argument": args}, fmt=plistlib.FMT_BINARY)
-        self.socket.settimeout(2)
+        self.socket.settimeout(12)
         self.socket.sendall(struct.pack(">I", len(payload)) + payload)
 
     def read(self, timeout):
@@ -240,6 +240,10 @@ class Inspector:
 
     def select(self, bundle, native_app=None):
         self.rpc("_rpc_reportIdentifier:")
+        # Wait for the simulator handshake rather than filling the socket with listings.
+        if not self.until(lambda: bool(self.received), 45):
+            raise TraceError("handshake-no-reply")
+        print("inspector handshake",flush=True)
         start = time.monotonic()
         end = start + DISCOVERY_TIMEOUT
         next_listing = 0.0
@@ -447,21 +451,18 @@ class Numeric:
 def profile(folder, run):
     tick=Numeric()
     uid=(folder/'udid').read_text().strip()
+    app=native_application(simctl_output('spawn',uid,'launchctl','list'),BUNDLE)
+    print("app listed",bool(app),flush=True)
     con=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
     con.settimeout(3)
     con.connect(device_socket(uid))
     print("simulator connected",flush=True)
     r=Inspector(PlistSocket(con),tick)
-    r.select(BUNDLE,native_application(simctl_output('spawn',uid,'launchctl','list'),BUNDLE))
+    r.select(BUNDLE,app)
     print("page selected",flush=True)
     r.setup()
     for cmd in ['Inspector.enable','Page.enable','Timeline.enable']:
         r.command(cmd)
-    ready_deadline=time.monotonic()+125
-    while time.monotonic()<ready_deadline:
-        if r.evaluate("window.__xWarm===true"):
-            break
-        time.sleep(1)
     r.command('Timeline.setInstruments',{'instruments':['Timeline']})
     r.command('Heap.enable')
     r.command('Timeline.start',{'maxCallStackDepth':1})
@@ -489,5 +490,6 @@ if __name__=='__main__':
         report=profile(dest.parent,dest)
     except Exception as exc:
         report={'status':str(exc) if isinstance(exc,TraceError) else type(exc).__name__}
+    print("trace",report['status'],flush=True)
     dest.write_text(json.dumps(report))
     dest.with_suffix('.ready').touch()

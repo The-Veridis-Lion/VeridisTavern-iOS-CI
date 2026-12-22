@@ -38,7 +38,7 @@ ${measure}
         const warm=await measure(fast,update,register);
         if(warm.match!==156 || warm.same!==14)throw Error('warmup');
     }
-    window.__xWarm=true;
+    window.webkit.messageHandlers.done.postMessage('warm');
     for(let i=0;!window.__xTraced && i<1650;i++)await new Promise(r=>setTimeout(r,100));
     for(const n of [0,1,1,0]){
         await new Promise(r=>setTimeout(r,500));
