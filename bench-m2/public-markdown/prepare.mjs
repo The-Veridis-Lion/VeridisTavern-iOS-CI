@@ -52,9 +52,10 @@ ${measure}
     window.webkit.messageHandlers.done.postMessage('warm');
     for(let i=0;!window.__xTraced && i<750;i++)await new Promise(r=>setTimeout(r,100));
     for(const mode of ['plain','phase']){
-        const seq=[0,1,2,2,1,0];
+        const seq=[0,2,3,3,2,0];
         for(const n of seq){
-            window.__guarded=n===2;
+            window.__guarded=n>=2;
+            window.__yieldTrial=n===3;
             select(window.__guarded);
             await new Promise(r=>setTimeout(r,500));
             const b=await measure(Boolean(n),update,register,mode==='phase'?35:0);

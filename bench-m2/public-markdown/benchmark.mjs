@@ -143,6 +143,8 @@ async function measure(optimized, update, register, phase=0) {
         const due=await later(when), t=clock(), top=chat.scrollTop, read=clock();
         if(pending) pending.merged=true;
         const ticket=pending={at:null,merged:false};
+        // Identical synthetic movement notification in both groups. No hardware gesture.
+        chat.dispatchEvent(new Event('touchmove',{bubbles:true}));
         chat.scrollTop=top-160;
         const done=clock(), r1=await frame(),r2=await frame(), pos=chat.scrollTop;
         stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-pos),when,round(read-t),
@@ -150,14 +152,23 @@ async function measure(optimized, update, register, phase=0) {
     };
     const times=[850,2500,4250,6000].map(x=>x+phase);
     stats.phase=phase;
+    stats.yields=[];
+    const gate=window.__yieldTrial ? pendingInteraction(editor,chat) : null;
     const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...times.map(move)];
     for(let j=0;j<78;j++){
         await later(100*j);
         if(j===35 && Number.isInteger(window.__sampleRound)){
             window.webkit.messageHandlers.done.postMessage('start'+window.__sampleRound);
         }
+        const deferred=gate?.beforeWrite();
+        if(deferred){
+            const t=clock();
+            await deferred;
+            stats.yields.push([j,round(t-begin),round(clock()-t)]);
+        }
         await write(6320+80*j,false);
     }
+    gate?.stop();
     await Promise.all(actions);
     running=false;await monitor;
     stats.elapsed=round(clock()-begin);
@@ -239,6 +250,42 @@ function updater() {
     }
     return writeProse;
 }
+function pendingInteraction(editor, chat) {
+    let pending = 0;
+    let resolvePaint;
+    function mark() {
+        if (pending) return;
+        pending = requestAnimationFrame(() => {
+            pending = 0;
+            const done = resolvePaint;
+            if (done) setTimeout(done, 0);
+        });
+    }
+    editor.addEventListener('input', mark);
+    chat.addEventListener('touchmove', mark, { passive: true });
+    return {
+        beforeWrite() {
+            if (!pending || document.hidden) return;
+            return new Promise(resolve => {
+                const finish = () => {
+                    if (resolvePaint !== finish) return;
+                    resolvePaint = undefined;
+                    clearTimeout(limit);
+                    resolve();
+                };
+                const limit = setTimeout(finish, 34);
+                resolvePaint = finish;
+            });
+        },
+        stop() {
+            editor.removeEventListener('input', mark);
+            chat.removeEventListener('touchmove', mark);
+            if (pending) cancelAnimationFrame(pending);
+            resolvePaint?.();
+        },
+    };
+}
+
 function pilot(socketPath, method, params) {
     return new Promise((resolve, reject) => {
         const socket = net.createConnection(socketPath);
