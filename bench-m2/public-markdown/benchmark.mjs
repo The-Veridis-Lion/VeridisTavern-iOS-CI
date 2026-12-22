@@ -112,7 +112,16 @@ async function measure(optimized, update, register, phase=0) {
     for(const k of [800,6400,12000,3200,8600,10000,11760,11840,11920,12000,12080,12160,12240,12320]){
         await frame();await write(k,true);
     }
+    stats.viewport=chat.clientHeight;
     chat.scrollTop=chat.scrollHeight;
+    if(window.__calibrate){
+        stats.calibration=[];
+        for(const step of [0,-73,73]){
+            if(step)chat.scrollTop+=step;
+            await frame();await frame();await sleep(250);
+            stats.calibration.push([Date.now(),Math.round(chat.scrollTop),Math.round(window.scrollY)]);
+        }
+    }
     await sleep(300);
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
     const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
@@ -132,6 +141,7 @@ async function measure(optimized, update, register, phase=0) {
         const done=clock(), r1=await frame(), r2=await frame();
         stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when)]);
     };
+    stats.positions=[];
     let pending=null;
     const scrolled=()=>{
         if(!pending)return;
@@ -145,6 +155,7 @@ async function measure(optimized, update, register, phase=0) {
         const ticket=pending={at:null,merged:false};
         chat.scrollTop=top-160;
         const done=clock(), r1=await frame(),r2=await frame(), pos=chat.scrollTop;
+        stats.positions.push([when,Math.round(top),Math.round(pos),Math.round(window.scrollY)]);
         stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-pos),when,round(read-t),
             round(done-read),ticket.at==null?null:round(ticket.at-due),Number(ticket.merged),round(clock()-r2)]);
     };
@@ -160,7 +171,7 @@ async function measure(optimized, update, register, phase=0) {
     }
     await Promise.all(actions);
     running=false;await monitor;
-    stats.elapsed=round(clock()-begin);
+    stats.elapsed=round(clock()-begin);stats.endWall=Date.now();
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
     stats.seen=document.visibilityState==='visible';

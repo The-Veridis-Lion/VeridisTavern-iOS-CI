@@ -51,8 +51,9 @@ ${measure}
     }
     window.webkit.messageHandlers.done.postMessage('warm');
     for(let i=0;!window.__xTraced && i<750;i++)await new Promise(r=>setTimeout(r,100));
+    window.__calibrate=true;
     for(const mode of ['plain','phase']){
-        const seq=[0,1,2,2,1,0];
+        const seq=[0,2,2,0];
         for(const n of seq){
             window.__guarded=n===2;
             select(window.__guarded);
