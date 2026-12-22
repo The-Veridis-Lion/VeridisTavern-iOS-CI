@@ -240,8 +240,11 @@ class Inspector:
 
     def select(self, bundle, native_app=None):
         self.rpc("_rpc_reportIdentifier:")
-        # Wait for the simulator handshake rather than filling the socket with listings.
-        if not self.until(lambda: bool(self.received), 45):
+        self.rpc("_rpc_getConnectedApplications:")
+        if native_app:
+            self.rpc("_rpc_forwardGetListing:", WIRApplicationIdentifierKey=native_app)
+        if not self.until(lambda: bool(self.received), 20):
+            print("unparsed bytes",len(self.wire.buffer),flush=True)
             raise TraceError("handshake-no-reply")
         print("inspector handshake",flush=True)
         start = time.monotonic()
@@ -444,7 +447,7 @@ class Numeric:
             if k=='TimeStamp' and numeric(a):
                 tag=(node.get("data") or {}).get("message")
                 if tag in self.markers:self.markers[tag]=a
-            if numeric(a) and numeric(b) and b-a>=.001 and k in KINDS:
+            if numeric(a) and numeric(b) and b-a>=(.00005 if k in ("Layout","RecalculateStyles","Paint","Composite") else .001) and k in KINDS:
                 self.events.append((a,b,k,0))
             work.extend(node.get("children") or [])
 
@@ -472,7 +475,7 @@ def profile(folder, run):
     run.with_suffix('.ready').touch()
     r.evaluate("window.__xTraced=true")
     print("trace started",flush=True)
-    until=time.monotonic()+230
+    until=time.monotonic()+320
     while time.monotonic()<until and not run.with_suffix('.stop').exists():
         r.pump(0.05)
     print("trace finishing",len(tick.events),flush=True)
@@ -483,8 +486,33 @@ def profile(folder, run):
     con.close()
     return {'status':clock['status'],'skew':clock['maxSkewMs'],'events':events}
 
+def preflight(uid):
+    path=device_socket(uid)
+    other=simctl_output("spawn",uid,"launchctl","getenv","RWI_LISTEN_SOCKET").strip()
+    print("two simulator sockets agree",path==other)
+    def state():
+        entries=[s.split() for s in simctl_output("spawn",uid,"launchctl","list").splitlines() if "webinspectord" in s.lower()]
+        print("daemon listed/running/exit",[(len(e)>2,e[0].isdigit(),e[1] if e[1].lstrip("-").isdigit() else "?") for e in entries if len(e)>1])
+    state()
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as con:
+        con.settimeout(5)
+        con.connect(path)
+        r=Inspector(PlistSocket(con),Numeric())
+        r.rpc("_rpc_reportIdentifier:")
+        r.rpc("_rpc_getConnectedApplications:")
+        ok=r.until(lambda: bool(r.received),12)
+        print("reply",ok,"selector counts",dict(r.received),"buffered bytes",len(r.wire.buffer))
+        state()
+    return ok
+
 if __name__=='__main__':
     import sys
+    if sys.argv[1]=='probe':
+        try: ok=preflight(sys.argv[2])
+        except Exception as exc:
+            print('probe',type(exc).__name__)
+            ok=False
+        sys.exit(0 if ok else 3)
     dest=Path(sys.argv[1])
     try:
         report=profile(dest.parent,dest)

@@ -50,14 +50,13 @@ ${measure}
         if(warm.match!==156 || warm.same!==14)throw Error('warmup');
     }
     window.webkit.messageHandlers.done.postMessage('warm');
-    for(const mode of ['plain','phase','sample','flush']){
-        const seq=mode==='sample'||mode==='flush'?[1,2,2,1]:[0,1,2,2,1,0];
+    for(let i=0;!window.__xTraced && i<750;i++)await new Promise(r=>setTimeout(r,100));
+    for(const mode of ['plain','phase']){
+        const seq=[0,1,2,2,1,0];
         for(const n of seq){
             window.__guarded=n===2;
             select(window.__guarded);
             await new Promise(r=>setTimeout(r,500));
-            window.__sampleRound=mode==='sample'?output.length%4:null;
-            window.__flushProbe=mode==='flush';
             const b=await measure(Boolean(n),update,register,mode==='phase'?35:0);
             output.push({...b,variant:n,mode,pass:output.length%2,outside:[],rpcTimes:[]});
         }
