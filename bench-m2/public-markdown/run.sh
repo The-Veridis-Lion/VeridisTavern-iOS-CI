@@ -35,7 +35,7 @@ for app in "$m2" "$after"; do
     [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$app/Info.plist")" == iPhoneSimulator ]]
 done
 
-GITHUB_OUTPUT='' VT_IOS_FRAME_MODE='' VT_IOS_SIM_RUST_LOG=warn bash "$here/../ci-ios/simulator.sh" "$m2" "$state" >/dev/null
+GITHUB_OUTPUT='' VT_IOS_FRAME_MODE=diagnostic VT_IOS_SIM_RUST_LOG=warn bash "$here/../ci-ios/simulator.sh" "$m2" "$state" >/dev/null
 read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"
 [[ "$socket" =~ ^/tmp/vtios\.[A-Za-z0-9]+/tauri-pilot-com\.tauritavern\.client\.sock$ ]]
@@ -55,11 +55,11 @@ reinstall() {
 }
 
 # Balanced order on one newly created device. Uninstalling clears the app data between blocks.
-node "$here/benchmark.mjs" block M2 "$state/simulator.json" > "$state/block-1.json"
+node "$here/benchmark.mjs" block M2 "$state/simulator.json" 1 plain > "$state/block-1.json"
 reinstall "$after"
-node "$here/benchmark.mjs" block After "$state/simulator.json" > "$state/block-2.json"
+node "$here/benchmark.mjs" block After "$state/simulator.json" 2 trace > "$state/block-2.json"
 reinstall "$after"
-node "$here/benchmark.mjs" block After "$state/simulator.json" > "$state/block-3.json"
+node "$here/benchmark.mjs" block After "$state/simulator.json" 3 plain > "$state/block-3.json"
 reinstall "$m2"
-node "$here/benchmark.mjs" block M2 "$state/simulator.json" > "$state/block-4.json"
+node "$here/benchmark.mjs" block M2 "$state/simulator.json" 4 trace > "$state/block-4.json"
 node "$here/benchmark.mjs" compare "$state"/block-{1,2,3,4}.json > "$output"
