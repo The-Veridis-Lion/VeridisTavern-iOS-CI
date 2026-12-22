@@ -29,13 +29,29 @@ codesign --force --sign - "$app"
 udid="$(xcrun simctl create 'iOS prose' "$VT_IOS_SIM_DEVICE" "$VT_IOS_SIM_RUNTIME")"
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
+echo "$udid" > "$RUNNER_TEMP/udid"
+xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
+xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch "$udid" "$id"
 data="$(xcrun simctl get_app_container "$udid" "$id" data)"
+python3 "$here/profile.py" "$RUNNER_TEMP/trace.json" &
+pid=$!
 for ((i=0;i<125;i++));do
     if [[ -s "$data/Documents/x-webkit.json" ]];then
-        cp "$data/Documents/x-webkit.json" "$RUNNER_TEMP/x-webkit.json"
-        node -e 'const d=require(process.argv[1]);if(d.error)throw Error(d.error);if(d.length!==8||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36))throw Error("missing sample"); console.log(d.map(b=>[b.host,b.reuse,b.kept,b.examined,b.calls,b.elapsed]))' "$RUNNER_TEMP/x-webkit.json"
+        touch "$RUNNER_TEMP/trace.stop"
+        wait "$pid"
+        node - "$data/Documents/x-webkit.json" "$RUNNER_TEMP/trace.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
+const d=require(process.argv[2]),trace=require(process.argv[3]);
+if(d.error)throw Error(d.error);
+if(d.length!==4||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156))throw Error('missing sample');
+for(const b of d){
+    b.clock=[trace.status,trace.skew];
+    b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
+}
+console.log(trace.status,d.map(b=>[b.optimized,b.elapsed,b.timeline.length,b.match]));
+require('node:fs').writeFileSync(process.argv[4],JSON.stringify(d));
+JS
         exit 0
     fi
     sleep 2

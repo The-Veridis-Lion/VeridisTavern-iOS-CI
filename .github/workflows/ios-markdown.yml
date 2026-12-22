@@ -14,7 +14,7 @@ permissions:
 jobs:
   compare:
     runs-on: macos-15-intel
-    timeout-minutes: 24
+    timeout-minutes: 34
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       VT_IOS_SIM_DEVICE: com.apple.CoreSimulator.SimDeviceType.iPhone-X
@@ -30,7 +30,9 @@ jobs:
         with:
           repository: Darkatse/TauriTavern
           ref: 039a278448df37ac18f23d7015c06213bc6fcb36
-          sparse-checkout: src/scripts/tauri/message
+          sparse-checkout: |
+            src/scripts/tauri/message
+            src/scripts/util
           path: tt
           persist-credentials: false
       - run: bash bench-m2/public-ci/install-ios16.sh

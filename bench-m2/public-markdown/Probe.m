@@ -12,6 +12,7 @@
     WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
     [cfg.userContentController addScriptMessageHandler:self name:@"done"];
     WKWebView *web = [[WKWebView alloc] initWithFrame:self.window.bounds configuration:cfg];
+    if (@available(iOS 16.4, *)) web.inspectable = YES;
     UIViewController *vc = [UIViewController new];
     vc.view = web;
     self.window.rootViewController = vc;
