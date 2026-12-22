@@ -150,14 +150,26 @@ async function measure(optimized, update, register, phase=0) {
     };
     const times=[850,2500,4250,6000].map(x=>x+phase);
     stats.phase=phase;
+    // Same 78 incoming cumulative outputs. Use the host's own decision after
+    // each event, including its time since the previous update completed.
+    const sw=new Stopwatch(getStreamingRenderInterval({configuredFps:30,hidden:document.hidden}));
+    stats.delivered=[];
     const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...times.map(move)];
     for(let j=0;j<78;j++){
         await later(100*j);
         if(j===35 && Number.isInteger(window.__sampleRound)){
             window.webkit.messageHandlers.done.postMessage('start'+window.__sampleRound);
         }
-        await write(6320+80*j,false);
+        const n=6320+80*j;
+        stats.delivered.push([n,round(clock()-begin)]);
+        sw.interval=getStreamingRenderInterval({configuredFps:30,hidden:document.hidden});
+        await sw.tick(async()=>await write(n,false));
     }
+    // A final whole-text projection ensures that a throttled last chunk is
+    // visible. Record it separately, not as a scheduled preview.
+    stats.terminal=stats.writes.at(-1)?.[0]!==12480;
+    if(stats.terminal)await write(12480,false);
+    stats.finish=round(clock()-begin);
     await Promise.all(actions);
     running=false;await monitor;
     stats.elapsed=round(clock()-begin);

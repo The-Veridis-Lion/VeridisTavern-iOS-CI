@@ -17,6 +17,10 @@ const loop='for (var i = 0; i < blockTags.length; ++i)';
 if(tags.length!==34||block.split(loop).length!==2)throw Error('block loop');
 const probe='^ {0,3}(<(?:'+tags.join('|')+')\\b[^>]*>)';
 const nextBlock=block.replace(loop,'var scan = typeof text !== "string" || /'+probe+'/im.test(text);\n  for (var i = 0; scan && i < blockTags.length; ++i)');
+const utils=read(input.replace('tauri/message/block-content.js','utils.js'));
+const watch=utils.slice(utils.indexOf('export class Stopwatch {'),utils.indexOf('\n}',utils.indexOf('export class Stopwatch {'))+2).replace('export class','class');
+if(!watch.includes('await action()'))throw Error('Stopwatch');
+const policy=read(input.replace('message/block-content.js','perf/streaming-render-policy.js')).replaceAll('export function','function');
 const formatter=read(input.replace('tauri/message/block-content.js','util/showdown-patch.js'));
 const register=read(new URL('./parser.js',import.meta.url));
 const host=src=>src.slice(src.indexOf('const MORPH_OPTIONS')).replace('export function','function')+'\n return createBlockContent();';
@@ -45,6 +49,8 @@ const oldBlock=showdown.subParser('hashHTMLBlocks'), newBlock=${nextBlock};
 const select=which=>{
     showdown.subParser('hashHTMLBlocks',which && window.__blockTest?newBlock:oldBlock);
     for(const [k,orig,fast] of gates)showdown.subParser(k,which?fast:orig);};
+${watch}
+${policy}
 function baseline(morphdom){${host(source)}}
 ${formatter.replace('export function','function')}
 addShowdownPatch(window.showdown);
