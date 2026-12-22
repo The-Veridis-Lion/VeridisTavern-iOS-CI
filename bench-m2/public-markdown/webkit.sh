@@ -22,7 +22,7 @@ xcrun --sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios16.0-
 npm install --prefix "$RUNNER_TEMP/pkg" --no-audit --no-fund --ignore-scripts morphdom@2.7.8 dompurify@3.4.17 showdown@2.1.0
 cp "$RUNNER_TEMP/pkg/node_modules/morphdom/dist/morphdom-umd.js" "$app/morphdom.js"
 cp "$RUNNER_TEMP/pkg/node_modules/dompurify/dist/purify.min.js" "$app/purify.js"
-cp "$RUNNER_TEMP/pkg/node_modules/showdown/dist/showdown.min.js" "$app/showdown.js"
+cp "$RUNNER_TEMP/pkg/node_modules/showdown/dist/showdown.js" "$app/showdown.js"
 node "$here/prepare.mjs" "$app" "tt/src/scripts/tauri/message/block-content.js"
 node --check "$app/script.js"
 codesign --force --sign - "$app"
@@ -59,12 +59,12 @@ for ((i=0;i<300;i++));do
         node - "$data/Documents/x-webkit.json" "$sample" "$RUNNER_TEMP/x-webkit.json" <<'JS'
 const d=require(process.argv[2]),sample=require(process.argv[3]);
 if(d.error)throw Error(d.error);
-if(d.length!==16 || !d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.moves.length===4))throw Error('missing sample');
+if(d.length!==20 || !d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.moves.length===4))throw Error('missing sample');
 for(const [i,b] of d.entries()){
     if(b.mode==='sample') b.cpu=sample[i%4]||null;
     if(b.mode==='flush' && b.flush.length!==78) throw Error('layout probes');
 }
-console.log(d.map(b=>[b.mode,b.optimized,b.elapsed,b.cpu?.status,b.moves.filter(m=>m[7]!=null).length]));
+console.log(d.map(b=>[b.mode,b.variant,b.elapsed,b.cpu?.status,b.moves.filter(m=>m[7]!=null).length]));
 require('node:fs').writeFileSync(process.argv[4],JSON.stringify(d));
 JS
         exit 0

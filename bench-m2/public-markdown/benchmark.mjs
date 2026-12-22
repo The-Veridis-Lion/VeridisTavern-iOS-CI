@@ -173,7 +173,9 @@ async function measure(optimized, update, register, phase=0) {
     app.converter.makeHtml=make;
     stats.match=0;
     for(let n=6320;n<=12480;n+=80){
+        select(false);
         const a=fmt(raw.slice(0,n)), b=fmt(alt.slice(0,n));
+        select(window.__guarded);
         sd.subParser('unhashHTMLSpans',candidate);
         if(a===fmt(raw.slice(0,n)))stats.match++;
         if(b===fmt(alt.slice(0,n)))stats.match++;

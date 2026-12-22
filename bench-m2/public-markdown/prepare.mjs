@@ -1,8 +1,16 @@
 // Four rendering variants in opposite orders in a new WKWebView. No TT profile.
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {markers,guardSource} from './plain.mjs';
 const [out,input]=process.argv.slice(2);
 const read=file=>fs.readFileSync(file,'utf8').replaceAll('\r','');
 const source=read(input);
+const lib=createRequire(import.meta.url)(resolve(out,'showdown.js'));
+const guarded=Object.keys(markers).map(k=>{
+    const src=guardSource(lib.subParser(k).toString(),'', [k]);
+    return "['"+k+"',showdown.subParser('"+k+"'),"+src+"]";
+}).join(',\n');
 const formatter=read(input.replace('tauri/message/block-content.js','util/showdown-patch.js'));
 const register=read(new URL('./parser.js',import.meta.url));
 const host=src=>src.slice(src.indexOf('const MORPH_OPTIONS')).replace('export function','function')+'\n return createBlockContent();';
@@ -25,7 +33,9 @@ textarea{width:94%;display:block;margin:auto;font:inherit}
 <script src="morphdom.js"></script><script src="showdown.js"></script><script src="purify.js"></script><script src="script.js"></script>`);
 fs.writeFileSync(out+'/script.js',`
 window.__TAURITAVERN_HOST__={platform:'ios'};
-const converter=new showdown.Converter({simpleLineBreaks:true,tables:true,emoji:true});
+const converter=new showdown.Converter({simpleLineBreaks:true,tables:true,emoji:true,literalMidWordUnderscores:true,parseImgDimensions:true,underline:true,strikethrough:true,disableForced4SpacesIndentedSublists:true});
+const gates=[${guarded}];
+const select=which=>{for(const [k,orig,fast] of gates)showdown.subParser(k,which?fast:orig);};
 function baseline(morphdom){${host(source)}}
 ${formatter.replace('export function','function')}
 addShowdownPatch(window.showdown);
@@ -35,17 +45,21 @@ ${measure}
     const update=updater(), output=[];
     // Exercise both paths before measuring either. All prose is generated here.
     for(const fast of [false,true]) {
+        select(fast);
         const warm=await measure(fast,update,register);
         if(warm.match!==156 || warm.same!==14)throw Error('warmup');
     }
     window.webkit.messageHandlers.done.postMessage('warm');
     for(const mode of ['plain','phase','sample','flush']){
-        for(const n of [0,1,1,0]){
+        const seq=mode==='sample'||mode==='flush'?[1,2,2,1]:[0,1,2,2,1,0];
+        for(const n of seq){
+            window.__guarded=n===2;
+            select(window.__guarded);
             await new Promise(r=>setTimeout(r,500));
             window.__sampleRound=mode==='sample'?output.length%4:null;
             window.__flushProbe=mode==='flush';
             const b=await measure(Boolean(n),update,register,mode==='phase'?35:0);
-            output.push({...b,mode,pass:output.length%2,outside:[],rpcTimes:[]});
+            output.push({...b,variant:n,mode,pass:output.length%2,outside:[],rpcTimes:[]});
         }
     }
     done(output);
