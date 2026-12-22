@@ -60,7 +60,7 @@ for ((i=0;i<250;i++));do
         node - "$data/Documents/x-webkit.json" "$RUNNER_TEMP/trace.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
 const d=require(process.argv[2]),trace=require(process.argv[3]);
 if(d.error)throw Error(d.error);
-if(d.length!==12||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.delivered.length===78&&b.writes.at(-1)[0]===12480&&b.moves.length===4))throw Error('missing sample');
+if(d.length!==16||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.delivered.length===78&&b.writes.at(-1)[0]===12480&&b.moves.length===4))throw Error('missing sample');
 for(const b of d){
     b.clock=[trace.status,trace.skew];
     b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);

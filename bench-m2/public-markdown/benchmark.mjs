@@ -143,6 +143,8 @@ async function measure(optimized, update, register, phase=0) {
         const due=await later(when), t=clock(), top=chat.scrollTop, read=clock();
         if(pending) pending.merged=true;
         const ticket=pending={at:null,merged:false};
+        // Same synthetic movement in all four variants.
+        chat.dispatchEvent(new Event('touchmove',{bubbles:true}));
         chat.scrollTop=top-160;
         const done=clock(), r1=await frame(),r2=await frame(), pos=chat.scrollTop;
         stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-pos),when,round(read-t),
@@ -154,6 +156,8 @@ async function measure(optimized, update, register, phase=0) {
     // each event, including its time since the previous update completed.
     const sw=new Stopwatch(getStreamingRenderInterval({configuredFps:30,hidden:document.hidden}));
     stats.delivered=[];
+    stats.yields=[];
+    const gate=window.__touchTrial ? pendingMove(chat) : null;
     const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...times.map(move)];
     for(let j=0;j<78;j++){
         await later(100*j);
@@ -163,10 +167,19 @@ async function measure(optimized, update, register, phase=0) {
         const n=6320+80*j;
         stats.delivered.push([n,round(clock()-begin)]);
         sw.interval=getStreamingRenderInterval({configuredFps:30,hidden:document.hidden});
-        await sw.tick(async()=>await write(n,false));
+        await sw.tick(async()=>{
+            const deferred=gate?.beforeWrite();
+            if(deferred){
+                const t=clock();
+                await deferred;
+                stats.yields.push([j,round(t-begin),round(clock()-t)]);
+            }
+            await write(n,false);
+        });
     }
     // A final whole-text projection ensures that a throttled last chunk is
     // visible. Record it separately, not as a scheduled preview.
+    gate?.stop();
     stats.terminal=stats.writes.at(-1)?.[0]!==12480;
     if(stats.terminal)await write(12480,false);
     stats.finish=round(clock()-begin);
@@ -251,6 +264,40 @@ function updater() {
     }
     return writeProse;
 }
+function pendingMove(chat) {
+    let pending = 0;
+    let resolvePaint;
+    function mark() {
+        if (pending) return;
+        pending = requestAnimationFrame(() => {
+            pending = 0;
+            const done = resolvePaint;
+            if (done) setTimeout(done, 0);
+        });
+    }
+    chat.addEventListener('touchmove', mark, { passive: true });
+    return {
+        beforeWrite() {
+            if (!pending || document.hidden) return;
+            return new Promise(resolve => {
+                const finish = () => {
+                    if (resolvePaint !== finish) return;
+                    resolvePaint = undefined;
+                    clearTimeout(limit);
+                    resolve();
+                };
+                const limit = setTimeout(finish, 34);
+                resolvePaint = finish;
+            });
+        },
+        stop() {
+            chat.removeEventListener('touchmove', mark);
+            if (pending) cancelAnimationFrame(pending);
+            resolvePaint?.();
+        },
+    };
+}
+
 function pilot(socketPath, method, params) {
     return new Promise((resolve, reject) => {
         const socket = net.createConnection(socketPath);

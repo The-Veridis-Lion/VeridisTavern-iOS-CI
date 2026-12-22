@@ -475,7 +475,7 @@ def profile(folder, run):
     run.with_suffix('.ready').touch()
     r.evaluate("window.__xTraced=true")
     print("trace started",flush=True)
-    until=time.monotonic()+320
+    until=time.monotonic()+460
     while time.monotonic()<until and not run.with_suffix('.stop').exists():
         r.pump(0.05)
     print("trace finishing",len(tick.events),flush=True)
