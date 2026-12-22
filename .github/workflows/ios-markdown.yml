@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 24
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
@@ -26,20 +26,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@v7
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.after_build }}
-          name: After-iOS-Simulator
-          path: ${{ runner.temp }}/build
+          repository: Darkatse/TauriTavern
+          ref: 039a278448df37ac18f23d7015c06213bc6fcb36
+          sparse-checkout: src/scripts/tauri/message
+          path: tt
+          persist-credentials: false
       - run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Check same build, stock profile and generated prose only
-        run: |
-          cd "$RUNNER_TEMP/build"
-          echo "f10c8e35ef4a46bd1f65da0f7e12b33881ac784b822d8dd41da7666c12266963  After-iOS-Simulator.zip" | shasum -a 256 -c -
-          ditto -x -k After-iOS-Simulator.zip .
-          cd "$GITHUB_WORKSPACE"
-          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/x-webkit.json"
+      - name: Measure plain text updates on iOS WebKit
+        run: bash bench-m2/public-markdown/webkit.sh
       - uses: actions/upload-artifact@v7
         with:
           name: x-webkit

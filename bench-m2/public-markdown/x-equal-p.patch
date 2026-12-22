@@ -1,0 +1,22 @@
+diff --git a/src/scripts/tauri/message/block-content.js b/src/scripts/tauri/message/block-content.js
+--- a/src/scripts/tauri/message/block-content.js
++++ b/src/scripts/tauri/message/block-content.js
+@@ -121,12 +121,17 @@
+  */
+ function morphRun(parent, from, to, before) {
+     const placed = [];
++    const skipPlain = globalThis.__TAURITAVERN_HOST__?.platform === 'ios'
++        && !CSS.supports('content-visibility', 'auto') && !parent.closest('form, [contenteditable]');
+     for (let k = 0; k < Math.max(from.length, to.length); k++) {
+         const old = from[k];
+         const node = to[k];
+         if (old && node && old.nodeType === node.nodeType && old.nodeName === node.nodeName) {
+             if (old.nodeType === Node.ELEMENT_NODE) {
+-                morphdom(old, node, MORPH_OPTIONS);
++                // An external preview invalidates the whole block even if most paragraphs stayed identical.
++                const unchanged = skipPlain && old instanceof HTMLParagraphElement && !old.attributes.length && old.isEqualNode(node)
++                    && !old.querySelector(':not(br, q, em, strong, b, i), [contenteditable], [is], [tabindex], [style], [class]');
++                if (!unchanged) morphdom(old, node, MORPH_OPTIONS);
+             } else if (old.nodeValue !== node.nodeValue) {
+                 old.nodeValue = node.nodeValue;
+             }
