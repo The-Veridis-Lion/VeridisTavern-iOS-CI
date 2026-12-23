@@ -36,30 +36,12 @@ echo 'Build UI gesture test'
 if ! "${build[@]}" build-for-testing >"$RUNNER_TEMP/build.log" 2>&1; then
   grep -i 'error:' "$RUNNER_TEMP/build.log" | tail -12; exit 1
 fi
-runner="$(find "$RUNNER_TEMP/build/Build/Products" -name 'NativeInteractionTests-Runner.app' -type d -print -quit)"
-rid="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$runner/Info.plist")"
 xcrun simctl install "$udid" "$app"
-xcrun simctl launch "$udid" "$id"
+# XCTest launches the probe and waits for the page's per-round accessibility marker.
+# No simctl polling while the test process starts or while a gesture is in progress.
+echo 'Testing generated page'
+"${build[@]}" test-without-building </dev/null 2>&1 | tee "$RUNNER_TEMP/test.log"
 data="$(xcrun simctl get_app_container "$udid" "$id" data)/Documents"
-"${build[@]}" test-without-building </dev/null >"$RUNNER_TEMP/test.log" 2>&1 &
-pid=$!
-for ((i=0;i<180;i++));do
-    if box="$(xcrun simctl get_app_container "$udid" "$rid" data 2>/dev/null)" && [[ -f "$box/Documents/waiting" ]]; then break; fi
-    if ! kill -0 "$pid" 2>/dev/null; then break; fi
-    sleep 1
-done
-if [[ ! -f "$box/Documents/waiting" ]];then tail -12 "$RUNNER_TEMP/test.log";exit 1;fi
-for ((n=0;n<12;n++));do
-    for ((i=0;i<260;i++));do
-        if [[ -s "$data/arm$n" || -s "$data/x-webkit.json" ]];then break;fi
-        if ! kill -0 "$pid" 2>/dev/null; then break; fi
-        sleep 0.5
-    done
-    if [[ ! -f "$data/arm$n" ]]; then echo "No signal for gesture $n";tail -10 "$RUNNER_TEMP/test.log";exit 1;fi
-    touch "$box/Documents/go$n"
-    echo "Issued gesture $n"
-done
-wait "$pid" || { tail -12 "$RUNNER_TEMP/test.log";exit 1; }
 for ((i=0;i<120;i++));do
     if [[ -s "$data/x-webkit.json" ]];then break; fi
     sleep 1

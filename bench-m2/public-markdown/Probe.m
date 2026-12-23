@@ -28,6 +28,7 @@
 @property(nonatomic,strong) NSMutableArray *ticks;
 @property(nonatomic,assign) NSUInteger surfaceID;
 @property(nonatomic,strong) CADisplayLink *link;
+@property(nonatomic,strong) UILabel *marker;
 @end
 
 // Only observe the large nested scroll surface of this generated page.
@@ -78,8 +79,14 @@ static UIScrollView *findChat(UIView *root, UIScrollView *outer) {
 }
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
     if ([message.body hasPrefix:@"arm"]) {
-        NSString *dest = [[NSHomeDirectory() stringByAppendingPathComponent:@"Documents"] stringByAppendingPathComponent:message.body];
-        [@"armed" writeToFile:dest atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        if (!self.marker) {
+            self.marker = [[UILabel alloc] initWithFrame:CGRectMake(12, 58, 72, 18)];
+            self.marker.isAccessibilityElement = YES;
+            self.marker.userInteractionEnabled = NO;
+            [self.window addSubview:self.marker];
+        }
+        self.marker.text = message.body;
+        self.marker.accessibilityIdentifier = message.body;
         return;
     }
     NSString *name = [message.body isEqualToString:@"warm"] ? @"Documents/warm" : @"Documents/x-webkit.json";
@@ -101,6 +108,10 @@ static UIScrollView *findChat(UIView *root, UIScrollView *outer) {
     }
     NSString *file = [NSHomeDirectory() stringByAppendingPathComponent:name];
     [message.body writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    if ([name isEqualToString:@"Documents/x-webkit.json"]) {
+        self.marker.text = @"finished";
+        self.marker.accessibilityIdentifier = @"finished";
+    }
 }
 @end
 int main(int argc, char **argv) {
