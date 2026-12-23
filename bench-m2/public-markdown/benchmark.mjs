@@ -321,12 +321,17 @@ async function runBlock(variant, stateFile) {
         for(let i=0;i<380&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
     }
     const pair=[];
-    for(const phase of (Number(suffix)%2?[0,35]:[35,0])){
+    // Each installation gets both read schedules, at both movement phases.
+    // Reverse which schedule comes first on the second install of each build.
+    const schedule=Number(suffix)%2
+        ? [[0,true],[35,false],[0,false],[35,true]]
+        : [[35,false],[0,true],[35,true],[0,false]];
+    for(const [phase,quiet] of schedule){
         if(pair.length)await delay(5000);
         const outside=[],rpcTimes=[];
         let last=Date.now();
         const beat=setInterval(()=>{const n=Date.now();if(n-last>80)outside.push([last,n]);last=n;},25);
-        console.error("Starting phase",variant,phase);
+        console.error("Starting phase",variant,phase,quiet);
         const started=await evalMain(`(()=>{
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
@@ -337,7 +342,7 @@ async function runBlock(variant, stateFile) {
         })()`);
         assert.equal(started,true);
         for(let i=0;i<100;i++){
-            await delay(500);
+            await delay(quiet && i===0 ? 16000 : 500);
             const send=Date.now();
             const job=await readOnly('globalThis.__vtXProbe','poll');
             rpcTimes.push([send,Date.now()]);
@@ -362,12 +367,14 @@ async function runBlock(variant, stateFile) {
             job.result.match=checks.filter((t,i)=>expected[i]===t).length;
             assert.equal(job.result.match,156,'different HTML');
             console.error("Verified phase",variant,phase,job.result.match,job.result.calls);
-            pair.push({...job.result,pass:pair.length,outside,rpcTimes});
+            const reads=rpcTimes.filter(([a,b])=>b>=job.result.wall&&a<job.result.wall+job.result.elapsed);
+            console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
+            pair.push({...job.result,pass:pair.length,quiet,reads:reads.length,outside,rpcTimes});
             break;
         }
         clearInterval(beat);
     }
-    assert.equal(pair.length,2);
+    assert.equal(pair.length,4);
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
         await inspector;
@@ -386,6 +393,6 @@ if(op==='block'){
     console.log(JSON.stringify(result));
 }else if(op==='compare'){
     const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
-    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,1,1,1,1,0,0]);
+    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0]);
     console.log(JSON.stringify(blocks));
 }
