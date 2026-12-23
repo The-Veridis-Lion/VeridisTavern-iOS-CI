@@ -370,6 +370,11 @@ async function runBlock(variant, stateFile) {
             const reads=rpcTimes.filter(([a,b])=>b>=job.result.wall&&a<job.result.wall+job.result.elapsed);
             console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
             pair.push({...job.result,pass:pair.length,quiet,reads:reads.length,outside,rpcTimes});
+            // Keep just the verified numeric measurements, even if a subsequent install cannot launch.
+            const file=process.env.PACKAGE_READS;
+            const verified=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[];
+            verified.push(pair.at(-1));
+            fs.writeFileSync(file,JSON.stringify(verified)+'\n');
             break;
         }
         clearInterval(beat);

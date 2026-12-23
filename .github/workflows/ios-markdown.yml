@@ -48,8 +48,11 @@ jobs:
           echo "e6aa9d6c59b26680873ca95d6a2e3af8bfabc356bb92e1a7dcf9de0bdb6f22c3  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
-          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/x-webkit.json"
+          export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
+          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/comparison.json"
+          cmp "$PACKAGE_READS" "$RUNNER_TEMP/comparison.json"
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: x-webkit
           path: ${{ runner.temp }}/x-webkit.json
