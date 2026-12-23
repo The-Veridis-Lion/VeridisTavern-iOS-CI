@@ -260,7 +260,8 @@ function pilot(socketPath, method, params) {
             if (newline === -1) return;
             try {
                 const data = JSON.parse(pending.slice(0, newline));
-                if (data.jsonrpc !== '2.0' || data.id !== 1 || data.error) throw Error('pilot-unexpected-reply');
+                if (data.error) return finish(Error('pilot-eval-error-' + Number(data.error.code)));
+                if (data.jsonrpc !== '2.0' || data.id !== 1) return finish(Error('pilot-envelope'));
                 finish(null, data.result);
             } catch {
                 finish(Error('pilot-unexpected-reply'));
@@ -275,6 +276,15 @@ async function runBlock(variant, stateFile) {
         /^\/tmp\/vtios\.[a-zA-Z0-9]+\/tauri-pilot-com\.tauritavern\.client\.sock$/.test(state.pilotSocket), 'simulator-state');
     const rpc = (method, params) => pilot(state.pilotSocket, method, params);
     const evalMain = script => rpc('eval', { window: 'main', script });
+    // Never replay a write. A busy web process can fail a read of the same pending result.
+    const readOnly = async (script, stage) => {
+        try { return await evalMain(script); }
+        catch (e) {
+            console.error('Read',variant,stage,e.message);
+            await delay(500);
+            return evalMain(script);
+        }
+    };
     const pong = await rpc('ping');
     assert.ok(pong?.status === 'ok' && pong.plugin_version === '0.8.1', 'pilot-version');
     const start = Date.now(), resolveBy = start + 240_000;
@@ -316,6 +326,7 @@ async function runBlock(variant, stateFile) {
         const outside=[],rpcTimes=[];
         let last=Date.now();
         const beat=setInterval(()=>{const n=Date.now();if(n-last>80)outside.push([last,n]);last=n;},25);
+        console.error("Starting phase",variant,phase);
         const started=await evalMain(`(()=>{
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
@@ -328,7 +339,7 @@ async function runBlock(variant, stateFile) {
         for(let i=0;i<100;i++){
             await delay(500);
             const send=Date.now();
-            const job=await evalMain('globalThis.__vtXProbe');
+            const job=await readOnly('globalThis.__vtXProbe','poll');
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
@@ -337,7 +348,7 @@ async function runBlock(variant, stateFile) {
             clearInterval(beat);
             const checks=[];
             for(let offset=0;offset<156;offset+=6){
-                const part=await evalMain('window.__vtXChecks.slice('+offset+','+(offset+6)+')');
+                const part=await readOnly('window.__vtXChecks.slice('+offset+','+(offset+6)+')','checks');
                 assert.ok(part.length===6&&part.every(x=>typeof x==='string'&&x.length>0));
                 checks.push(...part);
             }
@@ -350,6 +361,7 @@ async function runBlock(variant, stateFile) {
             const expected=JSON.parse(fs.readFileSync(ref));
             job.result.match=checks.filter((t,i)=>expected[i]===t).length;
             assert.equal(job.result.match,156,'different HTML');
+            console.error("Verified phase",variant,phase,job.result.match,job.result.calls);
             pair.push({...job.result,pass:pair.length,outside,rpcTimes});
             break;
         }

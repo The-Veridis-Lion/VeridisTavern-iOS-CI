@@ -57,9 +57,9 @@ reinstall() {
 # Balanced order on one newly created device. Uninstalling clears the app data between blocks.
 node "$here/benchmark.mjs" block M2 "$state/simulator.json" 1 plain > "$state/block-1.json"
 reinstall "$after"
-node "$here/benchmark.mjs" block After "$state/simulator.json" 2 trace > "$state/block-2.json"
+node "$here/benchmark.mjs" block After "$state/simulator.json" 2 plain > "$state/block-2.json"
 reinstall "$after"
 node "$here/benchmark.mjs" block After "$state/simulator.json" 3 plain > "$state/block-3.json"
 reinstall "$m2"
-node "$here/benchmark.mjs" block M2 "$state/simulator.json" 4 trace > "$state/block-4.json"
+node "$here/benchmark.mjs" block M2 "$state/simulator.json" 4 plain > "$state/block-4.json"
 node "$here/benchmark.mjs" compare "$state"/block-{1,2,3,4}.json > "$output"
