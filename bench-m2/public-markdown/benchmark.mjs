@@ -254,7 +254,8 @@ function pilot(socketPath, method, params) {
         socket.once('end', () => finish(Error('pilot-incomplete-reply')));
         socket.on('data', chunk => {
             pending += chunk;
-            if (pending.length > 32768) return finish(Error('pilot-unexpected-reply-size'));
+            // One batch contains six complete generated HTML replies of up to 12,480 input characters each.
+            if (pending.length > 512 * 1024) return finish(Error('pilot-unexpected-reply-size'));
             const newline = pending.indexOf('\n');
             if (newline === -1) return;
             try {
