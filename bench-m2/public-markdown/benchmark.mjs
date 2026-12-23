@@ -112,7 +112,16 @@ async function measure(optimized, update, register, phase=0) {
     for(const k of [800,6400,12000,3200,8600,10000,11760,11840,11920,12000,12080,12160,12240,12320]){
         await frame();await write(k,true);
     }
+    stats.viewport=chat.clientHeight;
     chat.scrollTop=chat.scrollHeight;
+    if(window.__calibrate){
+        stats.calibration=[];
+        for(const step of [0,-73,73]){
+            if(step)chat.scrollTop+=step;
+            await frame();await frame();await sleep(250);
+            stats.calibration.push([Date.now(),Math.round(chat.scrollTop),Math.round(window.scrollY)]);
+        }
+    }
     await sleep(300);
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
     const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
@@ -132,6 +141,7 @@ async function measure(optimized, update, register, phase=0) {
         const done=clock(), r1=await frame(), r2=await frame();
         stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when)]);
     };
+    stats.positions=[];
     let pending=null;
     const scrolled=()=>{
         if(!pending)return;
@@ -147,17 +157,25 @@ async function measure(optimized, update, register, phase=0) {
         chat.dispatchEvent(new Event('touchmove',{bubbles:true}));
         chat.scrollTop=top-160;
         const done=clock(), r1=await frame(),r2=await frame(), pos=chat.scrollTop;
+        stats.positions.push([when,Math.round(top),Math.round(pos),Math.round(window.scrollY)]);
         stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-pos),when,round(read-t),
             round(done-read),ticket.at==null?null:round(ticket.at-due),Number(ticket.merged),round(clock()-r2)]);
     };
+    // Keep the four previous times. A separate set presses just before a
+    // scheduled update. Never use these dates to make the scheduling decision.
     const times=[850,2500,4250,6000].map(x=>x+phase);
+    stats.original=times.slice();
+    if(window.__calibrate)times.push(...[1495,1995,3295,3795,4895,5495,6695,7295]);
     stats.phase=phase;
     // Same 78 incoming cumulative outputs. Use the host's own decision after
     // each event, including its time since the previous update completed.
     const sw=new Stopwatch(getStreamingRenderInterval({configuredFps:30,hidden:document.hidden}));
     stats.delivered=[];
     stats.yields=[];
-    const gate=window.__touchTrial ? pendingMove(chat) : null;
+    // An observer in each variant flags writes competing with a pending
+    // gesture, even when the control continues writing immediately.
+    const gate=pendingMove(chat);
+    stats.atRisk=[];
     const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...times.map(move)];
     for(let j=0;j<78;j++){
         await later(100*j);
@@ -168,7 +186,8 @@ async function measure(optimized, update, register, phase=0) {
         stats.delivered.push([n,round(clock()-begin)]);
         sw.interval=getStreamingRenderInterval({configuredFps:30,hidden:document.hidden});
         await sw.tick(async()=>{
-            const deferred=gate?.beforeWrite();
+            if(gate.pending())stats.atRisk.push([j,round(clock()-begin)]);
+            const deferred=window.__touchTrial && gate.beforeWrite();
             if(deferred){
                 const t=clock();
                 await deferred;
@@ -183,9 +202,10 @@ async function measure(optimized, update, register, phase=0) {
     stats.terminal=stats.writes.at(-1)?.[0]!==12480;
     if(stats.terminal)await write(12480,false);
     stats.finish=round(clock()-begin);
+    stats.lastDOM=live.innerHTML.length;
     await Promise.all(actions);
     running=false;await monitor;
-    stats.elapsed=round(clock()-begin);
+    stats.elapsed=round(clock()-begin);stats.endWall=Date.now();
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
     stats.seen=document.visibilityState==='visible';
@@ -277,6 +297,7 @@ function pendingMove(chat) {
     }
     chat.addEventListener('touchmove', mark, { passive: true });
     return {
+        pending() { return Boolean(pending); },
         beforeWrite() {
             if (!pending || document.hidden) return;
             return new Promise(resolve => {

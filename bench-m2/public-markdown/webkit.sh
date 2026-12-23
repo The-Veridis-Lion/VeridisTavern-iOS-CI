@@ -18,7 +18,7 @@ cat > "$app/Info.plist" <<EOF
 <key>UIDeviceFamily</key><array><integer>1</integer></array>
 </dict></plist>
 EOF
-xcrun --sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios16.0-simulator" -framework UIKit -framework Foundation -framework WebKit "$here/Probe.m" -o "$app/Probe"
+xcrun --sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios16.0-simulator" -framework QuartzCore -framework UIKit -framework Foundation -framework WebKit "$here/Probe.m" -o "$app/Probe"
 npm install --prefix "$RUNNER_TEMP/pkg" --no-audit --no-fund --ignore-scripts morphdom@2.7.8 dompurify@3.4.17 showdown@2.1.0
 cp "$RUNNER_TEMP/pkg/node_modules/morphdom/dist/morphdom-umd.js" "$app/morphdom.js"
 cp "$RUNNER_TEMP/pkg/node_modules/dompurify/dist/purify.min.js" "$app/purify.js"
@@ -57,11 +57,14 @@ for ((i=0;i<250;i++));do
     if [[ -s "$data/Documents/x-webkit.json" ]];then
         touch "$RUNNER_TEMP/trace.stop"
         wait "$pid"
-        node - "$data/Documents/x-webkit.json" "$RUNNER_TEMP/trace.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
+        node - "$data/Documents/x-webkit.json" "$RUNNER_TEMP/trace.json" "$RUNNER_TEMP/x-webkit.json" "$data/Documents/ticks.json" <<'JS'
 const d=require(process.argv[2]),trace=require(process.argv[3]);
 if(d.error)throw Error(d.error);
-if(d.length!==16||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.delivered.length===78&&b.writes.at(-1)[0]===12480&&b.moves.length===4))throw Error('missing sample');
+if(d.length!==12||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.delivered.length===78&&b.writes.at(-1)[0]===12480&&b.moves.length===12))throw Error('missing sample');
+const ticks=require(process.argv[5]);
+if(!ticks.length||new Set(d.map(b=>b.lastDOM)).size!==1)throw Error("missing observations");
 for(const b of d){
+    b.native=ticks.filter(t=>t[0]>=b.calibration[0][0]-180 && t[0]<=b.endWall+200);
     b.clock=[trace.status,trace.skew];
     b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
 }
