@@ -30,49 +30,48 @@ udid="$(xcrun simctl create 'iOS prose' "$VT_IOS_SIM_DEVICE" "$VT_IOS_SIM_RUNTIM
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 echo "$udid" > "$RUNNER_TEMP/udid"
-xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
-xcrun simctl spawn "$udid" defaults read com.apple.webinspectord RemoteInspectorEnabled
-xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
-if ! python3 -u "$here/profile.py" probe "$udid"; then
-    echo 'No Inspector reply on first boot, restarting just this new simulator'
-    xcrun simctl shutdown "$udid"
-    xcrun simctl boot "$udid"
-    xcrun simctl bootstatus "$udid" -b
-    xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
-    xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
-    python3 -u "$here/profile.py" probe "$udid" || true
+build=(xcrun xcodebuild -project "$here/gesture/NativeInteraction.xcodeproj" -scheme NativeInteraction
+  -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO)
+echo 'Build UI gesture test'
+if ! "${build[@]}" build-for-testing >"$RUNNER_TEMP/build.log" 2>&1; then
+  grep -i 'error:' "$RUNNER_TEMP/build.log" | tail -12; exit 1
 fi
+runner="$(find "$RUNNER_TEMP/build/Build/Products" -name 'NativeInteractionTests-Runner.app' -type d -print -quit)"
+rid="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$runner/Info.plist")"
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch "$udid" "$id"
-data="$(xcrun simctl get_app_container "$udid" "$id" data)"
+data="$(xcrun simctl get_app_container "$udid" "$id" data)/Documents"
+"${build[@]}" test-without-building </dev/null >"$RUNNER_TEMP/test.log" 2>&1 &
+pid=$!
 for ((i=0;i<180;i++));do
-    if [[ -s "$data/Documents/warm" ]];then break; fi
+    if box="$(xcrun simctl get_app_container "$udid" "$rid" data 2>/dev/null)" && [[ -f "$box/Documents/waiting" ]]; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 1
 done
-test -s "$data/Documents/warm"
-echo 'Both warmup passes completed'
-python3 -u "$here/profile.py" "$RUNNER_TEMP/trace.json" &
-pid=$!
-for ((i=0;i<250;i++));do
-    if [[ -s "$data/Documents/x-webkit.json" ]];then
-        touch "$RUNNER_TEMP/trace.stop"
-        wait "$pid"
-        node - "$data/Documents/x-webkit.json" "$RUNNER_TEMP/trace.json" "$RUNNER_TEMP/x-webkit.json" "$data/Documents/ticks.json" <<'JS'
-const d=require(process.argv[2]),trace=require(process.argv[3]);
-if(d.error)throw Error(d.error);
-if(d.length!==12||!d.every(b=>b.seen&&b.width&&b.same===14&&b.keys.length===36&&b.match===156&&b.delivered.length===78&&b.writes.at(-1)[0]===12480&&b.moves.length===12))throw Error('missing sample');
-const ticks=require(process.argv[5]);
-if(!ticks.length||new Set(d.map(b=>b.lastDOM)).size!==1)throw Error("missing observations");
-for(const b of d){
-    b.native=ticks.filter(t=>t[0]>=b.calibration[0][0]-180 && t[0]<=b.endWall+200);
-    b.clock=[trace.status,trace.skew];
-    b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
-}
-console.log(trace.status,d.map(b=>[b.optimized,b.elapsed,b.timeline.length,b.match]));
-require('node:fs').writeFileSync(process.argv[4],JSON.stringify(d));
-JS
-        exit 0
-    fi
-    sleep 2
+if [[ ! -f "$box/Documents/waiting" ]];then tail -12 "$RUNNER_TEMP/test.log";exit 1;fi
+for ((n=0;n<12;n++));do
+    for ((i=0;i<260;i++));do
+        if [[ -s "$data/arm$n" || -s "$data/x-webkit.json" ]];then break;fi
+        if ! kill -0 "$pid" 2>/dev/null; then break; fi
+        sleep 0.5
+    done
+    if [[ ! -f "$data/arm$n" ]]; then echo "No signal for gesture $n";tail -10 "$RUNNER_TEMP/test.log";exit 1;fi
+    touch "$box/Documents/go$n"
+    echo "Issued gesture $n"
 done
-exit 1
+wait "$pid" || { tail -12 "$RUNNER_TEMP/test.log";exit 1; }
+for ((i=0;i<120;i++));do
+    if [[ -s "$data/x-webkit.json" ]];then break; fi
+    sleep 1
+done
+node - "$data/x-webkit.json" "$data/ticks.json" "$data/finger.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
+const [d,ticks,points]=process.argv.slice(2,5).map(f=>require(f));
+if(d.error)throw Error(d.error);
+if(d.length!==12||!d.every(b=>b.seen&&b.same===14&&b.match===156&&b.keys.length===10&&b.delivered.length===24&&b.writes.at(-1)[0]===12480))throw Error('incomplete');
+for(const b of d){
+    b.native=ticks.filter(t=>t[0]>=b.calibration[0][0]-180 && t[0]<=b.endWall+100);
+    b.finger=points.filter(t=>t[0]>=b.calibration[2][0] && t[0]<=b.endWall);
+}
+console.log(d.map(b=>[b.variant,b.elapsed,b.finger.length,b.touches.length,b.scrolls.length,b.yields.length]));
+require('node:fs').writeFileSync(process.argv[5],JSON.stringify(d));
+JS

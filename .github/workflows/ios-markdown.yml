@@ -14,7 +14,7 @@ permissions:
 jobs:
   compare:
     runs-on: macos-26-intel
-    timeout-minutes: 42
+    timeout-minutes: 55
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       VT_IOS_SIM_DEVICE: com.apple.CoreSimulator.SimDeviceType.iPhone-X
@@ -37,7 +37,7 @@ jobs:
           path: tt
           persist-credentials: false
       - run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Measure plain text updates on iOS WebKit
+      - name: Measure simulator drags and presentation layers on iOS WebKit
         run: bash bench-m2/public-markdown/webkit.sh
       - uses: actions/upload-artifact@v7
         with:

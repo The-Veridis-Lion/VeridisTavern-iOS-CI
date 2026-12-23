@@ -65,11 +65,11 @@ ${measure}
         if(warm.match!==156 || warm.same!==14)throw Error('warmup');
     }
     window.webkit.messageHandlers.done.postMessage('warm');
-    for(let i=0;!window.__xTraced && i<750;i++)await new Promise(r=>setTimeout(r,100));
     window.__calibrate=true;
     for(const mode of ['plain','phase']){
         const seq=mode==="plain"?[0,2,5,5,2,0]:[5,0,2,2,0,5];
         for(const n of seq){
+            window.__round=output.length;
             window.__guarded=n>=2;
             window.__blockTest=n===4;
             window.__touchTrial=n===5;

@@ -4,6 +4,23 @@
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
 
+@interface ProbeWindow : UIWindow
+@property(nonatomic,strong) NSMutableArray *finger;
+@end
+@implementation ProbeWindow
+- (void)sendEvent:(UIEvent *)event {
+    if (event.type == UIEventTypeTouches && self.finger) {
+        for (UITouch *t in event.allTouches) {
+            if (t.phase == UITouchPhaseStationary) continue;
+            [self.finger addObject:@[@(llround(1000*NSDate.date.timeIntervalSince1970)),
+                @(llround(1000*CACurrentMediaTime())), @(t.phase),
+                @(llround([t locationInView:self].y)), @(llround(1000*t.timestamp))]];
+        }
+    }
+    [super sendEvent:event];
+}
+@end
+
 @interface Probe : UIResponder <UIApplicationDelegate, WKScriptMessageHandler>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic,weak) WKWebView *web;
@@ -41,11 +58,11 @@ static UIScrollView *findChat(UIView *root, UIScrollView *outer) {
     double shown = layer ? layer.bounds.origin.y : -999;
     [self.ticks addObject:@[@(llround(wall)), @(llround(1000*t)),
         @(llround(1000*link.timestamp)), @(llround(1000*link.targetTimestamp)),
-        @(llround(y)), @(llround(shown)), @(llround(view.bounds.size.height)), @(llround(view.contentSize.height)), @(self.surfaceID)]];
+        @(llround(y)), @(llround(shown)), @(llround(view.bounds.size.height)), @(llround(view.contentSize.height)), @(self.surfaceID), @(view.isDragging), @(view.isTracking), @(view.isDecelerating)]];
 }
 
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)opts {
-    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window = [[ProbeWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
     [cfg.userContentController addScriptMessageHandler:self name:@"done"];
     WKWebView *web = [[WKWebView alloc] initWithFrame:self.window.bounds configuration:cfg];
@@ -60,15 +77,23 @@ static UIScrollView *findChat(UIView *root, UIScrollView *outer) {
     return YES;
 }
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    if ([message.body hasPrefix:@"arm"]) {
+        NSString *dest = [[NSHomeDirectory() stringByAppendingPathComponent:@"Documents"] stringByAppendingPathComponent:message.body];
+        [@"armed" writeToFile:dest atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        return;
+    }
     NSString *name = [message.body isEqualToString:@"warm"] ? @"Documents/warm" : @"Documents/x-webkit.json";
     if ([@[@"start0",@"start1",@"start2",@"start3"] containsObject:message.body]) {
         name = [@"Documents" stringByAppendingPathComponent:message.body];
     }
     if ([message.body isEqualToString:@"warm"]) {
+        ((ProbeWindow *)self.window).finger = [NSMutableArray array];
         self.ticks = [NSMutableArray array];
         self.link = [CADisplayLink displayLinkWithTarget:self selector:@selector(sampleDisplay:)];
         [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     } else if ([name isEqualToString:@"Documents/x-webkit.json"] && self.link) {
+        NSString *fingerFile = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/finger.json"];
+        [[NSJSONSerialization dataWithJSONObject:((ProbeWindow *)self.window).finger options:0 error:nil] writeToFile:fingerFile atomically:YES];
         [self.link invalidate];
         self.link = nil;
         NSString *path = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/ticks.json"];

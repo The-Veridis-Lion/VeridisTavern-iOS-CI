@@ -109,7 +109,7 @@ async function measure(optimized, update, register, phase=0) {
         } else stats.writes.push([n,round(u-t+w-v),round(v-u),round(z-w),round(z-t),round(t-begin),round(u-t),round(w-v),round(spanTime),spanCount,spanCalls,round(md),round(sanitize)]);
     }
     if(raw.length<12480)throw Error('length');
-    for(const k of [800,6400,12000,3200,8600,10000,11760,11840,11920,12000,12080,12160,12240,12320]){
+    for(const k of [800,6400,12000,3200,8600,10000,11760,11840,11920,12000,12080,12160,12240,10560]){
         await frame();await write(k,true);
     }
     stats.viewport=chat.clientHeight;
@@ -123,6 +123,24 @@ async function measure(optimized, update, register, phase=0) {
         }
     }
     await sleep(300);
+    const gate=pendingMove(chat);
+    stats.touches=[]; stats.scrolls=[];
+    const names=['touchstart','touchmove','touchend','touchcancel'];
+    let beginGesture;
+    const touch=e=>{
+        stats.touches.push([Date.now(),names.indexOf(e.type),Math.round(e.changedTouches[0]?.clientY??-1),+e.isTrusted]);
+        if(e.type==='touchstart'&&e.isTrusted)beginGesture?.();
+    };
+    const onScroll=()=>stats.scrolls.push([Date.now(),Math.round(chat.scrollTop)]);
+    for(const name of names)chat.addEventListener(name,touch,{passive:true});
+    chat.addEventListener('scroll',onScroll,{passive:true});
+    if(window.__calibrate){
+        await new Promise((ok,fail)=>{
+            const timer=setTimeout(()=>fail(Error('no drag '+window.__round)),160000);
+            beginGesture=()=>{clearTimeout(timer);ok()};
+            window.webkit.messageHandlers.done.postMessage('arm'+window.__round);
+        });
+    }
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
     const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
     let running=true;
@@ -141,48 +159,20 @@ async function measure(optimized, update, register, phase=0) {
         const done=clock(), r1=await frame(), r2=await frame();
         stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when)]);
     };
-    stats.positions=[];
-    let pending=null;
-    const scrolled=()=>{
-        if(!pending)return;
-        pending.at=clock();
-        pending=null;
-    };
-    chat.addEventListener('scroll',scrolled,{passive:true});
-    const move=async when=>{
-        const due=await later(when), t=clock(), top=chat.scrollTop, read=clock();
-        if(pending) pending.merged=true;
-        const ticket=pending={at:null,merged:false};
-        // Same synthetic movement in all four variants.
-        chat.dispatchEvent(new Event('touchmove',{bubbles:true}));
-        chat.scrollTop=top-160;
-        const done=clock(), r1=await frame(),r2=await frame(), pos=chat.scrollTop;
-        stats.positions.push([when,Math.round(top),Math.round(pos),Math.round(window.scrollY)]);
-        stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-pos),when,round(read-t),
-            round(done-read),ticket.at==null?null:round(ticket.at-due),Number(ticket.merged),round(clock()-r2)]);
-    };
-    // Keep the four previous times. A separate set presses just before a
-    // scheduled update. Never use these dates to make the scheduling decision.
-    const times=[850,2500,4250,6000].map(x=>x+phase);
-    stats.original=times.slice();
-    if(window.__calibrate)times.push(...[1495,1995,3295,3795,4895,5495,6695,7295]);
     stats.phase=phase;
-    // Same 78 incoming cumulative outputs. Use the host's own decision after
+    // Last 24 incoming cumulative outputs. Use the host's own decision after
     // each event, including its time since the previous update completed.
     const sw=new Stopwatch(getStreamingRenderInterval({configuredFps:30,hidden:document.hidden}));
     stats.delivered=[];
     stats.yields=[];
     // An observer in each variant flags writes competing with a pending
     // gesture, even when the control continues writing immediately.
-    const gate=pendingMove(chat);
+
     stats.atRisk=[];
-    const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...times.map(move)];
-    for(let j=0;j<78;j++){
+    const actions=Array.from({length:10},(_,i)=>edit(80+i*185));
+    for(let j=0;j<24;j++){
         await later(100*j);
-        if(j===35 && Number.isInteger(window.__sampleRound)){
-            window.webkit.messageHandlers.done.postMessage('start'+window.__sampleRound);
-        }
-        const n=6320+80*j;
+        const n=10640+80*j;
         stats.delivered.push([n,round(clock()-begin)]);
         sw.interval=getStreamingRenderInterval({configuredFps:30,hidden:document.hidden});
         await sw.tick(async()=>{
@@ -209,7 +199,8 @@ async function measure(optimized, update, register, phase=0) {
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
     stats.seen=document.visibilityState==='visible';
-    chat.removeEventListener('scroll',scrolled);
+    for(const name of names)chat.removeEventListener(name,touch);
+    chat.removeEventListener('scroll',onScroll);
     clearInterval(heartbeat);
     globalThis.fetch=originalFetch;
     document.removeEventListener('visibilitychange',markVis);
