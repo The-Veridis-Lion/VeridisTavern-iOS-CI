@@ -38,6 +38,22 @@ jobs:
           run-id: ${{ inputs.after_build }}
           name: After-iOS-Simulator
           path: ${{ runner.temp }}/build
+      - uses: actions/checkout@v7
+        with:
+          repository: Darkatse/TauriTavern
+          ref: 039a278448df37ac18f23d7015c06213bc6fcb36
+          sparse-checkout: |
+            src/scripts/tauri/message
+            src/scripts/util
+            src/scripts/tauri/perf
+          path: tt
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: bea913d98591ad3008b1e9c5c3f33a3699771ca8
+          sparse-checkout: bench-m2/public-markdown
+          path: synthetic-gesture
+          persist-credentials: false
       - run: bash bench-m2/public-ci/install-ios16.sh
       - name: Compare two pinned builds using only generated prose
         run: |
@@ -53,4 +69,16 @@ jobs:
         with:
           name: x-webkit
           path: ${{ runner.temp }}/x-webkit.json
+          if-no-files-found: error
+      - name: Measure iOS drag in a fresh simulator after the package comparison
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/drag"
+          RUNNER_TEMP="$RUNNER_TEMP/drag" bash synthetic-gesture/bench-m2/public-markdown/webkit.sh
+          cp "$RUNNER_TEMP/drag/x-webkit.json" "$RUNNER_TEMP/x-gesture.json"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: x-gesture
+          path: ${{ runner.temp }}/x-gesture.json
           if-no-files-found: error
