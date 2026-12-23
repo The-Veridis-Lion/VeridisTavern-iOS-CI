@@ -13,10 +13,10 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 55
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       VT_IOS_SIM_DEVICE: com.apple.CoreSimulator.SimDeviceType.iPhone-X
       VT_IOS_SIM_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-16-4
     steps:
