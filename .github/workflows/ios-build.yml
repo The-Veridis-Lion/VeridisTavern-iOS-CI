@@ -6,7 +6,7 @@ on:
       variant:
         description: Use the G3 release simulator archive
         type: choice
-        options: [After]
+        options: [After, mac26]
         default: After
 permissions:
   contents: read
@@ -14,10 +14,10 @@ permissions:
 
 jobs:
   launch:
-    runs-on: macos-15
-    timeout-minutes: 36
+    runs-on: ${{ inputs.variant == 'mac26' && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 50
     env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      DEVELOPER_DIR: ${{ inputs.variant == 'mac26' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode_16.4.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,7 +39,9 @@ jobs:
           trap 'xcrun simctl shutdown "$device" || true; xcrun simctl delete "$device" || true' EXIT
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
+          echo 'Installing G3'
           xcrun simctl install "$device" TauriTavern.app
+          echo 'Installed G3'
           testproject="$GITHUB_WORKSPACE/bench-m2/public-markdown/gesture/NativeInteraction.xcodeproj"
           build=(xcrun xcodebuild -project "$testproject" -scheme NativeInteraction
             -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO)

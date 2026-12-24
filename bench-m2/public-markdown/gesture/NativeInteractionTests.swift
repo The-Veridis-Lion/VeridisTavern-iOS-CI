@@ -11,11 +11,16 @@ final class NativeInteractionTests: XCTestCase {
         }
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
-        Thread.sleep(forTimeInterval: 60)
+        let save = app.webViews.buttons["Save"].firstMatch
+        let visible = save.waitForExistence(timeout: 180)
         try capture("welcome")
         // Blank English iPhone X. The welcome dialog's fixed Save button is at
         // (562,2160) in the 1125x2436 preflight capture. Keep the stock name.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.887)).tap()
+        if visible {
+            save.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.887)).tap()
+        }
         Thread.sleep(forTimeInterval: 20)
         try capture("saved")
         app.terminate()
