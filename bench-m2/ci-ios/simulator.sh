@@ -61,7 +61,7 @@ container="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
 socket_dir="$(mktemp -d /tmp/vtios.XXXXXXXX)"
 socket="$socket_dir/tauri-pilot-$bundle_id.sock"
 printf 'container=%s\nbundle_id=%s\npilot_socket=%s\n' "$container" "$bundle_id" "$socket"
-SIMCTL_CHILD_XDG_RUNTIME_DIR="$socket_dir" \
+SIMCTL_CHILD_VT_DISPLAY_BAR=1 SIMCTL_CHILD_XDG_RUNTIME_DIR="$socket_dir" \
     SIMCTL_CHILD_RUST_LOG="${VT_IOS_SIM_RUST_LOG:-info,tauritavern::command=debug}" \
     xcrun simctl launch "$udid" "$bundle_id"
 

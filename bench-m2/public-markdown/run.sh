@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# != 2 || ! -f "$1/Info.plist" || -e "$2" ]]; then
-    echo 'Usage: bash run.sh <G1 TauriTavern.app> <new result.json>' >&2
+    echo 'Usage: bash run.sh <G3 TauriTavern.app> <new result.json>' >&2
     exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd -P)"
@@ -39,6 +39,8 @@ read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"
 [[ "$socket" =~ ^/tmp/vtios\.[A-Za-z0-9]+/tauri-pilot-com\.tauritavern\.client\.sock$ ]]
 
-# One G1 installation for the full input timing series.
+# The recordings and calibration grids stay on the synthetic runner.
+xcrun --sdk macosx clang -O2 -fobjc-arc -framework Foundation -framework AVFoundation \
+    -framework CoreGraphics -framework CoreVideo -framework CoreMedia "$here/g3-ink-reader.m" -o "$state/g3-ink-reader"
 xcrun --sdk macosx clang -O2 "$here/process-clock.c" -o "$state/process-clock"
 node "$here/benchmark.mjs" block M2 "$state/simulator.json" 1 "${VT_TRACE_MODE:-trace}" > "$output"

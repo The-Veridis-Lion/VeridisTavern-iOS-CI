@@ -31,12 +31,9 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0, modern=false, lastShift=0, heightTrial=false) {
+async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
-    const {cancelDebounce}=await import(asset('scripts/utils.js'));
-    const {autoFitSendTextAreaDebounced}=await import(asset('scripts/RossAscends-mods.js'));
-    if(typeof cancelDebounce!=='function'||typeof autoFitSendTextAreaDebounced!=='function')throw Error('height helpers');
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
     if (CSS.supports('content-visibility','auto')!==modern || globalThis.__TAURITAVERN_HOST__?.platform !== 'ios') throw Error('device');
     const chat = document.querySelector('#chat'), editor = document.querySelector('#send_textarea');
@@ -83,10 +80,10 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, he
         }finally{Object.defineProperty(sd.helper,name,saved);}
         scanChecks.push(reads);
     }
-    if(scanChecks.join(',')!=='34,34,36')throw Error('block probe '+scanChecks.join(','));
+    if(scanChecks.join(',')!=='0,34,36')throw Error('block probe '+scanChecks.join(','));
     const stock=sd.subParser('unhashHTMLSpans');
     const chosen=stock;
-    // Confirm G1's other installed paths before timing.
+    // Confirm G3's other installed paths before timing.
     const testGlobals={converter:{_dispatch:(_,text)=>text},gHtmlSpans:['<q>','</q>']};
     const replaceCount=(key,input,expect)=>{
         const fn=sd.subParser(key);
@@ -215,10 +212,14 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, he
         await frame();await write(k,true);
     }
     chat.scrollTop=chat.scrollHeight;
-    await sleep(300);
+    stats.ink=[];stats.positions=[];stats.calibration=[];stats.viewport=chat.clientHeight;
+    for(const step of [0,-73,73]){
+        if(step)chat.scrollTop+=step;
+        await frame();await frame();await sleep(250);
+        stats.calibration.push([Date.now(),Math.round(chat.scrollTop),Math.round(window.scrollY)]);
+    }
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
     const geometry=stats.geometry=[],undo=[];
-    stats.heightTrial=heightTrial;
     stats.fits=[];
     stats.fieldSizing=CSS.supports('field-sizing','content');
     let editing=-1;
@@ -278,14 +279,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, he
             const get=proto&&Object.getOwnPropertyDescriptor(proto,name)?.get;
             if(!get)continue;
             Object.defineProperty(el,name,{configurable:true,get(){
-                // Only the immediate autofit resets the editor height to 1px
-                // during the synchronous input handler. Cancel the exported
-                // 200ms fit here, never an input event or the 300ms draft.
-                if(idx===0 && field===0 && editing!==-1 && editor.style.height==='1px'){
-                    stats.fits.push(editing);
-                    if(heightTrial && editing===3650 && editor.value.length===19)
-                        cancelDebounce(autoFitSendTextAreaDebounced);
-                }
+                if(idx===0 && field===0 && editing!==-1 && editor.style.height==='1px')stats.fits.push(editing);
                 const t=clock(),v=get.call(this);
                 geometry.push([t-begin,clock()-t,idx,field,editing]);
                 return v;
@@ -304,13 +298,15 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, he
     })();
     const edit=async when=>{
         const due=await later(when), t=clock();
+        const before=Date.now();
         editing=when;
         const old=editor.value, got=clock();
         editor.value=old+'山';
         const set=clock();
         editor.dispatchEvent(new InputEvent('input',{bubbles:true,data:'山',inputType:'insertText'}));
         const sent=clock(),size=editor.value.length;editing=-1;
-        const done=clock(), r1=await frame(), r2=await frame();
+        const done=clock(), after=Date.now(),r1=await frame(),one=Date.now(),r2=await frame(),two=Date.now();
+        stats.ink.push([size,when,before,after,one,two]);
         stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when),got-t,set-got,sent-set,done-sent]);
     };
     let pending=null;
@@ -328,6 +324,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, he
         const done=clock(), r1=await frame(),r2=await frame(), pos=chat.scrollTop;
         stats.moves.push([round(t-due),round(r1-due),round(r2-due),round(top-pos),when,round(read-t),
             round(done-read),ticket.at==null?null:round(ticket.at-due),Number(ticket.merged),round(clock()-r2)]);
+        stats.positions.push([when,top,pos,window.scrollY,chat.clientHeight]);
     };
     const times=[850,2500,4250,6000].map(x=>x+phase);
     stats.phase=phase;
@@ -361,7 +358,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, he
     stats.finalEditor=[editor.offsetHeight,editor.scrollHeight,editor.value.length];
     if(!stats.fits.length)throw Error('no immediate height fit');
     if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector changed');
-    stats.tagScan=selected!==standard;
+    stats.tagScan=scanChecks[0]===0;
     stats.scanChecks=scanChecks;
     sd.subParser('hashHTMLBlocks',standard);
     stats.pluginReads=pluginReads;
@@ -390,9 +387,20 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, he
     }finally{power_user.forbid_external_media=originalSetting;}
     app.setCharacterId(previous);
     app.characters.splice(app.characters.indexOf(fixture),1);
-    row.remove();
     const key=(await import(asset('scripts/user.js'))).getCurrentUserHandle()+'_userInput';
     if(editor.value!=='山'.repeat(36) || localStorage.getItem(key)!==editor.value)throw Error('draft mismatch');
+    // After the timed workload and draft check, learn each prefix with its line wrap.
+    stats.inkCal=[];stats.inkBoxes=[];
+    for(let i=0;i<=36;i++){
+        editor.value=String.fromCharCode(0x5c71).repeat(i);
+        editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:String.fromCharCode(0x5c71)}));
+        const start=Date.now();
+        await frame();await frame();await sleep(600);
+        const rect=editor.getBoundingClientRect();
+        stats.inkCal.push([i,start,Date.now()]);
+        stats.inkBoxes.push([i,innerWidth,innerHeight,rect.left,rect.top,rect.width,rect.height]);
+    }
+    row.remove();
     editor.value='';
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
     await sleep(500);
@@ -493,15 +501,41 @@ function pilot(socketPath, method, params, record) {
 function displayTimes(container, start, end) {
     const raw=fs.readFileSync(container+'/tmp/vt-frames.bin');
     const count=raw.readDoubleLE(0);
-    assert.ok(Number.isInteger(count) && count>0 && 8+24*count<=raw.length);
+    assert.ok(Number.isInteger(count) && count>0 && 8+72*count<=raw.length);
     const rows=[];
     for(let i=0; i<count; ++i) {
-        const offset=8+24*i;
+        const offset=8+72*i;
         const wall=raw.readDoubleLE(offset);
         if(wall<start-350 || wall>end+350)continue;
-        rows.push([wall,raw.readDoubleLE(offset+8),raw.readDoubleLE(offset+16)]);
+        rows.push(Array.from({length:9},(_,k)=>raw.readDoubleLE(offset+8*k)));
     }
     return rows;
+}
+
+async function record(udid,movie) {
+    const proc=spawn('xcrun',['simctl','io',udid,'recordVideo','--codec=h264',movie],{stdio:['ignore','pipe','pipe']});
+    let log='';
+    const append=chunk=>{log+=chunk;};
+    proc.stdout.on('data',append);
+    proc.stderr.on('data',append);
+    const closed=new Promise(resolve=>proc.once('close',resolve));
+    for(let i=0;i<180 && !log.includes('Recording started') && proc.exitCode===null;i++)await delay(500);
+    if(!log.includes('Recording started')){proc.kill('SIGINT');throw Error('capture start');}
+    return async()=>{
+        proc.kill('SIGINT');
+        const timeout=setTimeout(()=>proc.kill('SIGKILL'),90000);
+        try{await closed;}finally{clearTimeout(timeout);}
+    };
+}
+
+function measureInk(movie,data,stateFile){
+    const input=stateFile.replace('simulator.json','prefix.json');
+    fs.writeFileSync(input,JSON.stringify([data]));
+    const reader=stateFile.replace('simulator.json','g3-ink-reader');
+    const script=fileURLToPath(new URL('./g3-ink-pixels.py',import.meta.url));
+    const out=execFileSync('/bin/bash',['-o','pipefail','-c','"$1" "$2" | python3 "$3" "$4"','read',reader,movie,script,input],
+        {encoding:'utf8',maxBuffer:4194304,timeout:180000});
+    return JSON.parse(out)[0].inkResult;
 }
 
 async function runBlock(variant, stateFile) {
@@ -570,12 +604,12 @@ async function runBlock(variant, stateFile) {
     fs.closeSync(fd);
     const pair=[];
     const reversed=process.env.VT_PAIR_ORDER==='reverse';
-    const schedule=[[0,0],[35,65],[0,65],[35,0]].flatMap(([phase,shift],i)=>{
-        const first=(i===1||i===3)!==reversed;
-        return [[phase,shift,first],[phase,shift,!first]];
-    });
+    const schedule=[[0,0,true],[0,0,false],[35,65,false],[35,65,true]];
+    if(reversed)for(const trial of schedule)trial[2]=!trial[2];
+    let stop;
     try {
-    for(const [phase,shift,trial] of schedule){
+    for(const [phase,shift,capture] of schedule){
+        const movie=stateFile.replace('simulator.json','sample'+pair.length+'.mov');
         const mode='quiet';
         const quiet=mode==='quiet';
         const queries=[],anchors=[];
@@ -600,6 +634,11 @@ async function runBlock(variant, stateFile) {
             return page[1];
         };
         if(pair.length)await delay(5000);
+        if(capture){
+            try{stop=await record(state.udid,movie);}
+            catch{console.error('Video unavailable for round',pair.length);}
+        }
+        const recorded=Boolean(stop);
         await calibrate();
         const outside=[],rpcTimes=[];
         let last=Date.now();
@@ -609,7 +648,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -617,7 +656,7 @@ async function runBlock(variant, stateFile) {
         assert.equal(started,true);
         const startRead=performance.now();
         for(let i=0;i<100;i++){
-            await delay(quiet && i===0 ? 22000 : 500);
+            await delay(quiet && i===0 ? 46000 : 500);
             const send=Date.now();
             const ping=mode==='ping'&&performance.now()-startRead<16000;
             let job;
@@ -629,8 +668,9 @@ async function runBlock(variant, stateFile) {
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
-            assert.equal(job.result.tagScan,false);
-            assert.equal(job.result.heightTrial,trial);
+            if(stop){await stop();stop=null;}
+            assert.equal(job.result.tagScan,true);
+            assert.equal(job.result.ink.length,36);
             assert.equal(job.result.draftOK,true);
             assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
                 job.result.writes.length===78 && job.result.moves.length===4);
@@ -656,8 +696,17 @@ async function runBlock(variant, stateFile) {
             console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
             const counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1).map(s=>JSON.parse(s))
                 .filter(([t])=>t>=job.result.wall-180 && t<=job.result.endWall+180);
-            const native=displayTimes(state.container,job.result.wall,job.result.endWall);
+            const native=displayTimes(state.container,job.result.calibration[0][0],job.result.endWall);
             console.error('Native display samples',native.length);
+            job.result.recorded=recorded;
+            if(capture && !recorded)job.result.inkResult={code:8,points:[]};
+            if(recorded){
+                try{job.result.inkResult=measureInk(movie,job.result,stateFile);}
+                catch{job.result.inkResult={code:7,points:[]};}
+                const {code,points,frames}=job.result.inkResult;
+                console.error('Recorded frame analysis',code,points.length,frames);
+                if(fs.existsSync(movie))fs.unlinkSync(movie);
+            }
             pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length,native});
             // Keep just the verified numeric measurements, even if a subsequent install cannot launch.
             const file=process.env.PACKAGE_READS;
@@ -670,6 +719,7 @@ async function runBlock(variant, stateFile) {
     }
     assert.equal(pair.length,schedule.length);
     } finally {
+    if(stop)await stop();
     clearInterval(pulse);
     sampler.stdin.end();
     if(sampled){
