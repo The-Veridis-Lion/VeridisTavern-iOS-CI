@@ -210,15 +210,15 @@ assert.equal(row.silent.length,2);
 for(const [early,before,elapsed,newEvents,expected,stored,text] of row.silent){
     assert.ok(elapsed<300 && elapsed>=0);
     assert.deepEqual([newEvents,expected,stored,text],[0,1,1,1]);
-    if(variant==='G21')assert.deepEqual([early,before],[1,1]);
+    if(variant==='G24')assert.deepEqual([early,before],[1,1]);
 }
 assert.deepEqual(row.normal,[1,1]);
 for(const trial of [row.pending,row.cleared]){
     assert.equal(trial[0],0);
     assert.equal(trial[2],1);
-    if(variant==='G21')assert.deepEqual([trial[1],trial[4]],[1,1]);
+    if(variant==='G24')assert.deepEqual([trial[1],trial[4]],[1,1]);
 }
-if(variant==='G21')assert.deepEqual(row.repeat,[1,1,1]);
+if(variant==='G24')assert.deepEqual(row.repeat,[1,1,1]);
 // Switch to another app on the same simulator. An observed visibility
 // transition is required for the background result, even if pagehide passed.
 sim('launch',udid,'com.apple.Preferences');
@@ -247,4 +247,4 @@ row.reopened=await next(`document.querySelector('#send_textarea').value==='ä¸‹ä¸
 snapshot(row);
 process.stdout.write(JSON.stringify(row)+'\n');
 assert.equal(row.reopened,true);
-if(row.liveSwitch && variant==='G21')assert.deepEqual([row.hidden[3],row.resume[2]],[1,1]);
+if(row.liveSwitch && variant==='G24')assert.deepEqual([row.hidden[3],row.resume[2]],[1,1]);

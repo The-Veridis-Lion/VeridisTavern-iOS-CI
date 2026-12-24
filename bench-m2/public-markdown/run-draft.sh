@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# != 3 || ! -f "$1/Info.plist" || ! -f "$2/Info.plist" || -e "$3" ]]; then
-    echo 'Usage: bash run.sh <G3 TauriTavern.app> <G21 TauriTavern.app> <new result.json>' >&2
+    echo 'Usage: bash run.sh <G3 TauriTavern.app> <G24 TauriTavern.app> <new result.json>' >&2
     exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd -P)"
@@ -59,10 +59,10 @@ reinstall() {
 # Normal launch, immediate pagehide, application switch and process restart.
 node "$here/draft.mjs" G3 "$state/simulator.json" 1 > "$state/block-1.json"
 reinstall "$after"
-node "$here/draft.mjs" G21 "$state/simulator.json" 2 > "$state/block-2.json"
+node "$here/draft.mjs" G24 "$state/simulator.json" 2 > "$state/block-2.json"
 node - "$state"/block-{1,2}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['G3','G21']);
+assert.deepEqual(rows.map(r=>r.variant),['G3','G24']);
 process.stdout.write(JSON.stringify(rows)+'\n');
 JS

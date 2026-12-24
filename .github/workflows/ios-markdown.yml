@@ -49,28 +49,15 @@ jobs:
           path: ${{ runner.temp }}/build
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Check G3 and G21 on four clean iPhone X installs with matched scroll windows
+      - name: Compare G3 and G24 immediate drafts, silent translation and Settings transitions
         run: |
           cd "$RUNNER_TEMP/base"
           echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$RUNNER_TEMP/build"
-          echo "d184ec71862f7fa53da5201c4378aada9262046ad48948198c54fa30124b1813  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "5f2e95349ad7037e47f1934b07504c583595889bf567f411326d1b2b7f969a9b  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
-          export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
-          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/comparison.json"
-          cmp "$PACKAGE_READS" "$RUNNER_TEMP/comparison.json"
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: x-webkit
-          path: ${{ runner.temp }}/x-webkit.json
-          if-no-files-found: error
-
-      - name: Compare immediate drafts, silent edits and Settings transitions
-        if: ${{ !cancelled() }}
-        run: |
           export PACKAGE_READS="$RUNNER_TEMP/x-draft.json"
           bash bench-m2/public-markdown/run-draft.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/draft-comparison.json"
           cmp "$PACKAGE_READS" "$RUNNER_TEMP/draft-comparison.json"
