@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 3 || ! -f "$1/Info.plist" || ! -f "$2/Info.plist" || -e "$3" ]]; then
-    echo 'Usage: bash run.sh <G1 TauriTavern.app> <G3 TauriTavern.app> <new result.json>' >&2
+if [[ $# != 2 || ! -f "$1/Info.plist" || -e "$2" ]]; then
+    echo 'Usage: bash run.sh <G3 TauriTavern.app> <new result.json>' >&2
     exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd -P)"
 m2="$(cd "$1" && pwd -P)"
-after="$(cd "$2" && pwd -P)"
-output="$3"
+output="$2"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode_27.2.app/Contents/Developer}"
 bundle_id=com.tauritavern.client
 state="$(mktemp -d "${TMPDIR:-/tmp}/tt-markdown.XXXXXXXX")"
@@ -30,7 +29,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for app in "$m2" "$after"; do
+for app in "$m2"; do
     [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" == "$bundle_id" ]]
     [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$app/Info.plist")" == iPhoneSimulator ]]
 done
@@ -59,16 +58,16 @@ reinstall() {
 measure() {
     node "$here/benchmark.mjs" block "$1" "$state/simulator.json" "$2" > "$state/block-$2.json"
 }
-measure G1 1
-reinstall "$after"
-measure G3 2
-reinstall "$after"
-measure G3 3
+measure baseline 1
 reinstall "$m2"
-measure G1 4
+measure early 2
+reinstall "$m2"
+measure early 3
+reinstall "$m2"
+measure baseline 4
 node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['G1','G3','G3','G1']);
+assert.deepEqual(rows.map(r=>r.variant),['baseline','early','early','baseline']);
 process.stdout.write(JSON.stringify(rows)+'\n');
 JS

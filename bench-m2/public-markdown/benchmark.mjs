@@ -112,7 +112,7 @@ async function runBlock(variant, stateFile, bootstrap) {
     if(bootstrap)return;
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
-        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state).then(
+        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state,${variant==="early"}).then(
             ()=>state.done=true,e=>{state.failed=Number(e?.stage)||state.stage;state.http=Number(e?.http)||0;state.done=true;});
         return true;
     })()`);
@@ -138,6 +138,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             write(data);
         }
         if(data.done){
+            data.compiled=[before,artifact()].map(x=>x && x-data.report.generateWall);
             const sample=station(),folder=path.join(nativeRoot,'data','default-user','chats');
             const files=fs.readdirSync(folder,{recursive:true}).filter(p=>p.endsWith('.jsonl'));
             function read(name){
@@ -167,6 +168,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
+            if(variant==='early')requireCheck(r.prep?.[2]===1,'exact empty batch');
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }
@@ -177,6 +179,13 @@ async function runBlock(variant, stateFile, bootstrap) {
 
 const service=await mockStation();
 let nativeRoot;
+function artifact() {
+    const folder=path.join(nativeRoot,'data','_cache','tokenizers');
+    if(!fs.existsSync(folder))return null;
+    const file=fs.readdirSync(folder,{recursive:true}).find(f=>path.basename(f)==='gpt-4o-o200k_base.mtk');
+    return file?Math.round(fs.statSync(path.join(folder,file)).mtimeMs):null;
+}
+let before;
 try{
     // Fresh CI simulator only. Use the same loopback origin fixture as the original
     // iOS replay. Nothing carries over to a product package or another install.
@@ -188,7 +197,7 @@ try{
     const roots=fs.readdirSync(state.container,{recursive:true}).filter(f=>path.basename(f)==='safe-mode.json')
         .map(f=>path.dirname(path.join(state.container,f))).filter(f=>fs.existsSync(path.join(f,'data')));
     assert.equal(roots.length,1);
-    nativeRoot=roots[0];
+    nativeRoot=roots[0];before=artifact();
     const sim=(...args)=>execFileSync('xcrun',['simctl',...args],{
         env:{...process.env,SIMCTL_CHILD_XDG_RUNTIME_DIR:path.dirname(state.pilotSocket),SIMCTL_CHILD_RUST_LOG:'warn'}});
     sim('terminate',state.udid,state.bundleId);

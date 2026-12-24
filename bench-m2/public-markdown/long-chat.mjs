@@ -10,7 +10,7 @@ export function station() {
 }
 
 // A local-only renderer task. Transport and persistence are the installed app's.
-export async function exercise(url, sample, state) {
+export async function exercise(url, sample, state, early) {
     const {history,question,reply,model,temperature,top,limit}=sample;
     const out=state.report;
     const time=()=>Math.round(performance.now()),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -130,6 +130,18 @@ export async function exercise(url, sample, state) {
     window.jQuery('#chat_completion_source').val('custom');
     settings.max_context_unlocked=true;
     settings.n=1;
+    const api=globalThis.__TAURI__?.core ?? globalThis.__TAURI_INTERNALS__;
+    out.connectAt=time();
+    // This fixture selects only gpt-4o, whose vocabulary is bundled in the app.
+    // Do not delay model listing, input or generation for this measurement.
+    if(early){
+        check(model==='gpt-4o',27);
+        const mark=out.prep=[time(),0,-1];
+        api.invoke('count_openai_tokens_batch',{dto:{model,requests:[]}}).then(result=>{
+            mark[1]=time();
+            mark[2]=Number(result?.fallback===false && result?.token_counts?.length===0);
+        },()=>{mark[1]=time();mark[2]=0;});
+    }
     document.querySelector('#api_button_openai').click();
     const listed=()=>[...document.querySelectorAll('.model_custom_select option')].some(o=>o.value===model);
     for(let i=0;i<150 && !listed();i++)await sleep(200);
@@ -222,7 +234,6 @@ export async function exercise(url, sample, state) {
     const again=await read(B);
     out.bStill=goodB(again.slice(1));
     step(25);
-    const api=globalThis.__TAURI__?.core ?? globalThis.__TAURI_INTERNALS__;
     const count=async text=>{
         const x=await api.invoke('encode_tokens',{dto:{model,text}});
         check(Number.isInteger(x.count)&&x.count===x.ids.length,26);
