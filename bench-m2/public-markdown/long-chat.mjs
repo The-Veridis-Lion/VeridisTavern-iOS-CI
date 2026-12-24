@@ -10,7 +10,7 @@ export function station() {
 }
 
 // A local-only renderer task. Transport and persistence are the installed app's.
-export async function exercise(url, sample, state, installProgress, updater) {
+export async function exercise(url, sample, state) {
     const {history,question,reply,model,temperature,top,limit}=sample;
     const out=state.report;
     const time=()=>Math.round(performance.now()),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -153,13 +153,86 @@ export async function exercise(url, sample, state, installProgress, updater) {
         const sent=time(),r1=await frame(),r2=await frame();
         keys.push([i,at-due,sent-at,r1-due,r2-due,tick]);
     }
-    async function scroll(i) {
-        const due=start+8100+i*2700;
-        await sleep(Math.max(0,due-time()));
+    // Both applications run their unmodified frame callbacks. Only the
+    // installed streaming implementation can cancel its own pending follow.
+    const raf=window.requestAnimationFrame, cancel=window.cancelAnimationFrame;
+    const goals=[80,106,132,159], follow=out.follow=goals.map((goal,i)=>({goal,i,tag:0,events:[]}));
+    const stamp=()=>time()-start,readTop=()=>Math.round(chat.scrollTop);
+    const gap=()=>Math.round(chat.scrollHeight-chat.clientHeight-chat.scrollTop);
+    let trial=null,serial=0,lastBottom=null;
+    const pending=new Map(),running=[];
+    const desc=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop');
+    const intercept=desc && !Object.hasOwn(chat,'scrollTop');
+    if(intercept)Object.defineProperty(chat,'scrollTop',{
+        configurable:true,get:desc.get,
+        set(v){
+            desc.set.call(this,v);
+            if(trial)trial.events.push([3,stamp(),Math.round(v),readTop(),chat.scrollHeight,chat.clientHeight]);
+        }
+    });
+    out.scrolls=[];
+    const observe=()=>{
+        if(!start)return;
+        const t=stamp(),top=readTop(),distance=gap(),lock=Number(Math.abs(distance)>=5);
+        if(!lock)lastBottom=[t,top,distance];
+        if(trial)trial.events.push([1,t,top,distance,lock]);
+        out.scrolls.push([t,stream,top,distance,chat.clientHeight]);
+    };
+    chat.addEventListener('scroll',observe,{passive:true});
+    window.cancelAnimationFrame=function(id){
+        const tag=pending.get(id);
+        if(tag && trial)trial.events.push([4,stamp(),tag]);
+        pending.delete(id);
+        return cancel.call(this,id);
+    };
+    window.requestAnimationFrame=function(cb){
+        if(typeof cb!=='function'||!/=>\s*doScroll\(\)/.test(Function.prototype.toString.call(cb)))
+            return raf.call(this,cb);
+        const tag=++serial;
+        const id=raf.call(this,function(t){
+            pending.delete(id);
+            const item=trial;
+            if(!item)return cb.call(this,t);
+            const row=[2,stamp(),tag,readTop(),gap(),0];
+            cb.call(this,t);
+            row.push(readTop(),gap());
+            item.events.push(row);
+        });
+        pending.set(id,tag);
+        const item=follow.find(x=>!x.tag && stream>=x.goal && stream<x.goal+5);
+        if(item && !trial){
+            item.tag=tag;
+            item.queuedAt=[stamp(),stream];
+            running.push(Promise.resolve().then(()=>scroll(item)));
+        }
+        return id;
+    };
+    function prepareMove(){
+        const item=follow.find(x=>x.goal===stream+3);
+        if(!item || trial)return;
+        item.pre=[stamp(),readTop(),gap()];
+        // If another layout change broke follow mode, request an explicit
+        // return first. Record the scroll delivery rather than assuming it.
+        app.scrollChatToBottom();
+        item.reset=[stamp(),readTop(),gap()];
+    }
+    async function scroll(item){
+        trial=item;
         const at=time(),tick=stream,before=chat.scrollTop;
+        item.lastBottom=lastBottom;
+        item.before=[stamp(),readTop(),gap(),tick];
         chat.scrollTop=before-160;
-        const sent=time(),r1=await frame(),r2=await frame();
-        moves.push([i,at-due,sent-at,r1-due,r2-due,Math.round(before-chat.scrollTop),tick]);
+        item.applied=[stamp(),readTop(),gap()];
+        const sent=time(),r1=await frame();
+        item.frame1=[stamp(),readTop(),gap()];
+        const r2=await frame();
+        item.frame2=[stamp(),readTop(),gap()];
+        moves.push([item.i,0,sent-at,r1-at,r2-at,Math.round(before-chat.scrollTop),tick]);
+        trial=null;
+        app.scrollChatToBottom();
+        item.jump=[stamp(),readTop(),gap()];
+        await frame();await frame();
+        item.returned=[stamp(),readTop(),gap()];
     }
     let interaction,bodyObserver,restoreQuery;
     out.body=[];out.scans=[];
@@ -183,37 +256,24 @@ export async function exercise(url, sample, state, installProgress, updater) {
         });
         bodyObserver.observe(body,{childList:true,subtree:true,characterData:true});
     };
-    // Timestamps stay on the page until generation ends. No per-frame IPC.
-    const progress=installProgress(app,ctx,updater),raf=[],arrivals=[];
-    let frameId;
-    const onFrame=()=>{
-        raf.push(performance.now());
-        frameId=requestAnimationFrame(onFrame);
-    };
     const receive=s=>{
-        arrivals.push(time()-out.generate);
         stream++;
         if(!bodyObserver)watchBody();
         if(!out.firstContent && typeof s==='string' && s.length)out.firstContent=time()-out.generate;
         if(!start){
             start=time();out.first=start-out.generate;
-            interaction=Promise.all([...Array.from({length:36},(_,i)=>edit(i)),...Array.from({length:4},(_,i)=>scroll(i))]);
+            interaction=Promise.all(Array.from({length:36},(_,i)=>edit(i)));
         }
+        prepareMove();
         out.last=time()-start;
-        progress.start(stream);
     };
     step(22);
     editor.value=question;
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:question}));
     bus.on(types.STREAM_TOKEN_RECEIVED,receive);
     out.generateWall=Date.now();out.generate=time();
-    frameId=requestAnimationFrame(onFrame);
     try {await ctx().generate('normal');}finally{
         bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);
-        cancelAnimationFrame(frameId);
-        out.raf=raf;
-        out.arrivals=arrivals;
-        out.progress=progress.finish();
         bodyObserver?.disconnect();
         restoreQuery?.();
     }
@@ -221,6 +281,13 @@ export async function exercise(url, sample, state, installProgress, updater) {
     out.completeText=getBody()?.textContent?.replace(/\s/g,'')===reply.replace(/\s/g,'');
     step(23);
     if(interaction)await interaction;
+    await Promise.all(running);
+    for(const item of follow)if(!item.tag)moves.push([item.i,0,0,0,0,0,item.goal]);
+    window.cancelAnimationFrame=cancel;
+    window.requestAnimationFrame=raf;
+    if(intercept)delete chat.scrollTop;
+    chat.removeEventListener('scroll',observe);
+    out.queued=serial;
     for(const [name,fn] of listeners)bus.removeListener(name,fn);
     jq.ajax=ajax;jq.event.handlers=handlers;
     await sleep(680);
