@@ -43,11 +43,11 @@ read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"
 [[ "$socket" =~ ^/tmp/vtios\.[A-Za-z0-9]+/tauri-pilot-com\.tauritavern\.client\.sock$ ]]
 
-bash "$here/g16-native/run.sh" "$udid" "$state" "$socket" "$after" "$bundle_id"
-node - "$state"/block-{1,2}.json > "$output" <<'JS'
+bash "$here/g16-native/run.sh" "$udid" "$state" "$socket" "$after" "$bundle_id" "$m2"
+node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['G21','G24']);
+assert.deepEqual(rows.map(r=>r.variant),['G21','G24','G24','G21']);
 // Count one trusted, single-finger chat gesture per driver command, not
 // document duplicates or synthetic writes. Keep incomplete rows for diagnosis.
 for(const {variant,nativeStatus:status,nativeDrive:commands,report:r} of rows){

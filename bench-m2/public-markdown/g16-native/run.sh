@@ -2,7 +2,7 @@
 # One simulator and one idb companion, with a fresh worker per install.
 # An installed app is already foregrounded. Only the station writes G16_GO.
 set -euo pipefail
-[[ $# -eq 5 && -d "$2" && -f "$4/Info.plist" && -n "${PACKAGE_READS:-}" ]] || exit 2
+[[ $# -eq 6 && -d "$2" && -f "$4/Info.plist" && -f "$6/Info.plist" && -n "${PACKAGE_READS:-}" ]] || exit 2
 here="$(cd "$(dirname "$0")" && pwd -P)"
 udid="$1"
 state="$(cd "$2" && pwd -P)"
@@ -95,7 +95,11 @@ process.stdout.write(JSON.stringify(row)+'\n');
 JS
 }
 
-# Defer HID coverage checks until both rows have been saved to PACKAGE_READS.
+# Check touch coverage only after both orders have been saved to PACKAGE_READS.
 measure G21 1
 reinstall "$after"
 measure G24 2
+reinstall "$after"
+measure G24 3
+reinstall "$6"
+measure G21 4
