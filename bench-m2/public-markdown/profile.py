@@ -33,7 +33,7 @@ def numeric(value):
 
 def simctl_output(*command):
     try:
-        result = subprocess.run(["xcrun", "simctl", *command], capture_output=True, text=True, timeout=4)
+        result = subprocess.run(["xcrun", "simctl", *command], capture_output=True, text=True, timeout=30)
         return result.stdout if result.returncode == 0 else ""
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return ""
@@ -247,6 +247,11 @@ class Inspector:
 
     def select(self, bundle, native_app=None):
         self.rpc("_rpc_reportIdentifier:")
+        self.rpc("_rpc_getConnectedApplications:")
+        if native_app:
+            self.rpc("_rpc_forwardGetListing:", WIRApplicationIdentifierKey=native_app)
+        if not self.until(lambda: bool(self.received), 20):
+            raise TraceError("handshake-no-reply")
         start = time.monotonic()
         end = start + DISCOVERY_TIMEOUT
         next_listing = 0.0
@@ -469,7 +474,7 @@ def profile(folder, run):
     set_clock_document(r,guard)
     a=anchor_batch(r,guard)
     run.with_suffix('.ready').touch()
-    until=time.monotonic()+90
+    until=time.monotonic()+600
     while time.monotonic()<until and not run.with_suffix('.stop').exists():
         r.pump(0.04)
     b=anchor_batch(r,guard)

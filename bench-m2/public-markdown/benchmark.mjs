@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -127,11 +127,18 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
         try{spanCalls++;spanCount+=args[2].gHtmlSpans.length;return chosen.apply(this,args)}
         finally{spanTime+=clock()-t;}
     });
+    let segment=0,step=0;
+    const segments=[];
+    const finish=(kind,t)=>{
+        const end=clock();
+        if(segment)segments.push([step,segment,kind,t,end]);
+        return end-t;
+    };
     if(clean)purify.sanitize=function(...args){
-        const t=clock();try{return clean.apply(this,args);}finally{sanitize+=clock()-t;}
+        const t=clock();try{return clean.apply(this,args);}finally{sanitize+=finish(2,t);}
     };
     app.converter.makeHtml=function(...args){
-        const t=clock();try{return make.apply(this,args);}finally{md+=clock()-t;}
+        const t=clock();try{return make.apply(this,args);}finally{md+=finish(1,t);}
     };
     const stats={optimized,variant:optimized?2:0,calls,reuse:true,forced:[],frames:[],writes:[],keys:[],moves:[],same:0,kept:0,examined:0,visibility:[],ticks:[],requests:[]};
     const markVis=()=>stats.visibility.push([clock(),+document.hidden]);
@@ -151,9 +158,13 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
     async function write(n,probe){
         const t=clock();
         spanCalls=spanCount=spanTime=md=sanitize=0;
+        step=n;segment=probe?0:1;
         const a=fmt(raw.slice(0,n)), u=clock();
+        segment=0;
         content.prepare(live,[a])?.commit();
+        segment=probe?0:2;
         const v=clock(), b=fmt(alt.slice(0,n)), w=clock();
+        segment=0;
         const refs=probe?[...live.querySelectorAll('p')]:[];
         update(live,b);
         const z=clock();
@@ -285,6 +296,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
     await Promise.all(actions);
     running=false;await monitor;
     stats.elapsed=round(clock()-begin);stats.endWall=Date.now();
+    stats.segments=segments;
     for(const clear of undo)clear();
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
@@ -330,8 +342,13 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
     app.setCharacterId(previous);
     app.characters.splice(app.characters.indexOf(fixture),1);
     row.remove();
+    const key=(await import(asset('scripts/user.js'))).getCurrentUserHandle()+'_userInput';
+    if(editor.value!=='山'.repeat(36) || localStorage.getItem(key)!==editor.value)throw Error('draft mismatch');
     editor.value='';
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
+    await sleep(500);
+    if(localStorage.getItem(key)!=='')throw Error('draft clear mismatch');
+    stats.draftOK=true;
     return stats;
 }
 
@@ -470,8 +487,18 @@ async function runBlock(variant, stateFile) {
     if(sampled){
         const child=spawn('python3',[fileURLToPath(new URL('./profile.py',import.meta.url)),traceFile],{stdio:'inherit'});
         inspector=new Promise(resolve=>child.once('exit',resolve));
-        for(let i=0;i<380&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
+        for(let i=0;i<1200&&child.exitCode===null&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
     }
+    const listing=execFileSync('xcrun',['simctl','spawn',state.udid,'launchctl','list'],{encoding:'utf8'}).split('\n');
+    const tasks=pattern=>listing.filter(line=>/^\d+\s/.test(line.trim())&&pattern.test(line)).map(line=>line.trim().split(/\s/)[0]);
+    const web=tasks(/WebKit\.WebContent/);
+    const ids=[tasks(/UIKitApplication:com\.tauritavern\.client/)[0]||'0',...web,...tasks(/WebKit\.Networking/)];
+    console.error('WebContent counters',web.length);
+    const countFile=stateFile.replace('simulator.json','cpu.rows');
+    const fd=fs.openSync(countFile,'w');
+    const sampler=spawn(stateFile.replace('simulator.json','process-clock'),ids,{stdio:['ignore',fd,'inherit']});
+    sampler.unref();
+    fs.closeSync(fd);
     const pair=[];
     const schedule=[[0,0],[35,65],[0,65],[35,0],[35,0],[0,65],[35,65],[0,0]];
     for(const [phase,shift] of schedule){
@@ -516,7 +543,7 @@ async function runBlock(variant, stateFile) {
         assert.equal(started,true);
         const startRead=performance.now();
         for(let i=0;i<100;i++){
-            await delay(quiet && i===0 ? 16000 : 500);
+            await delay(quiet && i===0 ? 22000 : 500);
             const send=Date.now();
             const ping=mode==='ping'&&performance.now()-startRead<16000;
             let job;
@@ -550,7 +577,9 @@ async function runBlock(variant, stateFile) {
             console.error("Verified phase",variant,phase,job.result.match,job.result.calls);
             const reads=rpcTimes.filter(([a,b])=>b>=job.result.wall&&a<job.result.wall+job.result.elapsed);
             console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
-            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes});
+            const counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1).map(s=>JSON.parse(s))
+                .filter(([t])=>t>=job.result.wall-180 && t<=job.result.endWall+180);
+            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length});
             // Keep just the verified numeric measurements, even if a subsequent install cannot launch.
             const file=process.env.PACKAGE_READS;
             const verified=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[];
@@ -561,6 +590,7 @@ async function runBlock(variant, stateFile) {
         clearInterval(beat);
     }
     assert.equal(pair.length,schedule.length);
+    sampler.kill();
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
         await inspector;
@@ -570,6 +600,7 @@ async function runBlock(variant, stateFile) {
             b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
         }
     }
+    fs.writeFileSync(process.env.PACKAGE_READS,JSON.stringify(pair)+'\n');
     return pair;
 }
 const [op,variant,stateFile]=process.argv.slice(2);
