@@ -16,6 +16,36 @@
 static double *vtFrames;
 static const size_t vtCapacity = 210000;
 static const size_t vtColumns = 9;
+// A main-run-loop timer is independent of the display callback. Record
+// slow sampling work separately so it cannot masquerade as a display gap.
+static double *vtPulse;
+static void vtMark(double kind, double value) {
+    if (!vtPulse) return;
+    size_t n = (size_t)vtPulse[0];
+    if (n >= vtCapacity) return;
+    double *row = vtPulse + 1 + n * 4;
+    row[0] = clock_gettime_nsec_np(CLOCK_REALTIME) / 1e6;
+    row[1] = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1e6;
+    row[2] = kind;
+    row[3] = value;
+    vtPulse[0] = n + 1;
+}
+
+static void startVTPulse(void) {
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"vt-main.bin"];
+    int fd = open(path.fileSystemRepresentation, O_RDWR|O_CREAT|O_TRUNC, 0600);
+    if (fd < 0) return;
+    const size_t bytes = (1 + vtCapacity * 4) * sizeof(double);
+    if (ftruncate(fd, bytes)) { close(fd); return; }
+    void *mapping = mmap(NULL, bytes, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (mapping == MAP_FAILED) return;
+    vtPulse = (double *)mapping;
+    NSTimer *timer = [NSTimer timerWithTimeInterval:0.050 repeats:YES block:^(NSTimer *unused) {
+        vtMark(1, (double)UIApplication.sharedApplication.applicationState);
+    }];
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+}
 
 static WKWebView *vtFindWebView(UIView *root) {
     if (root.hidden || root.alpha == 0) return nil;
@@ -124,6 +154,8 @@ static UIScrollView *vtFindChat(UIView *root, UIScrollView *outer) {
     row[8] = view ? self.surfaceID : 0;
     if (self.showBar && web.window) [self stamp:row[0] inWindow:web.window];
     vtFrames[0] = n + 1;
+    double cost = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1e6 - row[1];
+    if (cost >= 8.0) vtMark(2, cost);
 }
 @end
 
@@ -138,6 +170,7 @@ static void startVTDisplayClock(void) {
         close(fd);
         if (mapping == MAP_FAILED) return;
         vtFrames = (double *)mapping;
+        startVTPulse();
         VTClockObserver *observer = [VTClockObserver new];
         const char *flag = getenv("VT_DISPLAY_BAR");
         observer.showBar = flag && strcmp(flag, "1") == 0;
