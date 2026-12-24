@@ -123,7 +123,7 @@ async function measure(optimized, update, register, phase=0) {
         }
     }
     await sleep(300);
-    const gate=pendingMove(chat);
+
     stats.touches=[]; stats.scrolls=[];
     const names=['touchstart','touchmove','touchend','touchcancel'];
     let beginGesture;
@@ -176,19 +176,12 @@ async function measure(optimized, update, register, phase=0) {
         stats.delivered.push([n,round(clock()-begin)]);
         sw.interval=getStreamingRenderInterval({configuredFps:30,hidden:document.hidden});
         await sw.tick(async()=>{
-            if(gate.pending())stats.atRisk.push([j,round(clock()-begin)]);
-            const deferred=window.__touchTrial && gate.beforeWrite();
-            if(deferred){
-                const t=clock();
-                await deferred;
-                stats.yields.push([j,round(t-begin),round(clock()-t)]);
-            }
             await write(n,false);
         });
     }
     // A final whole-text projection ensures that a throttled last chunk is
     // visible. Record it separately, not as a scheduled preview.
-    gate?.stop();
+
     stats.terminal=stats.writes.at(-1)?.[0]!==12480;
     if(stats.terminal)await write(12480,false);
     stats.finish=round(clock()-begin);
@@ -207,14 +200,16 @@ async function measure(optimized, update, register, phase=0) {
     sd.subParser('unhashHTMLSpans',stock);
     if(clean)purify.sanitize=clean;
     app.converter.makeHtml=make;
-    stats.match=0;
+    stats.match=0;stats.checkMs=[];
     for(let n=6320;n<=12480;n+=80){
         select(false);
         const a=fmt(raw.slice(0,n)), b=fmt(alt.slice(0,n));
         select(window.__guarded);
         sd.subParser('unhashHTMLSpans',candidate);
+        const checkStart=clock();
         if(a===fmt(raw.slice(0,n)))stats.match++;
         if(b===fmt(alt.slice(0,n)))stats.match++;
+        stats.checkMs.push(clock()-checkStart);
         sd.subParser('unhashHTMLSpans',stock);
         if(n%400===0)await frame();
     }
@@ -224,7 +219,7 @@ async function measure(optimized, update, register, phase=0) {
     return stats;
 }
 
-function updater() {
+function updater(selective=false) {
     const proseTag = /^(?:p|q|b|i|u|s|em|span|strong|br|del|small|mark|sub|sup|blockquote|div)$/;
 
     function sameElement(a, b) {
@@ -247,7 +242,7 @@ function updater() {
             if (before.nodeType === 3 && after.nodeType === 3) {
                 if (before.data !== after.data) before.data = after.data;
             } else if (proseTag.test(before.localName) && sameElement(before, after) &&
-                !before.matches('[contenteditable],.TH-render,.xiaobaix-iframe-wrapper,.tt-runtime-placeholder,.tt-runtime-ghost')) {
+                ((selective && !before.hasAttributes()) || !before.matches('[contenteditable],.TH-render,.xiaobaix-iframe-wrapper,.tt-runtime-placeholder,.tt-runtime-ghost'))) {
                 syncProse(before, after);
             } else {
                 parent.replaceChild(after, before);
@@ -275,41 +270,6 @@ function updater() {
     }
     return writeProse;
 }
-function pendingMove(chat) {
-    let pending = 0;
-    let resolvePaint;
-    function mark() {
-        if (pending) return;
-        pending = requestAnimationFrame(() => {
-            pending = 0;
-            const done = resolvePaint;
-            if (done) setTimeout(done, 0);
-        });
-    }
-    chat.addEventListener('touchmove', mark, { passive: true });
-    return {
-        pending() { return Boolean(pending); },
-        beforeWrite() {
-            if (!pending || document.hidden) return;
-            return new Promise(resolve => {
-                const finish = () => {
-                    if (resolvePaint !== finish) return;
-                    resolvePaint = undefined;
-                    clearTimeout(limit);
-                    resolve();
-                };
-                const limit = setTimeout(finish, 34);
-                resolvePaint = finish;
-            });
-        },
-        stop() {
-            chat.removeEventListener('touchmove', mark);
-            if (pending) cancelAnimationFrame(pending);
-            resolvePaint?.();
-        },
-    };
-}
-
 function pilot(socketPath, method, params) {
     return new Promise((resolve, reject) => {
         const socket = net.createConnection(socketPath);

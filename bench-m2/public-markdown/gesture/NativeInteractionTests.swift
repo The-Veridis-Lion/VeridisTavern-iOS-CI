@@ -7,7 +7,7 @@ final class NativeInteractionTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
         let begin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.24))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.62))
-        for n in 0..<12 {
+        for n in 0..<20 {
             guard app.staticTexts["arm\(n)"].waitForExistence(timeout: 120) else {
                 XCTFail("No armed gesture \(n)")
                 return

@@ -49,7 +49,7 @@ done
 node - "$data/x-webkit.json" "$data/ticks.json" "$data/finger.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
 const [d,ticks,points]=process.argv.slice(2,5).map(f=>require(f));
 if(d.error)throw Error(d.error);
-if(d.length!==12||!d.every(b=>b.seen&&b.same===14&&b.match===156&&b.keys.length===10&&b.delivered.length===24&&b.writes.at(-1)[0]===12480))throw Error('incomplete');
+if(d.length!==20||!d.every(b=>b.seen&&b.same===14&&b.match===156&&b.keys.length===10&&b.delivered.length===24&&b.writes.at(-1)[0]===12480))throw Error('incomplete');
 for(const b of d){
     b.native=ticks.filter(t=>t[0]>=b.calibration[0][0]-180 && t[0]<=b.endWall+100);
     b.finger=points.filter(t=>t[0]>=b.calibration[2][0] && t[0]<=b.endWall);

@@ -1,4 +1,4 @@
-// Four rendering variants in opposite orders in a new WKWebView. No TT profile.
+// Isolated changes to three parts of the rendering path plus two controls in opposite orders in a new WKWebView. No TT profile.
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -11,12 +11,31 @@ const guarded=Object.keys(markers).map(k=>{
     const src=guardSource(lib.subParser(k).toString(),'', [k]);
     return "['"+k+"',showdown.subParser('"+k+"'),"+src+"]";
 }).join(',\n');
-const block=lib.subParser('hashHTMLBlocks').toString();
-const tags=[...block.match(/var blockTags = \[([^\]]+)\]/)[1].matchAll(/'([a-z0-9]+)'/g)].map(m=>m[1]);
-const loop='for (var i = 0; i < blockTags.length; ++i)';
-if(tags.length!==34||block.split(loop).length!==2)throw Error('block loop');
-const probe='^ {0,3}(<(?:'+tags.join('|')+')\\b[^>]*>)';
-const nextBlock=block.replace(loop,'var scan = typeof text !== "string" || /'+probe+'/im.test(text);\n  for (var i = 0; scan && i < blockTags.length; ++i)');
+const span=guardSource(lib.subParser('hashHTMLSpans').toString(),'', ['hashHTMLSpans']);
+const start=span.indexOf('  // Hash tags with properties'),end=span.indexOf('  /*showdown.helper.matchRecursiveRegExp',start);
+if(start<0 || end<start)throw Error('span body');
+const tail=span.slice(0,start)+'  if (typeof text !== "string" || text.indexOf("<") !== -1) {\n'+span.slice(start,end)+'  }\n'+span.slice(end);
+const chats=read(input.replace('tauri/message/block-content.js','chats.js'));
+function declaration(name){
+    const pos=chats.indexOf('export function '+name+'(');
+    if(pos<0)throw Error('hook source');
+    return chats.slice(pos+7,chats.indexOf('\n}',pos)+2);
+}
+const hooks=declaration('addDOMPurifyHooks');
+const lookup='        const isMediaAllowed = isExternalMediaAllowed();\n        if (isMediaAllowed) {\n            return;\n        }\n\n';
+const tag="            case 'IMG': {";
+if(!hooks.includes(lookup)||!hooks.includes(tag))throw Error('media hook');
+const media=hooks.replace(lookup,'').replace(tag,tag+'\n                if (isExternalMediaAllowed()) return;');
+const setup=body=>`(()=>{
+    const DOMPurify=window.DOMPurify();
+    const selected_group=null,characters=[{avatar:'Demo'}],this_chid=0;
+    const power_user={forbid_external_media:false,external_media_allowed_overrides:[],external_media_forbidden_overrides:[]};
+    ${declaration('getCurrentEntityId')}
+    ${declaration('isExternalMediaAllowed')}
+    ${body}
+    addDOMPurifyHooks();
+    return DOMPurify;
+})()`;
 const utils=read(input.replace('tauri/message/block-content.js','utils.js'));
 const watch=utils.slice(utils.indexOf('export class Stopwatch {'),utils.indexOf('\n}',utils.indexOf('export class Stopwatch {'))+2).replace('export class','class');
 if(!watch.includes('await action()'))throw Error('Stopwatch');
@@ -29,7 +48,7 @@ const measure=test.slice(test.indexOf('async function measure'),test.indexOf('fu
     .replace(/    const asset = [\s\S]*?    if \(CSS.supports/,'    if (CSS.supports')
     .replace('const content = createBlockContent();','const content = baseline(window.morphdom);')
     .replace('    const fmt = s => app.messageFormatting(s,\'Demo\',false,false,undefined);', `    const app={converter};
-    const fmt=s=>DOMPurify.sanitize(app.converter.makeHtml(s.replace(/“[^”]*”/g,x=>'<q>'+x+'</q>')));`);
+    const fmt=s=>DOMPurify.sanitize(app.converter.makeHtml(s.replace(/“[^”]*”/g,x=>'<q>'+x+'</q>')), {MESSAGE_SANITIZE:true,ADD_TAGS:['custom-style']});`);
 fs.writeFileSync(out+'/index.html',`<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{margin:0;color:#242424;font:17px/1.6 -apple-system,sans-serif}
@@ -45,10 +64,13 @@ fs.writeFileSync(out+'/script.js',`
 window.__TAURITAVERN_HOST__={platform:'ios'};
 const converter=new showdown.Converter({simpleLineBreaks:true,tables:true,emoji:true,literalMidWordUnderscores:true,parseImgDimensions:true,underline:true,strikethrough:true,disableForced4SpacesIndentedSublists:true});
 const gates=[${guarded}];
-const oldBlock=showdown.subParser('hashHTMLBlocks'), newBlock=${nextBlock};
+const normalClean=${setup(hooks)}, mediaClean=${setup(media)};
+const shorterTail=${tail};
 const select=which=>{
-    showdown.subParser('hashHTMLBlocks',which && window.__blockTest?newBlock:oldBlock);
-    for(const [k,orig,fast] of gates)showdown.subParser(k,which?fast:orig);};
+    window.DOMPurify=which && window.__case===7 ? mediaClean : normalClean;
+    for(const [k,orig,fast] of gates)showdown.subParser(k,which?fast:orig);
+    if(which&&window.__case===6)showdown.subParser('hashHTMLSpans',shorterTail);
+};
 ${watch}
 ${policy}
 function baseline(morphdom){${host(source)}}
@@ -57,9 +79,10 @@ addShowdownPatch(window.showdown);
 ${register}
 ${measure}
 (async()=>{
-    const update=updater(), output=[];
+    const update=updater(), selective=updater(true), output=[];
     // Exercise both paths before measuring either. All prose is generated here.
     for(const fast of [false,true]) {
+        window.__case=fast?2:0;window.__guarded=fast;
         select(fast);
         const warm=await measure(fast,update,register);
         if(warm.match!==156 || warm.same!==14)throw Error('warmup');
@@ -67,15 +90,14 @@ ${measure}
     window.webkit.messageHandlers.done.postMessage('warm');
     window.__calibrate=true;
     for(const mode of ['plain','phase']){
-        const seq=mode==="plain"?[0,2,5,5,2,0]:[5,0,2,2,0,5];
+        const seq=mode==="plain"?[0,2,6,7,8,8,7,6,2,0]:[7,8,2,0,6,6,0,2,8,7];
         for(const n of seq){
             window.__round=output.length;
             window.__guarded=n>=2;
-            window.__blockTest=n===4;
-            window.__touchTrial=n===5;
+            window.__case=n;
             select(window.__guarded);
             await new Promise(r=>setTimeout(r,500));
-            const b=await measure(Boolean(n),update,register,mode==='phase'?35:0);
+            const b=await measure(Boolean(n),n===8?selective:update,register,mode==='phase'?35:0);
             output.push({...b,variant:n,mode,pass:output.length%2,outside:[],rpcTimes:[]});
         }
     }
