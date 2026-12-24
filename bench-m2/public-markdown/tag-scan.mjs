@@ -16,15 +16,29 @@ var blockTagInitials = (function blockInitials(showdown) {
     var holder = desc(showdown, 'helper')?.value;
     var index = holder && desc(holder, 'regexIndexOf')?.value;
     var string = holder && desc(holder, 'isString')?.value;
-    return function (text) {
+    var bits, lower=String.prototype.toLowerCase, slice=String.prototype.slice;
+    return function (text,tags) {
         if (!index || !string || typeof text !== 'string' || desc(showdown, 'helper')?.value !== holder ||
             desc(holder, 'regexIndexOf')?.value !== index || desc(holder, 'isString')?.value !== string) return -1;
         // /im is ASCII case-insensitive for these tag names. Extra collisions
         // only keep searches. No RegExp probe can overwrite legacy captures.
-        var mask = 0;
-        for (var p = text.indexOf('<'); p >= 0; p = text.indexOf('<', p + 1)) {
-            var code = text.charCodeAt(p + 1);
-            if (code !== 47) mask |= 1 << code;
+        if (!bits) {
+            bits={__proto__:null};
+            for(var j=0;j<tags.length;j++)bits[tags[j]]=1<<j;
+        }
+        var mask=0;
+        for(var p=text.indexOf("<");p>=0;p=text.indexOf("<",p+1)) {
+            var q=p, c, k;
+            while(q>p-3 && text.charCodeAt(q-1)===32) --q;
+            c=text.charCodeAt(q-1);
+            if(q && c!==10 && c!==13 && c!==8232 && c!==8233) continue;
+            var begin=p+1, end=begin;
+            while(end<begin+11){
+                c=text.charCodeAt(end); k=c|32;
+                if((k<97||k>122) && !(c>=48&&c<=57) && c!==95)break;
+                end++;
+            }
+            if(end>begin && end-begin<=10) mask |= bits[lower.call(slice.call(text,begin,end))];
         }
         return mask;
     };
@@ -87,9 +101,9 @@ return function (text, options, globals) {
   }
 
   // hash HTML Blocks
-  var initials = plainMarksOnIOS ? blockTagInitials(text) : -1;
+  var initials = plainMarksOnIOS ? blockTagInitials(text,blockTags) : -1;
   for (var i = 0; i < blockTags.length; ++i) {
-    if (!(initials & (1 << blockTags[i].charCodeAt(0)))) continue;
+    if (!(initials & (1 << i))) continue;
 
     var opTagPos,
         rgx1     = new RegExp('^ {0,3}(<' + blockTags[i] + '\\b[^>]*>)', 'im'),

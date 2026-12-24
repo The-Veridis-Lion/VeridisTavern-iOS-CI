@@ -1,3 +1,4 @@
+import { trialTagScan } from './tag-scan.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -31,9 +32,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0, modern=false, lastShift=0, fifo=false) {
-    const names=window.__vtCompareCaches(fifo);
-    if(names.join(',')!==(fifo?'put,put':'e,e'))throw Error('unexpected caches');
+async function measure(optimized, update, phase=0, modern=false, lastShift=0, trial=null) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -51,10 +50,19 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, fi
     const frame=()=>new Promise(r=>requestAnimationFrame(()=>r(clock())));
     const lines = Array.from({length:240},(_,i)=> '第'+(i+1)+'站，海边的列车从灯塔前经过。' +
         (i%3===1 ? '青色':'蓝色') + '车厢映着清晨的微光。“下一站就是港口了。”旅客收起地图，窗外是一望无际的海岸线。');
+    const mixed=lastShift===65;
+    if(mixed){
+        for(let i=0;i<lines.length;i+=19){
+            lines[i]='<span class="station">Stop</span> <small>07:20</small> '+lines[i];
+        }
+    }
     const raw=lines.join('\n\n'), alt=raw.replaceAll('青色','绿色');
     const sd=globalThis.showdown;
     const standard=sd.subParser('hashHTMLBlocks');
-    const selected=standard;
+    const selected=trial ? trial(sd) : standard;
+    sd.subParser('hashHTMLBlocks',selected);
+    if((selected!==standard)!==Boolean(trial) || sd.subParser('hashHTMLBlocks')!==selected)throw Error('wrong trial');
+    let inlineScans;
     if(modern)throw Error('unexpected WebKit');
     // Normal text, a real opener, and a plugin observing the two helpers.
     // Count the specific search call, not elapsed time, before warm-up.
@@ -71,6 +79,9 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, fi
         };
         if(probeBlocks('plain prose')!=='plain prose')throw Error('plain prose');
         scanChecks.push(count);
+        probeBlocks('station <span>demo</span>');
+        inlineScans=count;
+        if(count!==(trial?0:3))throw Error('inline probe '+count);
         if(!probeBlocks('   <DiV>demo</DiV>').includes('¨K0K'))throw Error('positive opener');
     } finally {String.prototype.search=search;}
     for(const name of ['regexIndexOf','isString']){
@@ -214,7 +225,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, fi
         await frame();await write(k,true);
     }
     chat.scrollTop=chat.scrollHeight;
-    stats.fifo=fifo;stats.cacheNames=names;stats.cacheCapacity=window.jQuery.expr.cacheLength;
+    stats.wordTrial=Boolean(trial);stats.inlineScans=inlineScans;stats.mixed=mixed;
     stats.ink=[];stats.positions=[];stats.calibration=[];stats.viewport=chat.clientHeight;
     for(const step of [0,-73,73]){
         if(step)chat.scrollTop+=step;
@@ -589,7 +600,7 @@ async function runBlock(variant, stateFile) {
         return [[phase,shift,first],[phase,shift,!first]];
     });
     try {
-    for(const [phase,shift,fifo] of schedule){
+    for(const [phase,shift,trial] of schedule){
         const mode='quiet';
         const quiet=mode==='quiet';
         const queries=[],anchors=[];
@@ -623,7 +634,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${fifo}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial?'('+trialTagScan.toString()+')':'null'}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -643,8 +654,9 @@ async function runBlock(variant, stateFile) {
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
-            assert.equal(job.result.fifo,fifo);
-            assert.equal(job.result.cacheCapacity,50);
+            assert.equal(job.result.wordTrial,trial);
+            assert.equal(job.result.mixed,shift===65);
+            assert.equal(job.result.inlineScans,trial?0:3);
             assert.equal(job.result.tagScan,true);
             assert.equal(job.result.ink.length,36);
             assert.equal(job.result.draftOK,true);
@@ -659,7 +671,7 @@ async function runBlock(variant, stateFile) {
                 checks.push(...part);
             }
             await evalMain('delete window.__vtXChecks');
-            const ref=stateFile.replace('simulator.json','generated.json');
+            const ref=stateFile.replace('simulator.json',job.result.mixed?'mixed.json':'generated.json');
             if(!fs.existsSync(ref)){
                 assert.ok(!optimized);
                 fs.writeFileSync(ref,JSON.stringify(checks));

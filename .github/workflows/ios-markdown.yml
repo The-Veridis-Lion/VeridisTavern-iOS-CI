@@ -45,7 +45,7 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Measure visible G3 input and native scroll position on synthetic messages
+      - name: Compare G3 and line-start block scans with plain and inline-marked dialogue
         run: |
           cd "$RUNNER_TEMP/base"
           echo "aa6228d822353f14f22b3ad97b89bc6f22962018e0462435b100b65127d23114  After-iOS-Simulator.zip" | shasum -a 256 -c -
