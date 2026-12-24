@@ -117,6 +117,17 @@ export async function exercise(url, sample, state, early) {
         }]);
     for(const [name,fn] of listeners)bus.on(name,fn);
     step(10);
+    const api=globalThis.__TAURI__?.core ?? globalThis.__TAURI_INTERNALS__;
+    // This fixture selects only gpt-4o, whose vocabulary is bundled in the app.
+    // Do not delay model listing, input or generation for this measurement.
+    if(early){
+        check(model==='gpt-4o',27);
+        const mark=out.prep=[time(),0,-1];
+        api.invoke('count_openai_tokens_batch',{dto:{model,requests:[]}}).then(result=>{
+            mark[1]=time();
+            mark[2]=Number(result?.fallback===false && result?.token_counts?.length===0);
+        },()=>{mark[1]=time();mark[2]=0;});
+    }
     await open(C,3);
     check(app.chat.length===history.length && history.every((s,i)=>app.chat[i].mes===s),20);
     const settings=ctx().chatCompletionSettings;
@@ -130,18 +141,7 @@ export async function exercise(url, sample, state, early) {
     window.jQuery('#chat_completion_source').val('custom');
     settings.max_context_unlocked=true;
     settings.n=1;
-    const api=globalThis.__TAURI__?.core ?? globalThis.__TAURI_INTERNALS__;
     out.connectAt=time();
-    // This fixture selects only gpt-4o, whose vocabulary is bundled in the app.
-    // Do not delay model listing, input or generation for this measurement.
-    if(early){
-        check(model==='gpt-4o',27);
-        const mark=out.prep=[time(),0,-1];
-        api.invoke('count_openai_tokens_batch',{dto:{model,requests:[]}}).then(result=>{
-            mark[1]=time();
-            mark[2]=Number(result?.fallback===false && result?.token_counts?.length===0);
-        },()=>{mark[1]=time();mark[2]=0;});
-    }
     document.querySelector('#api_button_openai').click();
     const listed=()=>[...document.querySelectorAll('.model_custom_select option')].some(o=>o.value===model);
     for(let i=0;i<150 && !listed();i++)await sleep(200);
