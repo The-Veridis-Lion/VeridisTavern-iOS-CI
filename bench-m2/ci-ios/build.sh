@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build an unsigned simulator app from the prepared TauriTavern checkout.
+# Build an device IPA for local signing from the prepared TauriTavern checkout.
 set -euo pipefail
 
 if [[ $# != 2 ]]; then
@@ -22,7 +22,7 @@ if [[ ! -d "$DEVELOPER_DIR" ]]; then
     echo 'Xcode 27.2 is missing. Use the arm64 xcode-27 runner or set DEVELOPER_DIR.' >&2
     exit 2
 fi
-sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
 if [[ "${sdk%%.*}" -lt 27 ]]; then
     echo "Need the iOS 27 SDK that builds the existing Apple host, found $sdk." >&2
     exit 2
@@ -30,40 +30,35 @@ fi
 xcodebuild -version
 
 cd "$checkout"
-rustup target add aarch64-apple-ios-sim
+rustup target add aarch64-apple-ios
 pnpm install --frozen-lockfile
 export TAURITAVERN_IOS_POLICY_PROFILE=full
 unset TAURITAVERN_SKIP_WEB_BUILD
-# The locked CLI starts the options server used by the checked-in Xcode build
-# phase. For this target it extracts the .app directly from the simulator
-# archive instead of exporting an IPA. 'build' also embeds frontendDist in Debug.
-node scripts/tauri-app.mjs --prepare-frontend ios build --ci --debug \
-    --target aarch64-sim --no-sign --features devtools-pilot -- --locked
+bash scripts/ci/configure-mobile-http.sh enable ios
+# Keep the installed app separate from TauriTavern. Do not change its API routes.
+sed -i '' 's/com\.tauritavern\.client/com.veridistavern.client/g' \
+    "$apple/tauritavern.xcodeproj/project.pbxproj" "$apple/../../tauri.conf.json"
+node scripts/tauri-app.mjs --prepare-frontend ios build --ci \
+    --target aarch64 --no-sign -- --locked
 
-built_app="$apple/build/arm64-sim/TauriTavern.app"
-plist="$built_app/Info.plist"
-if [[ ! -f "$plist" ]]; then
-    echo "Expected the simulator .app at $built_app" >&2
-    exit 3
+app="$(find "$apple/build" -type d -name 'TauriTavern.app' -print -quit)"
+if [[ -z "$app" ]]; then
+    source_ipa="$(find "$apple/build" -type f -name '*.ipa' -print -quit)"
+    [[ -n "$source_ipa" ]]
+    ditto -x -k "$source_ipa" "$output/expanded"
+    app="$output/expanded/Payload/TauriTavern.app"
 fi
-bundle_id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")"
-executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")"
-platform="$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$plist")"
-if [[ "$bundle_id" != com.tauritavern.client || "$platform" != iPhoneSimulator ||
-    "$(xcrun lipo -archs "$built_app/$executable")" != arm64 ]]; then
-    echo 'The build did not produce the expected arm64 simulator application.' >&2
-    exit 3
-fi
-
-app="$output/TauriTavern.app"
-archive="$output/M2-iOS-Simulator.zip"
-if [[ -e "$app" || -e "$archive" ]]; then
-    echo 'Use a fresh output directory to avoid mixing application bundles.' >&2
-    exit 3
-fi
-ditto "$built_app" "$app"
-ditto -c -k --keepParent "$app" "$archive"
-printf 'app=%s\nzip=%s\nbundle_id=%s\n' "$app" "$archive" "$bundle_id"
-if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    printf 'app=%s\nzip=%s\nbundle_id=%s\n' "$app" "$archive" "$bundle_id" >> "$GITHUB_OUTPUT"
-fi
+bundle="$output/Payload/TauriTavern.app"
+mkdir -p "$output/Payload"
+ditto "$app" "$bundle"
+info="$bundle/Info.plist"
+plutil -replace CFBundleDisplayName -string VeridisTavern "$info"
+test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.veridistavern.client
+test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneOS
+executable="$(plutil -extract CFBundleExecutable raw "$info")"
+test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
+xcrun vtool -show-build "$bundle/$executable"
+ipa="$output/VeridisTavern-G3-iPhone.ipa"
+(cd "$output" && /usr/bin/zip -qry "$ipa" Payload)
+shasum -a 256 "$ipa"
+printf 'ipa=%s\n' "$ipa" >> "$GITHUB_OUTPUT"

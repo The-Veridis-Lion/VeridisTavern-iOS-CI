@@ -1,5 +1,5 @@
-name: iOS Simulator build
-run-name: ${{ inputs.variant || 'M2' }} iOS Simulator build
+name: iPhone IPA build
+run-name: ${{ inputs.variant || 'M2' }} iPhone IPA build
 on:
   workflow_dispatch:
     inputs:
@@ -56,21 +56,13 @@ jobs:
           node-version: 24
       - run: npm install --global pnpm@11.22.0
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build arm64 with the bundled frontend and Pilot
+      - name: Build arm64 for iPhone
         id: app
         run: bash bench-m2/ci-ios/build.sh "$GITHUB_WORKSPACE/tt" "$RUNNER_TEMP/m2-build"
-      - name: Name the archive for the selected product
-        id: archive
-        env:
-          BUILT_ZIP: ${{ steps.app.outputs.zip }}
-        run: |
-          archive="$(dirname "$BUILT_ZIP")/$VT_IOS_BUILD_VARIANT-iOS-Simulator.zip"
-          if [[ "$BUILT_ZIP" != "$archive" ]]; then mv -- "$BUILT_ZIP" "$archive"; fi
-          printf 'zip=%s\n' "$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.VT_IOS_BUILD_VARIANT }}-iOS-Simulator
-          path: ${{ steps.archive.outputs.zip }}
+          name: VeridisTavern-iPhone
+          path: ${{ steps.app.outputs.ipa }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
