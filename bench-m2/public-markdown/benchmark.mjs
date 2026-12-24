@@ -112,7 +112,7 @@ async function runBlock(variant, stateFile, bootstrap) {
     if(bootstrap)return;
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
-        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state,${variant==="early"}).then(
+        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state).then(
             ()=>state.done=true,e=>{state.failed=Number(e?.stage)||state.stage;state.http=Number(e?.http)||0;state.done=true;});
         return true;
     })()`);
@@ -138,6 +138,8 @@ async function runBlock(variant, stateFile, bootstrap) {
             write(data);
         }
         if(data.done){
+            const installed=vocabulary(nativeRoot);
+            data.vocabBytes=installed?fs.statSync(installed).size:0;
             data.compiled=[before,artifact()].map(x=>x && x-data.report.generateWall);
             const sample=station(),folder=path.join(nativeRoot,'data','default-user','chats');
             const files=fs.readdirSync(folder,{recursive:true}).filter(p=>p.endsWith('.jsonl'));
@@ -168,7 +170,8 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
-            if(variant==='early')requireCheck(r.prep?.[2]===1,'exact empty batch');
+            requireCheck(data.vocabBytes>0,'installed vocabulary');
+            requireCheck(variant==='cached' ? before && before===artifact() : !before,'expected cache state');
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }
@@ -179,16 +182,31 @@ async function runBlock(variant, stateFile, bootstrap) {
 
 const service=await mockStation();
 let nativeRoot;
+function vocabulary(root){
+    const base=path.join(root,'data','_cache','tokenizers');
+    if(!fs.existsSync(base))return null;
+    const files=fs.readdirSync(base,{recursive:true}).filter(f=>/^compiled\/v[0-9]+\/gpt-4o-o200k_base\.mtk$/.test(f));
+    assert.ok(files.length<=1);
+    return files.length?path.join(base,files[0]):null;
+}
 function artifact() {
-    const folder=path.join(nativeRoot,'data','_cache','tokenizers');
-    if(!fs.existsSync(folder))return null;
-    const file=fs.readdirSync(folder,{recursive:true}).find(f=>path.basename(f)==='gpt-4o-o200k_base.mtk');
-    return file?Math.round(fs.statSync(path.join(folder,file)).mtimeMs):null;
+    const v=vocabulary(nativeRoot);
+    return v?Math.round(fs.statSync(v).mtimeMs):null;
+}
+// Only the built-in vocabulary derived by the first clean app is reused.
+// Do not copy request cache entries, settings, or any chat-related files.
+function transfer(from,to) {
+    const src=vocabulary(from);
+    assert.ok(src && !vocabulary(to));
+    const dest=path.join(to,path.relative(from,src));
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.copyFileSync(src,dest);
+    assert.ok(fs.readFileSync(src).equals(fs.readFileSync(dest)));
 }
 let before;
 try{
     // Fresh CI simulator only. Use the same loopback origin fixture as the original
-    // iOS replay. Nothing carries over to a product package or another install.
+    // iOS replay. Only a single generated .mtk is reused by the middle two installs.
     const file=process.argv[4],state=JSON.parse(fs.readFileSync(file,'utf8'));
     const variant=process.argv[3];
     state.container=execFileSync('xcrun',['simctl','get_app_container',state.udid,state.bundleId,'data'],{encoding:'utf8'}).trim();
@@ -197,10 +215,14 @@ try{
     const roots=fs.readdirSync(state.container,{recursive:true}).filter(f=>path.basename(f)==='safe-mode.json')
         .map(f=>path.dirname(path.join(state.container,f))).filter(f=>fs.existsSync(path.join(f,'data')));
     assert.equal(roots.length,1);
-    nativeRoot=roots[0];before=artifact();
+    nativeRoot=roots[0];
     const sim=(...args)=>execFileSync('xcrun',['simctl',...args],{
         env:{...process.env,SIMCTL_CHILD_XDG_RUNTIME_DIR:path.dirname(state.pilotSocket),SIMCTL_CHILD_RUST_LOG:'warn'}});
     sim('terminate',state.udid,state.bundleId);
+    const shared=path.join(path.dirname(file),'lexicon');
+    assert.equal(artifact(),null);
+    if(variant==='cached')transfer(shared,nativeRoot);
+    before=artifact();
     const dir=path.join(nativeRoot,'security');
     fs.mkdirSync(dir,{recursive:true});
     fs.writeFileSync(path.join(dir,'user-endpoint-grants.json'),JSON.stringify([new URL(service.url).origin]));
@@ -210,4 +232,6 @@ try{
         await delay(500);
     }
     await runBlock(variant,file,false);
+    if(process.argv[5]==='1')transfer(nativeRoot,shared);
+    if(process.argv[5]==='4')assert.ok(fs.readFileSync(vocabulary(shared)).equals(fs.readFileSync(vocabulary(nativeRoot))));
 } finally { service.close(); }

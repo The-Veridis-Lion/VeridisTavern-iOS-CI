@@ -60,14 +60,19 @@ measure() {
 }
 measure baseline 1
 reinstall "$m2"
-measure early 2
+measure cached 2
 reinstall "$m2"
-measure early 3
+measure cached 3
 reinstall "$m2"
 measure baseline 4
 node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['baseline','early','early','baseline']);
+assert.deepEqual(rows.map(r=>r.variant),['baseline','cached','cached','baseline']);
+for(const row of rows){
+    assert.deepEqual(row.report.tokens,rows[0].report.tokens);
+    assert.equal(row.vocabBytes,rows[0].vocabBytes);
+    assert.equal(row.report.prep,undefined);
+}
 process.stdout.write(JSON.stringify(rows)+'\n');
 JS
