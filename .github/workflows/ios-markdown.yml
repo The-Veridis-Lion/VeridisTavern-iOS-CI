@@ -43,7 +43,7 @@ jobs:
       - name: Measure compiled versus uncached built-in vocabulary with identical app generation
         run: |
           cd "$RUNNER_TEMP/base"
-          echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "2c1d465f1c4ea21d0a198a71bd78d7f513a0c40b6d09ed709ffcfae89a969d42  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
