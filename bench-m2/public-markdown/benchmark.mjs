@@ -1,4 +1,4 @@
-import { selectorBench } from './selector-bench.mjs';
+import { paragraphBench } from './paragraph-bench.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -108,30 +108,32 @@ async function runBlock(variant, stateFile) {
 
     const reverse=process.env.VT_PAIR_ORDER==='reverse';
     const ready=await evalMain(`(()=>{
-        const out=window.__vtQueueTrial={};
-        (${selectorBench.toString()})(${reverse}).then(
-            data=>{out.rows=data},e=>{out.error=String(e).slice(0,120)});
+        const out=window.__vtParagraphTrial={};
+        (${paragraphBench.toString()})(${reverse}).then(
+            data=>{out.result=data},e=>{out.error=String(e).slice(0,120)});
         return true;
     })()`);
     assert.equal(ready,true);
-    await delay(25000);
+    await delay(45000);
     for(let i=0;i<80;i++){
-        const data=await readOnly('window.__vtQueueTrial','result');
+        const data=await readOnly('window.__vtParagraphTrial','result');
         if(data.error)throw Error(data.error);
-        if(data.rows){
-            assert.equal(data.rows.length,50);
-            for(const row of data.rows){
-                assert.equal(row.times.length,36);
-                assert.equal(row.count,124);
-                assert.ok(row.positive>0);
+        if(data.result){
+            const {rows}=data.result;
+            assert.equal(data.result.reverse,reverse);
+            assert.ok(rows.length>=12 && !(rows.length%2));
+            for(const row of rows){
+                assert.ok(row.length===9 && row.every(Number.isFinite));
+                assert.ok(row[5]>0);
             }
-            const output=JSON.stringify(data.rows)+'\n';
+            assert.equal(new Set(rows.map(r=>r[0])).size,6);
+            const output=JSON.stringify([data.result])+'\n';
             fs.writeFileSync(process.env.PACKAGE_READS,output);
             process.stdout.write(output);
             return;
         }
         await delay(1000);
     }
-    throw Error('missing selector results');
+    throw Error('missing paragraph results');
 }
 await runBlock('G3',process.argv[4]);
