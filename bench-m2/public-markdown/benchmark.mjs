@@ -181,6 +181,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
     const spans=stats.draft=[];
     stats.lastShift=lastShift;
     const originalTimer=window.setTimeout, originalStorage=Storage.prototype.setItem, originalDebug=console.debug;
+    let inDraft=false;
     const mark=(kind,when,t,fn,receiver,args)=>{
         const a=clock()-begin;
         try{return Reflect.apply(fn,receiver,args)}
@@ -192,7 +193,9 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
         }
         const when=editing,t=clock()-begin;
         return originalTimer.call(window,function(...values){
-            return mark(ms,when,t,fn,this,values);
+            inDraft=ms===300;
+            try{return mark(ms,when,t,fn,this,values)}
+            finally{inDraft=false}
         },ms,...args);
     };
     Storage.prototype.setItem=function(key){
@@ -204,6 +207,23 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
         return Reflect.apply(originalDebug,this,arguments);
     };
     undo.push(()=>{window.setTimeout=originalTimer;Storage.prototype.setItem=originalStorage;console.debug=originalDebug});
+    const storage=Object.getOwnPropertyDescriptor(window,'localStorage');
+    const jq=window.jQuery?.fn;
+    stats.draftReaders=[Number(Boolean(storage?.configurable && storage.get)),Number(typeof jq?.val==='function')];
+    if(stats.draftReaders[0]){
+        Object.defineProperty(window,'localStorage',{...storage,get(){
+            return inDraft?mark(3,-1,-1,storage.get,this,arguments):Reflect.apply(storage.get,this,arguments);
+        }});
+        undo.push(()=>Object.defineProperty(window,'localStorage',storage));
+    }
+    if(stats.draftReaders[1]){
+        const val=jq.val;
+        jq.val=function(...args){
+            if(inDraft && !args.length && this[0]===editor)return mark(4,-1,-1,val,this,args);
+            return Reflect.apply(val,this,args);
+        };
+        undo.push(()=>{jq.val=val});
+    }
     for(const [idx,el] of [editor,chat].entries()){
         for(const [field,name] of ['scrollHeight','offsetHeight','clientWidth','offsetWidth'].entries()){
             if(Object.hasOwn(el,name))continue;

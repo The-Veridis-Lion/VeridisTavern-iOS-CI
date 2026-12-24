@@ -47,7 +47,7 @@ reinstall() {
     xcrun simctl install "$udid" "$1" >/dev/null
     SIMCTL_CHILD_XDG_RUNTIME_DIR="${socket%/*}" SIMCTL_CHILD_RUST_LOG=warn \
         xcrun simctl launch "$udid" "$bundle_id" >/dev/null
-    local deadline=$((SECONDS + 40))
+    local deadline=$((SECONDS + 120))
     until [[ -S "$socket" ]]; do
         if (( SECONDS >= deadline )); then echo 'The new Simulator app did not start Pilot.' >&2; return 3; fi
         sleep 1
