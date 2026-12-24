@@ -486,6 +486,19 @@ def profile(folder, run):
 
 if __name__=='__main__':
     import sys
+    if sys.argv[1]=='probe':
+        try:
+            with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as con:
+                con.settimeout(5)
+                con.connect(device_socket(sys.argv[2]))
+                probe=Inspector(PlistSocket(con),Numeric())
+                probe.rpc("_rpc_reportIdentifier:")
+                probe.rpc("_rpc_getConnectedApplications:")
+                ok=probe.until(lambda: bool(probe.received),12)
+        except Exception:
+            ok=False
+        print('preflight reply',ok,file=sys.stderr)
+        sys.exit(0 if ok else 3)
     dest=Path(sys.argv[1])
     try:
         report=profile(dest.parent,dest)

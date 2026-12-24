@@ -1,5 +1,6 @@
 // A separate macOS process reads only the app and simulator WebContent counters.
 #include <libproc.h>
+#include <pthread/qos.h>
 #include <mach/mach_time.h>
 #include <sys/resource.h>
 #include <time.h>
@@ -7,6 +8,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 int main(int argc,char **argv) {
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED,0);
     mach_timebase_info_data_t tb;
     if (mach_timebase_info(&tb) != 0 || !tb.denom) return 2;
     const double ms=(double)tb.numer/tb.denom/1000000.0;

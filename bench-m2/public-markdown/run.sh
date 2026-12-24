@@ -33,6 +33,7 @@ app="$m2"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" == "$bundle_id" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$app/Info.plist")" == iPhoneSimulator ]]
 
+if [[ "${VT_TRACE_MODE:-trace}" == trace ]]; then export VT_RWI_PROBE="$here/profile.py"; fi
 GITHUB_OUTPUT='' VT_IOS_FRAME_MODE=diagnostic VT_IOS_SIM_RUST_LOG=warn bash "$here/../ci-ios/simulator.sh" "$m2" "$state" >/dev/null
 read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"

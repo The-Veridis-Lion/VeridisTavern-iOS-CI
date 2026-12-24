@@ -491,9 +491,13 @@ async function runBlock(variant, stateFile) {
     }
     const listing=execFileSync('xcrun',['simctl','spawn',state.udid,'launchctl','list'],{encoding:'utf8'}).split('\n');
     const tasks=pattern=>listing.filter(line=>/^\d+\s/.test(line.trim())&&pattern.test(line)).map(line=>line.trim().split(/\s/)[0]);
-    const web=tasks(/WebKit\.WebContent/);
+    const names=execFileSync('ps',['-axo','pid=,comm='],{encoding:'utf8'}).trim().split('\n');
+    const systemTasks=pattern=>names.filter(line=>pattern.test(line)).map(line=>line.trim().split(/\s/)[0]);
+    // Each hosted job boots only its test device. Some runtimes do not list XPC services in launchctl list.
+    const nativeWeb=tasks(/WebKit\.WebContent/i);
+    const web=nativeWeb.length?nativeWeb:systemTasks(/WebKit\.WebContent|\/WebContent$/i);
     const ids=[tasks(/UIKitApplication:com\.tauritavern\.client/)[0]||'0',...web,...tasks(/WebKit\.Networking/)];
-    console.error('WebContent counters',web.length);
+    console.error('WebContent counters',web.length,'in launchctl',nativeWeb.length);
     const countFile=stateFile.replace('simulator.json','cpu.rows');
     const fd=fs.openSync(countFile,'w');
     const sampler=spawn(stateFile.replace('simulator.json','process-clock'),ids,{stdio:['ignore',fd,'inherit']});
@@ -501,6 +505,7 @@ async function runBlock(variant, stateFile) {
     fs.closeSync(fd);
     const pair=[];
     const schedule=[[0,0],[35,65],[0,65],[35,0],[35,0],[0,65],[35,65],[0,0]];
+    try {
     for(const [phase,shift] of schedule){
         const mode='quiet';
         const quiet=mode==='quiet';
@@ -590,6 +595,7 @@ async function runBlock(variant, stateFile) {
         clearInterval(beat);
     }
     assert.equal(pair.length,schedule.length);
+    } finally {
     sampler.kill();
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
@@ -600,7 +606,8 @@ async function runBlock(variant, stateFile) {
             b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
         }
     }
-    fs.writeFileSync(process.env.PACKAGE_READS,JSON.stringify(pair)+'\n');
+    if(pair.length)fs.writeFileSync(process.env.PACKAGE_READS,JSON.stringify(pair)+'\n');
+    }
     return pair;
 }
 const [op,variant,stateFile]=process.argv.slice(2);

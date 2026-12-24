@@ -43,6 +43,15 @@ if [[ "${VT_IOS_FRAME_MODE:-}" == diagnostic ]]; then
         xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled >/dev/null 2>&1 || true
     fi
     printf 'webkit_inspector_preference=%s\n' "$inspector_preference"
+    if [[ -n "${VT_RWI_PROBE:-}" ]] && ! python3 "$VT_RWI_PROBE" probe "$udid"; then
+        echo 'Retrying the Inspector on the new simulator before launch' >&2
+        xcrun simctl shutdown "$udid"
+        xcrun simctl boot "$udid"
+        xcrun simctl bootstatus "$udid" -b
+        xcrun simctl spawn "$udid" defaults write com.apple.webinspectord RemoteInspectorEnabled -int 1
+        xcrun simctl spawn "$udid" notifyutil -p com.apple.webinspectord.enabled || true
+        python3 "$VT_RWI_PROBE" probe "$udid" || true
+    fi
 fi
 xcrun simctl install "$udid" "$app"
 container="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
