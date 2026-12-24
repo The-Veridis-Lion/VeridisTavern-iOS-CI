@@ -161,9 +161,31 @@ export async function exercise(url, sample, state) {
         const sent=time(),r1=await frame(),r2=await frame();
         moves.push([i,at-due,sent-at,r1-due,r2-due,Math.round(before-chat.scrollTop),tick]);
     }
-    let interaction;
+    let interaction,bodyObserver,restoreQuery;
+    out.body=[];out.scans=[];
+    const getBody=()=>chat.querySelector('.mes[mesid="82"] .mes_text');
+    const watchBody=()=>{
+        const body=getBody();
+        if(!body)return;
+        if(!Object.hasOwn(body,'querySelector')){
+            const query=body.querySelector;
+            body.querySelector=function(selector){
+                const kind=selector==='iframe, dialog, [contenteditable]'?1:selector==='.edit_textarea'?2:0;
+                if(!kind)return Reflect.apply(query,this,arguments);
+                const t=performance.now(),found=Reflect.apply(query,this,arguments);
+                out.scans.push([stream,kind,performance.now()-t,Number(!!found)]);
+                return found;
+            };
+            restoreQuery=()=>{delete body.querySelector;};
+        }
+        bodyObserver=new MutationObserver(()=>{
+            out.body.push([time()-start,stream,body.childElementCount]);
+        });
+        bodyObserver.observe(body,{childList:true,subtree:true,characterData:true});
+    };
     const receive=s=>{
         stream++;
+        if(!bodyObserver)watchBody();
         if(!out.firstContent && typeof s==='string' && s.length)out.firstContent=time()-out.generate;
         if(!start){
             start=time();out.first=start-out.generate;
@@ -176,8 +198,13 @@ export async function exercise(url, sample, state) {
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:question}));
     bus.on(types.STREAM_TOKEN_RECEIVED,receive);
     out.generateWall=Date.now();out.generate=time();
-    try {await ctx().generate('normal');}finally{bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);}
+    try {await ctx().generate('normal');}finally{
+        bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);
+        bodyObserver?.disconnect();
+        restoreQuery?.();
+    }
     out.duration=time()-out.generate;out.stream=stream;
+    out.completeText=getBody()?.textContent?.replace(/\s/g,'')===reply.replace(/\s/g,'');
     step(23);
     if(interaction)await interaction;
     for(const [name,fn] of listeners)bus.removeListener(name,fn);

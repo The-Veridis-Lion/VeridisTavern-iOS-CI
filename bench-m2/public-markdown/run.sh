@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 2 || ! -f "$1/Info.plist" || -e "$2" ]]; then
-    echo 'Usage: bash run.sh <G3 TauriTavern.app> <new result.json>' >&2
+if [[ $# != 3 || ! -f "$1/Info.plist" || ! -f "$2/Info.plist" || -e "$3" ]]; then
+    echo 'Usage: bash run.sh <G1 TauriTavern.app> <G3 TauriTavern.app> <new result.json>' >&2
     exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd -P)"
 m2="$(cd "$1" && pwd -P)"
-output="$2"
+after="$(cd "$2" && pwd -P)"
+output="$3"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode_27.2.app/Contents/Developer}"
 bundle_id=com.tauritavern.client
 state="$(mktemp -d "${TMPDIR:-/tmp}/tt-markdown.XXXXXXXX")"
@@ -29,9 +30,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-app="$m2"
-[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" == "$bundle_id" ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$app/Info.plist")" == iPhoneSimulator ]]
+for app in "$m2" "$after"; do
+    [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" == "$bundle_id" ]]
+    [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$app/Info.plist")" == iPhoneSimulator ]]
+done
 
 if [[ "${VT_TRACE_MODE:-trace}" == trace ]]; then export VT_RWI_PROBE="$here/profile.py"; fi
 GITHUB_OUTPUT='' VT_IOS_FRAME_MODE=diagnostic VT_IOS_SIM_RUST_LOG=warn bash "$here/../ci-ios/simulator.sh" "$m2" "$state" >/dev/null
@@ -39,4 +41,34 @@ read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"
 [[ "$socket" =~ ^/tmp/vtios\.[A-Za-z0-9]+/tauri-pilot-com\.tauritavern\.client\.sock$ ]]
 
-node "$here/benchmark.mjs" block M2 "$state/simulator.json" 1 "${VT_TRACE_MODE:-trace}" > "$output"
+reinstall() {
+    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null
+    xcrun simctl uninstall "$udid" "$bundle_id" >/dev/null
+    rm -f "$socket"
+    xcrun simctl install "$udid" "$1" >/dev/null
+    SIMCTL_CHILD_XDG_RUNTIME_DIR="${socket%/*}" SIMCTL_CHILD_RUST_LOG=warn \
+        xcrun simctl launch "$udid" "$bundle_id" >/dev/null
+    local deadline=$((SECONDS + 40))
+    until [[ -S "$socket" ]]; do
+        if (( SECONDS >= deadline )); then echo 'The new Simulator app did not start Pilot.' >&2; return 3; fi
+        sleep 1
+    done
+}
+
+# Keep one device for all four runs. Each install gets a new data path.
+measure() {
+    node "$here/benchmark.mjs" block "$1" "$state/simulator.json" "$2" > "$state/block-$2.json"
+}
+measure G1 1
+reinstall "$after"
+measure G3 2
+reinstall "$after"
+measure G3 3
+reinstall "$m2"
+measure G1 4
+node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
+assert.deepEqual(rows.map(r=>r.variant),['G1','G3','G3','G1']);
+process.stdout.write(JSON.stringify(rows)+'\n');
+JS

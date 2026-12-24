@@ -117,7 +117,14 @@ async function runBlock(variant, stateFile, bootstrap) {
         return true;
     })()`);
     assert.equal(ready,true);
-    const write=data=>fs.writeFileSync(process.env.PACKAGE_READS,JSON.stringify([{...data,server:service.metrics}])+'\n');
+    const output=process.env.PACKAGE_READS;
+    const prior=fs.existsSync(output)?JSON.parse(fs.readFileSync(output,'utf8')):[];
+    assert.equal(prior.length,Number(process.argv[5])-1);
+    const write=data=>{
+        const row={variant,...data,server:service.metrics};
+        fs.writeFileSync(output,JSON.stringify([...prior,row])+'\n');
+        return row;
+    };
     await delay(45000);
     let lastStageSeen=-1,errors=0;
     for(let n=0;n<120;n++){
@@ -147,8 +154,7 @@ async function runBlock(variant, stateFile, bootstrap) {
                 bVars:variableMatch(disk[1],273),
                 c:disk[2].at(-1)?.mes===sample.reply && disk[2].at(-2)?.mes===sample.question,
                 history:sample.history.every((s,i)=>disk[2][i+1]?.mes===s),cVars:variableMatch(disk[2],32)};
-            write(data);
-            process.stdout.write(fs.readFileSync(process.env.PACKAGE_READS));
+            process.stdout.write(JSON.stringify(write(data))+'\n');
             const {report:r,disk:d}=data,m=service.metrics;
             const requireCheck=(ok,id)=>{if(!ok)throw Error('generated fixture '+id);};
             requireCheck(!data.failed && data.stage===30,'stage '+data.stage+'/'+data.failed+'/'+data.http);
@@ -160,6 +166,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(m.ordered && m.short && m.present===81 && m.roles===81 && r.tokens[0]>=70000 && r.tokens[1]>=5000,'context');
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
+            requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }
@@ -174,7 +181,9 @@ try{
     // Fresh CI simulator only. Use the same loopback origin fixture as the original
     // iOS replay. Nothing carries over to a product package or another install.
     const file=process.argv[4],state=JSON.parse(fs.readFileSync(file,'utf8'));
-    await runBlock('G3',file,true);
+    const variant=process.argv[3];
+    state.container=execFileSync('xcrun',['simctl','get_app_container',state.udid,state.bundleId,'data'],{encoding:'utf8'}).trim();
+    await runBlock(variant,file,true);
     await delay(1800);
     const roots=fs.readdirSync(state.container,{recursive:true}).filter(f=>path.basename(f)==='safe-mode.json')
         .map(f=>path.dirname(path.join(state.container,f))).filter(f=>fs.existsSync(path.join(f,'data')));
@@ -191,5 +200,5 @@ try{
         try{if((await pilot(state.pilotSocket,'ping'))?.status==='ok')break;}catch{}
         await delay(500);
     }
-    await runBlock('G3',file,false);
+    await runBlock(variant,file,false);
 } finally { service.close(); }
