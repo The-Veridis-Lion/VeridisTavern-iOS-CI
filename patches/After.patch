@@ -2529,3 +2529,66 @@ index 587f8a7..866ff44 100644
      dependencies:
        commander: 9.5.0
  
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -3785,6 +3785,7 @@
+ }
+ 
+ let requestId = null;
++let streamFollowId = null;
+ 
+ /**
+  * Scrolls the chat to the bottom if configured to do so.
+@@ -4764,7 +4765,10 @@
+         }
+ 
+         if (!scrollLock) {
++            // Reschedule in the original order, preserving any explicit jump.
++            const streamOnly = requestId === null || requestId === streamFollowId;
+             scrollChatToBottom({ waitForFrame: true });
++            if (hostPlatform() === 'ios') streamFollowId = streamOnly ? requestId : null;
+         }
+     }
+ 
+@@ -13346,6 +13350,32 @@
+     }
+ 
+     const chatElementScroll = document.getElementById('chat');
++    let readingEarlier = false;
++    const stopStreamFollow = () => {
++        if (readingEarlier && scrollLock && !power_user.waifuMode && requestId !== null && requestId === streamFollowId) {
++            cancelAnimationFrame(requestId);
++            requestId = null;
++        }
++    };
++    if (hostPlatform() === 'ios') {
++        // Geometry can change without a gesture, e.g. when the keyboard closes.
++        let startY = null;
++        const resetTouch = () => {
++            startY = null;
++            readingEarlier = false;
++        };
++        chatElementScroll.addEventListener('touchstart', event => {
++            resetTouch();
++            if (event.touches.length === 1) startY = event.touches[0].clientY;
++        }, { passive: true });
++        chatElementScroll.addEventListener('touchmove', event => {
++            if (startY === null || event.touches.length !== 1) return;
++            readingEarlier = event.touches[0].clientY - startY > 5;
++            stopStreamFollow();
++        }, { passive: true });
++        chatElementScroll.addEventListener('touchend', resetTouch, { passive: true });
++        chatElementScroll.addEventListener('touchcancel', resetTouch, { passive: true });
++    }
+     const chatScrollHandler = function () {
+         if (power_user.waifuMode) {
+             scrollLock = true;
+@@ -13362,6 +13392,7 @@
+         // Cancel autoscroll if the user scrolls up
+         if (!scrollLock && !scrollIsAtBottom) {
+             scrollLock = true;
++            stopStreamFollow();
+         }
+     };
+     chatElementScroll.addEventListener('scroll', chatScrollHandler, { passive: true });
