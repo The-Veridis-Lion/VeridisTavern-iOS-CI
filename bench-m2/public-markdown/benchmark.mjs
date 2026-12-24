@@ -118,6 +118,28 @@ async function measure(optimized, update, register, phase=0) {
     const box=editor.getBoundingClientRect();
     stats.box=[innerWidth,innerHeight,box.left,box.top,box.width,box.height];
     stats.ink=[];
+    if(window.__measureInk){
+        const expected=document.body.classList.contains('hints')?'opacity':'auto';
+        stats.verifiedStyle=[editor,live].every(el=>getComputedStyle(el).willChange===expected);
+        const idle=stats.idle={box:stats.box,variant:window.__case,ink:[]};
+        const origin=clock();
+        idle.wall=Date.now();
+        await Promise.all(Array.from({length:10},async(_,i)=>{
+            const when=80+185*i;
+            await sleep(Math.max(0,origin+when-clock()));
+            const before=Date.now();
+            editor.value+='山';
+            editor.dispatchEvent(new InputEvent('input',{bubbles:true,data:'山',inputType:'insertText'}));
+            const size=editor.value.length,after=Date.now();
+            await frame();const one=Date.now();await frame();
+            idle.ink.push([size,when,before,after,one,Date.now()]);
+        }));
+        await sleep(620);
+        idle.endWall=Date.now();
+        editor.value='';
+        editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
+        await sleep(680);
+    }
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
     const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
     let running=true;

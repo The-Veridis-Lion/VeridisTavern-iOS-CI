@@ -58,6 +58,8 @@ body{margin:0;color:#242424;font:17px/1.6 -apple-system,sans-serif}
 textarea{position:fixed;left:26px;top:686px;display:block;margin:0;padding:0;width:300px;height:40px;
 -webkit-appearance:none;border:none;background:white;color:black;resize:none;font:24px/36px -apple-system,sans-serif;
 letter-spacing:0;text-align:left;white-space:pre;overflow:hidden}
+#send_textarea.tt-ios-stream-editor,.mes_text.tt-ios-stream-body{will-change:auto}
+body.hints #send_textarea.tt-ios-stream-editor, body.hints .mes_text.tt-ios-stream-body{will-change:opacity}
 </style>
 <section id="chat"></section><textarea id="send_textarea"></textarea>
 <script>window.done=v=>window.webkit.messageHandlers.done.postMessage(JSON.stringify(v));window.onerror=e=>done({error:String(e)})</script>
@@ -90,12 +92,14 @@ ${measure}
         if(warm.match!==156 || warm.same!==14)throw Error('warmup');
     }
     window.webkit.messageHandlers.done.postMessage('warm');
-    await new Promise(r=>setTimeout(r,4800));
-    for(const n of [0,2,2,0,2,0,0,2]){
-        window.__case=n;window.__guarded=n===2;
+    window.__measureInk=true;
+    for(const n of [2,0,3,3,0,2,0,3,2,2,3,0]){
+        document.body.classList.toggle('hints',n!==3);
+        window.__case=n;window.__guarded=n>=2;
         select(window.__guarded);
         await new Promise(r=>setTimeout(r,400));
         const b=await measure(Boolean(n),update,register);
+        if(!b.verifiedStyle)throw Error('style mismatch');
         output.push({...b,variant:n,pass:output.length});
     }
     done(output);

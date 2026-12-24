@@ -33,24 +33,28 @@ echo "$udid" > "$RUNNER_TEMP/udid"
 xcrun --sdk macosx clang -fobjc-arc -framework Foundation -framework AVFoundation -framework CoreGraphics -framework CoreVideo -framework CoreMedia "$here/read-video.m" -o "$RUNNER_TEMP/read-video"
 xcrun simctl install "$udid" "$app"
 data="$(xcrun simctl get_app_container "$udid" "$id" data)/Documents"
-xcrun simctl launch "$udid" "$id"
-for ((i=0;i<120;i++));do
-    [[ ! -f "$data/warm" && ! -s "$data/x-webkit.json" ]] || break
-    sleep 1
-done
-[[ -f "$data/warm" ]] || { head -c 160 "$data/x-webkit.json"; exit 1; }
+# The only app under test on this newly created simulator is the generated page.
+# Wait for the video session, not just the simctl process, before launching.
 movie="$RUNNER_TEMP/typing.mov"
-# Keep the recording on this fresh simulator runner. Only cropped ink counts and clock numbers leave it.
-python3 - "$udid" "$movie" "$data/x-webkit.json" <<'PY'
+python3 - "$udid" "$movie" "$data/x-webkit.json" "$id" <<'PY'
 import pathlib, signal, subprocess, sys, time
-udid, movie, report = sys.argv[1:]
-record = subprocess.Popen(['xcrun','simctl','io',udid,'recordVideo','--codec=h264',movie], stdin=subprocess.DEVNULL)
-for i in range(150):
-    if pathlib.Path(report).exists() or record.poll() is not None:
-        break
-    time.sleep(1)
-record.send_signal(signal.SIGINT)
-record.wait(timeout=60)
+udid, movie, report, app = sys.argv[1:]
+log = pathlib.Path(movie + '.log')
+with log.open('wb') as output:
+    record = subprocess.Popen(['xcrun','simctl','io',udid,'recordVideo','--codec=h264',movie],
+        stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+    for i in range(180):
+        if b'Recording started' in log.read_bytes() or record.poll() is not None:
+            break
+        time.sleep(0.5)
+    assert record.poll() is None and b'Recording started' in log.read_bytes()
+    subprocess.run(['xcrun','simctl','launch',udid,app],check=True)
+    for i in range(360):
+        if pathlib.Path(report).exists() or record.poll() is not None:
+            break
+        time.sleep(1)
+    record.send_signal(signal.SIGINT)
+    record.wait(timeout=90)
 PY
 "$RUNNER_TEMP/read-video" "$movie" >"$RUNNER_TEMP/counts"
 node - "$data/x-webkit.json" "$RUNNER_TEMP/counts" "$RUNNER_TEMP/x-webkit.json" <<'JS'
@@ -58,10 +62,10 @@ const fs=require('node:fs');
 const [source,frames,target]=process.argv.slice(2);
 const d=require(source);
 if(d.error)throw Error(d.error);
-if(d.length!==8||!d.every(b=>b.seen&&b.same===14&&b.match===156&&b.ink.length===10&&b.delivered.length===24&&b.writes.at(-1)[0]===12480))throw Error('incomplete');
+if(d.length!==12||!d.every(b=>b.seen&&b.same===14&&b.match===156&&b.ink.length===10&&b.idle.ink.length===10&&b.delivered.length===24&&b.writes.at(-1)[0]===12480))throw Error('incomplete');
 const samples=fs.readFileSync(frames,'utf8').trim().split(/\n/).map(line=>JSON.parse(line));
 const period=2**20;
-for(const b of d){
+for(const b of d.flatMap(r=>[r.idle,r])){
     b.screen=[];
     for(const [pts,w,h,value,ink] of samples){
         if(value<0)continue;
@@ -72,5 +76,5 @@ for(const b of d){
 }
 console.log('All video frames',samples.length,samples[0].slice(1,3),'with clock',samples.filter(s=>s[3]>=0).length);
 fs.writeFileSync(target,JSON.stringify(d));
-if(!d.every(b=>b.screen.length>12))throw Error('too few decoded timestamps');
+if(!d.every(b=>b.screen.length>12&&b.idle.screen.length>12))throw Error('too few decoded timestamps');
 JS
