@@ -60,16 +60,16 @@ reinstall() {
 measure() {
     node "$here/benchmark.mjs" block "$1" "$state/simulator.json" "$2" > "$state/block-$2.json"
 }
-measure baseline 1
+measure clock 1
 reinstall "$after"
-measure reuse 2
+measure clock 2
 reinstall "$after"
-measure reuse 3
+measure clock 3
 reinstall "$m2"
-measure baseline 4
+measure clock 4
 node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['baseline','reuse','reuse','baseline']);
+assert.deepEqual(rows.map(r=>r.variant),['clock','clock','clock','clock']);
 process.stdout.write(JSON.stringify(rows)+'\n');
 JS

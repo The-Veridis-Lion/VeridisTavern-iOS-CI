@@ -40,7 +40,7 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Measure repeated editor height reads with the same G3 station workload
+      - name: Time existing editor callback and associated label iteration during the third line transition
         run: |
           cd "$RUNNER_TEMP/base"
           echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
