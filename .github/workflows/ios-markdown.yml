@@ -45,7 +45,7 @@ jobs:
           echo "f10c8e35ef4a46bd1f65da0f7e12b33881ac784b822d8dd41da7666c12266963  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$RUNNER_TEMP/build"
-          echo "e6aa9d6c59b26680873ca95d6a2e3af8bfabc356bb92e1a7dcf9de0bdb6f22c3  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "048d90d842046b1ca97e9da665e071c678b8444f9bfb8adfee35a338384469dc  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"

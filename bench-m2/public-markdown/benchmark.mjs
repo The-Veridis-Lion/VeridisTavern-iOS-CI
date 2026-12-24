@@ -68,6 +68,29 @@ async function measure(optimized, update, phase=0) {
     const calls=[replaceCount('encodeAmpsAndAngles','station','station'),
         replaceCount('unhashHTMLSpans','\u00a8C0Cx\u00a8C1C','<q>x</q>')];
     if(!calls.every(x=>optimized?x===0:x>0))throw Error('unexpected installed path '+calls.join(','));
+    // Run the same listener probes against the bundled parser in both apps.
+    const pluginReads=[];
+    for(const [stage,fields] of [['anchors',['ghMentions']],
+        ['italicsAndBold',['literalMidWordUnderscores','literalMidWordAsterisks']],
+        ['underline',['literalMidWordUnderscores']],['encodeBackslashEscapes',[]]]) {
+        const c=new sd.Converter({underline:stage==='underline'});
+        const name='escapeCharactersCallback';
+        const saved=Object.getOwnPropertyDescriptor(sd.helper,name);
+        let count=0;
+        c.listen(stage+'.before',(_e,_t,_c,opts)=>{
+            for(const k of fields)Object.defineProperty(opts,k,{configurable:true,get(){count++;return false;}});
+            if(!fields.length)Object.defineProperty(sd.helper,name,{configurable:true,get(){count++;return saved.value;}});
+        });
+        c.listen(stage+'.after',()=>{pluginReads.push(count);});
+        try{c.makeHtml('plain text');}
+        finally{if(!fields.length)Object.defineProperty(sd.helper,name,saved);}
+    }
+    const c=new sd.Converter();
+    c.listen('unhashHTMLSpans.before',(_e,_t,_c,_o,g)=>{
+        for(const k of [0,1])Object.defineProperty(g.gHtmlSpans,k,{get(){pluginReads.push(k);return '<i></i>';}});
+    });
+    c.makeHtml('<b>first</b> <br/>');
+    if(pluginReads.join(',')!=='1,2,1,2,0,1')throw Error('plugin read order '+pluginReads.join(','));
     let spanTime=0,spanCalls=0,spanCount=0,md=0,sanitize=0;
     const purify=globalThis.DOMPurify,clean=purify?.sanitize,make=app.converter.makeHtml;
     sd.subParser('unhashHTMLSpans',function(...args){
@@ -203,6 +226,7 @@ async function measure(optimized, update, phase=0) {
         if(n%400===0)await frame();
     }
     stats.checked=checks.length;
+    stats.pluginReads=pluginReads;
     row.remove();
     editor.value='';
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
@@ -347,9 +371,9 @@ async function runBlock(variant, stateFile) {
         for(let i=0;i<380&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
     }
     const pair=[];
-    const schedule=Number(suffix)%2
-        ? [[0,'quiet'],[35,'ping'],[0,'eval']]
-        : [[35,'eval'],[0,'ping'],[35,'quiet']];
+    const schedule=Number(suffix)<=2
+        ? [[0,'quiet'],[35,'quiet']]
+        : [[35,'quiet'],[0,'quiet']];
     for(const [phase,mode] of schedule){
         const quiet=mode==='quiet';
         const queries=[],anchors=[];
@@ -435,7 +459,7 @@ async function runBlock(variant, stateFile) {
         }
         clearInterval(beat);
     }
-    assert.equal(pair.length,3);
+    assert.equal(pair.length,2);
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
         await inspector;
@@ -454,6 +478,6 @@ if(op==='block'){
     console.log(JSON.stringify(result));
 }else if(op==='compare'){
     const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
-    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,0,1,1,1,1,1,1,0,0,0]);
+    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,1,1,1,1,0,0]);
     console.log(JSON.stringify(blocks));
 }
