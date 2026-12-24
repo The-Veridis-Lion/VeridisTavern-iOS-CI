@@ -48,7 +48,7 @@ jobs:
       - name: Measure visible G3 input and native scroll position on synthetic messages
         run: |
           cd "$RUNNER_TEMP/base"
-          echo "e3fa0d54b80b105ad017d72a82d36b13a85e61e6cbd06c188a8bb58ad8749031  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "aa6228d822353f14f22b3ad97b89bc6f22962018e0462435b100b65127d23114  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
