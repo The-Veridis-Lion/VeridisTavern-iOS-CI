@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# != 3 || ! -f "$1/Info.plist" || ! -f "$2/Info.plist" || -e "$3" ]]; then
-    echo 'Usage: bash run.sh <G3 TauriTavern.app> <G13 TauriTavern.app> <new result.json>' >&2
+    echo 'Usage: bash run.sh <G3 TauriTavern.app> <G15 TauriTavern.app> <new result.json>' >&2
     exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd -P)"
@@ -56,20 +56,13 @@ reinstall() {
     done
 }
 
-# Keep one device for all four runs. Each install gets a new data path.
-measure() {
-    node "$here/benchmark.mjs" block "$1" "$state/simulator.json" "$2" > "$state/block-$2.json"
-}
-measure G3 1
+# Normal launch, immediate pagehide, application switch and process restart.
+node "$here/draft.mjs" G3 "$state/simulator.json" 1 > "$state/block-1.json"
 reinstall "$after"
-measure G13 2
-reinstall "$after"
-measure G13 3
-reinstall "$m2"
-measure G3 4
-node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
+node "$here/draft.mjs" G15 "$state/simulator.json" 2 > "$state/block-2.json"
+node - "$state"/block-{1,2}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['G3','G13','G13','G3']);
+assert.deepEqual(rows.map(r=>r.variant),['G3','G15']);
 process.stdout.write(JSON.stringify(rows)+'\n');
 JS
