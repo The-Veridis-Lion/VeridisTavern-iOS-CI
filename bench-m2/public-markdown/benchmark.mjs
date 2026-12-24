@@ -476,6 +476,22 @@ function pilot(socketPath, method, params, record) {
     });
 }
 
+// The diagnostic build writes wall, monotonic and display timestamps only.
+// Read the immutable portion of the recorder after each replay has finished.
+function displayTimes(container, start, end) {
+    const raw=fs.readFileSync(container+'/tmp/vt-frames.bin');
+    const count=raw.readDoubleLE(0);
+    assert.ok(Number.isInteger(count) && count>0 && 8+24*count<=raw.length);
+    const rows=[];
+    for(let i=0; i<count; ++i) {
+        const offset=8+24*i;
+        const wall=raw.readDoubleLE(offset);
+        if(wall<start-350 || wall>end+350)continue;
+        rows.push([wall,raw.readDoubleLE(offset+8),raw.readDoubleLE(offset+16)]);
+    }
+    return rows;
+}
+
 async function runBlock(variant, stateFile) {
     const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     assert.ok(state.bundleId === 'com.tauritavern.client' &&
@@ -627,7 +643,9 @@ async function runBlock(variant, stateFile) {
             console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
             const counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1).map(s=>JSON.parse(s))
                 .filter(([t])=>t>=job.result.wall-180 && t<=job.result.endWall+180);
-            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length});
+            const native=displayTimes(state.container,job.result.wall,job.result.endWall);
+            console.error('Native display samples',native.length);
+            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length,native});
             // Keep just the verified numeric measurements, even if a subsequent install cannot launch.
             const file=process.env.PACKAGE_READS;
             const verified=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[];
