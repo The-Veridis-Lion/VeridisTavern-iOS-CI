@@ -8,76 +8,61 @@ export async function selectorBench(reverse, supplied) {
     const stock=supplied || await (await fetch(new URL('/lib/jquery-3.5.1.min.js',location.href))).text();
     const assert=(ok)=>{if(!ok) throw Error('selector contract')};
     assert(stock.includes('function ue(){var r=[];return function e('));
-    const original = 'function ue(){var r=[];return function e(t,n){return r.push(t+" ")>b.cacheLength&&delete e[r.shift()],e[t+" "]=n}}';
-    const queue = 'function vtFifo(){var keys=[],head=0;return function put(key,value){if(keys.push(key+" ")-head>b.cacheLength){delete put[keys[head]];keys[head++]=null;if(head===128){keys=keys.slice(head);head=0}}return put[key+" "]=value}}';
-    const gate='n.__TAURITAVERN_HOST__?.platform==="ios"&&!n.CSS.supports("content-visibility","auto")';
-    function installQueue(source) {
-        function edit(from,to){
-            if(source.split(from).length!==2)throw Error('Unrecognized jQuery 3.5.1');
-            source=source.replace(from,()=>to);
-        }
-        edit(original,queue+original);
-        edit('m=ue(),x=ue(),A=ue(),N=ue()', 'm=ue(),vtOld='+gate+',x=vtOld?vtFifo():ue(),A=vtOld?vtFifo():ue(),N=ue()');
-        return source;
+function solo(src, multi=false) {
+    const edit=(a,b)=>{assert(src.split(a).length===2);src=src.replace(a,()=>b);};
+    // When the first filter fails, the two ancestor matchers will not run.
+    // Snapshot their mutable settings/counters in original order regardless.
+    edit('function be(s,e,t){var u=e.dir,l=e.next,c=l||u,f=t&&"parentNode"===c,p=r++;return e.first?',
+        'function be(s,e,t){var u=e.dir,l=e.next;return vtBind(s,u,l,t,r++,e.first)}'+
+        'function vtBind(s,u,l,t,p,first){var c=l||u,f=t&&"parentNode"===c;return first?');
+    edit('b.filter.ID=function(e){var t=e.replace(te,ne);','vtId=b.filter.ID=function(e){var t=e.replace(te,ne);');
+    const compile=src.slice(src.indexOf('f=se.compile=function'),src.indexOf(',g=se.select=function'));
+    const finalize=compile.slice(compile.indexOf('(a=A(e,'),compile.indexOf('}return a}'));
+    const setup='function Ee(e){for(var i,t,n,r=e.length,o=b.relative[e[0].type],a=o||b.relative[" "],s=o?1:0,';
+    const helper=`
+    var vtId,vtApply=Function.prototype.apply,vtCall=Reflect.apply;
+    function vtGroup(e,i,o){var a,v,y,m,x,r;${finalize};return a}
+    function vtStd(isGroup,e,t){return isGroup?t:t[S]?vtGroup(e,[t],[]):vtGroup(e,[],[t])}
+    function vtContext(D,N,B,F,d,z,j,h){
+      var i,u=vtBind(function(e){return e===i},D,N,!0,B,F),l=vtBind(function(e){return -1<P(i,e)},d,z,!0,j,h);
+      return [function(e,t,n){var r=(n||t!==w)||((i=t).nodeType?u(e,t,n):l(e,t,n));return i=null,r}][0]
     }
-    const ios = 'n.__TAURITAVERN_HOST__?.platform==="ios"&&!n.CSS.supports("content-visibility","auto")';
-
-    function transform(src, mode = 'both', gate = ios) {
-        if (mode === 'stock') return src;
-        assert(['id', 'trim', 'both'].includes(mode));
-        function change(before, after) {
-            assert(src.split(before).length===2);
-            src = src.replace(before, () => after);
+    function vtSingle(name,e,many){
+      var size=e.length,o=b.relative[e[0].type],a=o||b.relative[" "];
+      if(size!==1||o)return vtStd(many,name,vtMany(e,size,o,a));
+      var D=a.dir,N=a.next,B=r++,F=a.first,d=a.dir,z=a.next,j=r++,H=a.first,ctx;
+      var t=b.relative[e[0].type];
+      if(t)return vtStd(many,name,be(vtContext(D,N,B,F,d,z,j,H),t));
+      var fn=b.filter[e[0].type],ap=fn.apply,isID=fn===vtId&&ap===vtApply,args=e[0].matches;
+      var test=isID?vtCall(fn,null,args==null?[]:args):vtCall(ap,fn,[null,args]);
+      if(test[S])return vtStd(many,name,Ce(false,false,test,false,false,false));
+      if(!isID)return vtStd(many,name,we([vtContext(D,N,B,F,d,z,j,H),test]));
+      ${multi?'if(many)return function(e,t,n){return !!(test(e,t,n)&&(ctx?ctx(e,t,n):n||t!==w||(ctx=vtContext(D,N,B,F,d,z,j,H))(e,t,n)))};':''}
+      var f=function r(e,t,n,r,i){
+        var o,l="0",c=e&&[],p=w,dst=e||b.find.TAG("*",i),q=k+=null==p?1:Math.random()||.1,g=dst.length;
+        for(i&&(w=t==C||t||i);l!==g&&null!=(o=dst[l]);l++)if(o){
+          t||o.ownerDocument==C||(T(o),n=!E);
+          var root=t||C;
+          if(test(o,root,n)&&(ctx?ctx(o,root,n):n||root!==w||(ctx=vtContext(D,N,B,F,d,z,j,H))(o,root,n)))r.push(o);
+          i&&(k=q)
         }
-        change('var d=function(n){var e,d,b,', 'var d=function(n){var vtSimpleId=' + gate + ',e,d,b,');
-        // Seeded selectors start with '#' and end in a single unescaped space.
-        // The original global trim pattern has exactly one match. Still execute
-        // it on the original text for legacy captures, then restore lastIndex.
-        if (mode !== 'id') {
-            const trim = 't.replace($,"$1")';
-            const condition = 'vtSimpleId&&r&&t[0]==="#"&&t.charCodeAt(t.length-1)===32&&t.charCodeAt(t.length-2)>32&&t.indexOf("\\\\")<0';
-            change('return g(' + trim + ',e,n,r)',
-                'return g(' + condition + '&&$.test(t)?($.lastIndex=0,t.slice(0,-1)):' + trim + ',e,n,r)');
-        }
-        // A custom prefilter may supply a non-string; keep its coercion as-is.
-        // The stock CSS unescape expression cannot match without a backslash.
-        if (mode !== 'trim') {
-            change('b.filter.ID=function(e){var t=e.replace(te,ne);',
-                'b.filter.ID=function(e){var t=vtSimpleId&&typeof e==="string"&&e.indexOf("\\\\")<0?e:e.replace(te,ne);');
-        }
-        return src;
+        return i&&(k=q,w=p),c
+      };
+      A(name,f).selector=name;
+      return f
     }
-    const oldMatcher='function(e,t,n){var r=!o&&(n||t!==w)||((i=t).nodeType?u(e,t,n):l(e,t,n));return i=null,r}';
-    const pair='u=be(function(e){return e===i},a,!0),l=be(function(e){return-1<P(i,e)},a,!0),c=['+oldMatcher+']';
-    // The two snapshots must be separate. A plugin can replace $.expr.relative,
-    // trigger reentrant compilation, or change its own return values on each read.
-    const snapshots='var i,D=a.dir,N=a.next,B=r++,F=a.first,d=a.dir,z=a.next,b=r++,h=a.first';
-    const lazy='function vtContext(o,a){'+snapshots+',u,l;return function(e,t,n){'+
-        'var r=!o&&(n||t!==w)||((i=t).nodeType?'+
-        '(u||(u=vtBind(function(e){return e===i},D,N,!0,B,F)))(e,t,n):'+
-        '(l||(l=vtBind(function(e){return-1<P(i,e)},d,z,!0,b,h)))(e,t,n));return i=null,r}}';
-    const single='function vtContext(o,a){'+snapshots+';return function(e,t,n){'+
-        'var y=!o&&(n||t!==w);if(!y){var one=(i=t).nodeType,u=one?D:d,l=one?N:z,p=one?B:b,c=l||u,f="parentNode"===c;'+
-        'y=!1;if(one?F:h){while(e=e[u])if(1===e.nodeType||f){y=one?e===i:-1<P(i,e);break}}'+
-        'else{var r,j,q,a=[k,p];if(n){while(e=e[u])if((1===e.nodeType||f)&&(one?e===i:-1<P(i,e))){y=!0;break}}'+
-        'else while(e=e[u])if(1===e.nodeType||f)if(j=(q=e[S]||(e[S]={}))[e.uniqueID]||(q[e.uniqueID]={}),l&&l===e.nodeName.toLowerCase())e=e[u]||e;'+
-        'else{if((r=j[c])&&r[0]===k&&r[1]===p){y=a[2]=r[2];break}if((j[c]=a)[2]=one?e===i:-1<P(i,e)){y=!0;break}}}}'+
-        'return i=null,y}}';
-    function traversal(src, mode='lazy', enabled=gate) {
-        if(mode==='stock') return src;
-        assert(['lazy','single'].includes(mode));
-        const edit=(a,b)=>{assert(src.split(a).length===2);src=src.replace(a,()=>b);};
-        // Preserve the original matcher and traversal creation when the gate is off.
-        edit('function Ee(e){','var vtUseTraversal='+enabled+';'+(mode==='lazy'?lazy:single)+'function Ee(e){');
-        edit(pair,'u,l,c=vtUseTraversal?[vtContext(o,a)]:('+pair.slice(0,pair.indexOf('c=['))+'['+oldMatcher+'])');
-        if (mode==='lazy') {
-            edit('function be(s,e,t){var u=e.dir,l=e.next,c=l||u,f=t&&"parentNode"===c,p=r++;return e.first?',
-                'function be(s,e,t){var u=e.dir,l=e.next;return vtBind(s,u,l,t,r++,e.first)}'+
-                'function vtBind(s,u,l,t,p,first){var c=l||u,f=t&&"parentNode"===c;return first?');
-        }
-        return src;
-    }
-    const scripts=[stock,installQueue(stock),transform(stock),traversal(stock),traversal(transform(installQueue(stock)))];
+    function Ee(e){${multi?'return vtSingle(null,e,true)':'var r=e.length,o=b.relative[e[0].type],a=o||b.relative[" "];return vtMany(e,r,o,a)'}}
+    function vtMany(e,r,o,a){for(var i,t,n,s=o?1:0,`;
+    edit(setup,helper);
+    edit(compile,`f=se.compile=function(e,t){
+      var a=A[e+" "];if(a)return a;
+      t||(t=h(e));var n=t.length;if(n===1)return vtSingle(e,t[0]);
+      var i=[],o=[];while(n--)(a=Ee(t[n]))[S]?i.push(a):o.push(a);
+      return vtGroup(e,i,o)
+    }`);
+    return src;
+}
+    const scripts=[stock,solo(stock,true)];
     const caches=scripts.map((src,i)=>{
         const module={exports:{}};
         const load=new Function('module','exports','define',src+'\n//# sourceURL=selector-trial-'+i+'.js');
@@ -113,9 +98,9 @@ export async function selectorBench(reverse, supplied) {
     const pause=ms=>new Promise(ok=>setTimeout(ok,ms));
     const rows=[];
     let checked=0;
-    for (let block=-1;block<10;block++) {
-        const order=Array.from(caches,(_,i)=>(i+5+block)%5);
-        if((block>=5)!==reverse)order.reverse();
+    for (let block=-1;block<24;block++) {
+        const order=Array.from(caches,(_,i)=>(i+2+block)%2);
+        if((block>=12)!==reverse)order.reverse();
         for(const mode of order) {
             const times=[],jq=caches[mode];
             await pause(40);
@@ -131,6 +116,6 @@ export async function selectorBench(reverse, supplied) {
         assert(!check(editor));
         checked++;
     }
-    assert(checked===11 && rows.length===50);
+    assert(checked===25 && rows.length===48);
     return rows;
 }

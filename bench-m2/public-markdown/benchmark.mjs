@@ -119,7 +119,7 @@ async function runBlock(variant, stateFile) {
         const data=await readOnly('window.__vtQueueTrial','result');
         if(data.error)throw Error(data.error);
         if(data.rows){
-            assert.equal(data.rows.length,50);
+            assert.equal(data.rows.length,48);
             for(const row of data.rows){
                 assert.equal(row.times.length,36);
                 assert.equal(row.count,124);
