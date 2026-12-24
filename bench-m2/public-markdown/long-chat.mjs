@@ -10,7 +10,7 @@ export function station() {
 }
 
 // A local-only renderer task. Transport and persistence are the installed app's.
-export async function exercise(url, sample, state, watchGrowth, reuse) {
+export async function exercise(url, sample, state) {
     const {history,question,reply,model,temperature,top,limit}=sample;
     const out=state.report;
     const time=()=>Math.round(performance.now()),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -142,25 +142,88 @@ export async function exercise(url, sample, state, watchGrowth, reuse) {
     const frame=()=>new Promise(ok=>requestAnimationFrame(()=>ok(time())));
     let start=0,stream=0;
     const keys=out.keys=[],moves=out.moves=[];
-    const growth=watchGrowth(editor,reuse);
     async function edit(i) {
         const due=start+6400+i*315;
         await sleep(Math.max(0,due-time()));
         const at=time(),tick=stream;
-        editing=i;growth.start(i);
+        editing=i;
         editor.value+='山';
         editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'山'}));
-        growth.end();editing=-1;
+        editing=-1;
         const sent=time(),r1=await frame(),r2=await frame();
         keys.push([i,at-due,sent-at,r1-due,r2-due,tick]);
     }
+    // Test a user move after the stream queued follow-bottom but before
+    // its frame runs. Only the middle two trials recheck the scroll lock.
+    const raf=window.requestAnimationFrame;
+    const events=out.follow=[];
+    const stamp=()=>time()-start;
+    const readTop=()=>Math.round(chat.scrollTop);
+    const gap=()=>Math.round(chat.scrollHeight-chat.clientHeight-chat.scrollTop);
+    let arm=null,trial=null,serial=0;
+    const desc=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop');
+    const intercept=desc && !Object.hasOwn(chat,'scrollTop');
+    if(intercept)Object.defineProperty(chat,'scrollTop',{
+        configurable:true,get:desc.get,
+        set(v){
+            desc.set.call(this,v);
+            if(trial)trial.events.push([3,stamp(),Math.round(v),readTop(),chat.scrollHeight,chat.clientHeight]);
+        }
+    });
+    const observe=()=>{
+        if(!trial)return;
+        const distance=gap();
+        trial.lock=Math.abs(distance)>=5;
+        trial.events.push([1,stamp(),readTop(),distance,+trial.lock]);
+    };
+    chat.addEventListener('scroll',observe,{passive:true});
+    window.requestAnimationFrame=function(cb){
+        if(typeof cb!=='function'||!/=>\s*doScroll\(\)/.test(Function.prototype.toString.call(cb)))
+            return raf.call(this,cb);
+        ++serial;
+        const current=trial;
+        const tag=serial;
+        const id=raf.call(this,function(t){
+            if(!trial||trial!==current)return cb.call(this,t);
+            const blocked=trial.guard && trial.lock;
+            const row=[2,stamp(),tag,readTop(),gap(),+blocked];
+            if(!blocked)cb.call(this,t);
+            row.push(readTop(),gap());
+            trial.events.push(row);
+        });
+        if(arm){
+            const signal=arm;
+            arm=null;
+            signal(tag);
+        }
+        return id;
+    };
     async function scroll(i) {
         const due=start+8100+i*2700;
         await sleep(Math.max(0,due-time()));
+        const item={i,guard:i===1||i===2,events:[],armed:stamp(),lock:false};
+        events.push(item);
+        if(trial){item.overlap=1;return;}
+        trial=item;
+        const pending=new Promise(ok=>arm=ok);
+        item.tag=await Promise.race([pending,sleep(850).then(()=>0)]);
+        arm=null;
         const at=time(),tick=stream,before=chat.scrollTop;
+        item.before=[stamp(),readTop(),gap(),tick];
         chat.scrollTop=before-160;
-        const sent=time(),r1=await frame(),r2=await frame();
+        item.applied=[stamp(),readTop(),gap()];
+        const sent=time(),r1=await frame();
+        item.frame1=[stamp(),readTop(),gap()];
+        const r2=await frame();
+        item.frame2=[stamp(),readTop(),gap()];
         moves.push([i,at-due,sent-at,r1-due,r2-due,Math.round(before-chat.scrollTop),tick]);
+        trial=null;
+        // Explicit jumps and genuine return-to-bottom must still work.
+        app.scrollChatToBottom();
+        item.jump=[stamp(),readTop(),gap()];
+        await frame();
+        await frame();
+        item.returned=[stamp(),readTop(),gap()];
     }
     let interaction,bodyObserver,restoreQuery;
     out.body=[];out.scans=[];
@@ -208,7 +271,10 @@ export async function exercise(url, sample, state, watchGrowth, reuse) {
     out.completeText=getBody()?.textContent?.replace(/\s/g,'')===reply.replace(/\s/g,'');
     step(23);
     if(interaction)await interaction;
-    out.fit=growth.finish();
+    window.requestAnimationFrame=raf;
+    if(intercept)delete chat.scrollTop;
+    chat.removeEventListener('scroll',observe);
+    out.queued=serial;
     for(const [name,fn] of listeners)bus.removeListener(name,fn);
     jq.ajax=ajax;jq.event.handlers=handlers;
     await sleep(680);

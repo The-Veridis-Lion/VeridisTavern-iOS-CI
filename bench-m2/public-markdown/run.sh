@@ -42,34 +42,8 @@ read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"
 [[ "$socket" =~ ^/tmp/vtios\.[A-Za-z0-9]+/tauri-pilot-com\.tauritavern\.client\.sock$ ]]
 
-reinstall() {
-    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null
-    xcrun simctl uninstall "$udid" "$bundle_id" >/dev/null
-    rm -f "$socket"
-    xcrun simctl install "$udid" "$1" >/dev/null
-    SIMCTL_CHILD_XDG_RUNTIME_DIR="${socket%/*}" SIMCTL_CHILD_RUST_LOG=warn \
-        xcrun simctl launch "$udid" "$bundle_id" >/dev/null
-    local deadline=$((SECONDS + 40))
-    until [[ -S "$socket" ]]; do
-        if (( SECONDS >= deadline )); then echo 'The new Simulator app did not start Pilot.' >&2; return 3; fi
-        sleep 1
-    done
-}
-
-# Keep one device for all four runs. Each install gets a new data path.
-measure() {
-    node "$here/benchmark.mjs" block "$1" "$state/simulator.json" "$2" > "$state/block-$2.json"
-}
-measure baseline 1
-reinstall "$after"
-measure reuse 2
-reinstall "$after"
-measure reuse 3
-reinstall "$m2"
-measure baseline 4
-node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
-const fs=require('node:fs'),assert=require('node:assert/strict');
-const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['baseline','reuse','reuse','baseline']);
-process.stdout.write(JSON.stringify(rows)+'\n');
+node "$here/benchmark.mjs" block G3 "$state/simulator.json" 1 > "$state/block-1.json"
+node - "$state/block-1.json" > "$output" <<'JS'
+const fs=require('node:fs');
+process.stdout.write(JSON.stringify([JSON.parse(fs.readFileSync(process.argv[2],'utf8'))])+'\n');
 JS

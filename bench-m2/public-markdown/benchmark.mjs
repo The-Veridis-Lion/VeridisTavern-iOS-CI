@@ -1,4 +1,3 @@
-import {watchGrowth} from './growth.mjs';
 import {station,exercise} from './long-chat.mjs';
 import {mockStation} from './station-mock.mjs';
 import path from 'node:path';
@@ -124,7 +123,7 @@ async function runBlock(variant, stateFile, bootstrap) {
     try {
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
-        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state,(${watchGrowth.toString()}),${variant==="reuse"}).then(
+        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state).then(
             ()=>state.done=true,e=>{state.failed=Number(e?.stage)||state.stage;state.http=Number(e?.http)||0;state.done=true;});
         return true;
     })()`);
@@ -187,8 +186,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
-            requireCheck(r.fit.length===36 && r.fit.every(x=>x.length===20 && x.every(Number.isFinite)),'height readings');
-            requireCheck(r.fit.some(x=>x[11]===(variant==='reuse'?3:2)),'overflow fit');
+            requireCheck(r.queued>0 && r.follow.length===4 && r.follow.every(x=>x.tag>0 && x.applied && x.frame2 && x.jump),'queued stream jumps');
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }
