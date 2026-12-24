@@ -1635,7 +1635,7 @@ index 283b2a2bd5242e7f76a32671e6ec7ae3b1dffa53..7c6ca24657b3dda64ec6cd660c809beb
      let json_schema = payload.get("json_schema")?.as_object()?;
      let schema = json_schema.get("value").filter(|value| !value.is_null())?;
 diff --git a/src/script.js b/src/script.js
-index b57a9ee02407622a9c7179835b22e496dffa5ec7..16da954c1a5b0da02773217a8e163e36a839da23 100644
+index b57a9ee02407622a9c7179835b22e496dffa5ec7..38567cbfdcfef3cf8fe4edeb70c6e9bb85155f8a 100644
 --- a/src/script.js
 +++ b/src/script.js
 @@ -11,7 +11,7 @@ import {
@@ -1985,7 +1985,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..16da954c1a5b0da02773217a8e163e36
      chatSurface.scroll.animateTop(top, duration);
  }
  
-@@ -13178,6 +13378,46 @@ jQuery(async function () {
+@@ -13178,6 +13378,49 @@ jQuery(async function () {
      }
  
      const chatElementScroll = document.getElementById('chat');
@@ -2001,6 +2001,10 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..16da954c1a5b0da02773217a8e163e36
 +                if (requestId !== null) releasedFollow = { id: requestId, reading: touch.reading };
 +            }
 +        };
++        const trackMove = event => {
++            if (!streamTouch || streamTouch.reading || event.touches.length !== 1) return;
++            if (event.touches[0].clientY - streamTouch.startY > 5) streamTouch.reading = true;
++        };
 +        chatElementScroll.addEventListener('touchstart', event => {
 +            resetTouch();
 +            if (event.touches.length !== 1 || power_user.waifuMode) return;
@@ -2010,29 +2014,28 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..16da954c1a5b0da02773217a8e163e36
 +                requestId = null;
 +                releasedFollow = null;
 +            }
-+            // Rendering may replace the paragraph under the finger. End and
-+            // cancel still target that node but can no longer bubble to chat.
++            // A replaced paragraph still receives the gesture's events, but
++            // those events can no longer bubble up to the chat.
 +            const target = event.target === chatElementScroll ? null : event.target;
 +            const discard = () => {
++                target?.removeEventListener('touchmove', trackMove);
 +                target?.removeEventListener('touchend', resetTouch);
 +                target?.removeEventListener('touchcancel', resetTouch);
 +                streamTouch = null;
 +            };
 +            streamTouch = { startY: event.touches[0].clientY, reading: false, deferred, discard };
++            target?.addEventListener('touchmove', trackMove, { passive: true });
 +            target?.addEventListener('touchend', resetTouch, { passive: true });
 +            target?.addEventListener('touchcancel', resetTouch, { passive: true });
 +        }, { passive: true });
-+        chatElementScroll.addEventListener('touchmove', event => {
-+            if (!streamTouch || event.touches.length !== 1) return;
-+            if (event.touches[0].clientY - streamTouch.startY > 5) streamTouch.reading = true;
-+        }, { passive: true });
++        chatElementScroll.addEventListener('touchmove', trackMove, { passive: true });
 +        chatElementScroll.addEventListener('touchend', resetTouch, { passive: true });
 +        chatElementScroll.addEventListener('touchcancel', resetTouch, { passive: true });
 +    }
      const chatScrollHandler = function () {
          if (power_user.waifuMode) {
              scrollLock = true;
-@@ -13194,6 +13434,9 @@ jQuery(async function () {
+@@ -13194,6 +13437,9 @@ jQuery(async function () {
          // Cancel autoscroll if the user scrolls up
          if (!scrollLock && !scrollIsAtBottom) {
              scrollLock = true;
