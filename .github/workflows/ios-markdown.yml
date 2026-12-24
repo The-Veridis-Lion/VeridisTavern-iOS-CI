@@ -18,11 +18,11 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-15' || 'xcode-27' }}
+    runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 62
     env:
       VT_TRACE_MODE: ${{ inputs.trace_mode }}
-      DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_16.4.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
       VT_IOS_SIM_DEVICE: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimDeviceType.iPhone-X' || 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' }}
       VT_IOS_SIM_RUNTIME: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimRuntime.iOS-16-4' || 'com.apple.CoreSimulator.SimRuntime.iOS-27-2' }}
     steps:
