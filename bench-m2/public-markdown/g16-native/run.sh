@@ -96,6 +96,6 @@ JS
 }
 
 # Defer HID coverage checks until both rows have been saved to PACKAGE_READS.
-measure G3 1
+measure G21 1
 reinstall "$after"
-measure G21 2
+measure G24 2

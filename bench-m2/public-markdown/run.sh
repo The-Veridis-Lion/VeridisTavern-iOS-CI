@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# != 3 || ! -f "$1/Info.plist" || ! -f "$2/Info.plist" || -e "$3" ]]; then
-    echo 'Usage: bash run.sh <G3 TauriTavern.app> <G21 TauriTavern.app> <new result.json>' >&2
+    echo 'Usage: bash run.sh <G21 TauriTavern.app> <G24 TauriTavern.app> <new result.json>' >&2
     exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd -P)"
@@ -47,7 +47,7 @@ bash "$here/g16-native/run.sh" "$udid" "$state" "$socket" "$after" "$bundle_id"
 node - "$state"/block-{1,2}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['G3','G21']);
+assert.deepEqual(rows.map(r=>r.variant),['G21','G24']);
 // Count one trusted, single-finger chat gesture per driver command, not
 // document duplicates or synthetic writes. Keep incomplete rows for diagnosis.
 for(const {variant,nativeStatus:status,nativeDrive:commands,report:r} of rows){
