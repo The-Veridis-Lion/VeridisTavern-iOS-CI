@@ -31,7 +31,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0) {
+async function measure(optimized, update, phase=0, narrow=false) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -139,6 +139,38 @@ async function measure(optimized, update, phase=0) {
             undo.push(()=>{delete el[name]});
         }
     }
+    // Instrument only the live document queue for this synthetic editor.
+    // Recreate the pinned handler in the probe, not in the installed app.
+    const jq=globalThis.jQuery, real=jq.event.handlers;
+    const source=real.toString(), site='S.find(i,this,null,[l]).length';
+    if(!source.includes(site) || source.split(site).length!==2 || jq.fn.jquery!=='3.5.1')throw Error('unexpected queue');
+    let excluded=0;
+    const miss=(selector,node)=>{
+        if(selector[0]!=='#'||node.getAttribute('id')===selector.slice(1,-1))return false;
+        for(let i=1;i<selector.length-1;i++){
+            const c=selector.charCodeAt(i);
+            if(!(c===45||c===95||c>=48&&c<=57||c>=65&&c<=90||c>=97&&c<=122))return false;
+        }
+        if(selector.length<3)return false;
+        excluded++;
+        return true;
+    };
+    const trial=Function('S','miss','return ('+source.replace(site,'miss(i,l)?0:'+site)+')')(jq,miss);
+    const registry=jq._data(document,'events').input;
+    const example={type:'input',target:editor};
+    const queue=real.call(document,example,registry), other=trial.call(document,example,registry);
+    if(!excluded || queue.length!==other.length || !queue.every((q,k)=>q.elem===other[k].elem &&
+        q.handlers.length===other[k].handlers.length && q.handlers.every((f,i)=>f===other[k].handlers[i])))throw Error('queue mismatch');
+    stats.delegate=[];stats.narrow=narrow;stats.queueChecks=[excluded,queue.length,registry.delegateCount];
+    jq.event.handlers=function(event,entries){
+        if(this!==document||event.type!=='input'||event.target!==editor)return real.apply(this,arguments);
+        excluded=0;
+        const t=clock();
+        const q=(narrow?trial:real).apply(this,arguments);
+        stats.delegate.push([editing,clock()-t,excluded,q.length,entries.delegateCount]);
+        return q;
+    };
+    undo.push(()=>{jq.event.handlers=real});
     const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
     let running=true;
     const monitor=(async()=>{
@@ -347,10 +379,9 @@ async function runBlock(variant, stateFile) {
         for(let i=0;i<380&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
     }
     const pair=[];
-    const schedule=Number(suffix)%2
-        ? [[0,'quiet'],[35,'ping'],[0,'eval']]
-        : [[35,'eval'],[0,'ping'],[35,'quiet']];
-    for(const [phase,mode] of schedule){
+    const schedule=Number(suffix)%2 ? [false,true] : [true,false];
+    for(const narrow of schedule){
+        const phase=0, mode='quiet';
         const quiet=mode==='quiet';
         const queries=[],anchors=[];
         async function calibrate(){
@@ -378,12 +409,12 @@ async function runBlock(variant, stateFile) {
         const outside=[],rpcTimes=[];
         let last=Date.now();
         const beat=setInterval(()=>{const n=Date.now();if(n-last>80)outside.push([last,n]);last=n;},25);
-        console.error("Starting phase",variant,phase,quiet);
+        console.error("Starting phase",variant,narrow);
         const started=await evalMain(`(()=>{
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase}).then(
+            (${measure.toString()})(${optimized},update,${phase},${narrow}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -406,6 +437,8 @@ async function runBlock(variant, stateFile) {
             assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
                 job.result.writes.length===78 && job.result.moves.length===4);
             clearInterval(beat);
+            assert.equal(job.result.delegate.length,36);
+            assert.ok(job.result.delegate.every(r=>(r[2]>0)===narrow));
             await calibrate();
             const checks=[];
             for(let offset=0;offset<156;offset+=6){
@@ -435,7 +468,7 @@ async function runBlock(variant, stateFile) {
         }
         clearInterval(beat);
     }
-    assert.equal(pair.length,3);
+    assert.equal(pair.length,2);
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
         await inspector;
@@ -454,6 +487,7 @@ if(op==='block'){
     console.log(JSON.stringify(result));
 }else if(op==='compare'){
     const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
-    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,0,1,1,1,1,1,1,0,0,0]);
+    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,1,1,1,1,0,0]);
+    assert.deepEqual(blocks.map(b=>+b.narrow),[0,1,1,0,0,1,1,0]);
     console.log(JSON.stringify(blocks));
 }
