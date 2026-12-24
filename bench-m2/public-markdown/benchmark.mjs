@@ -473,10 +473,9 @@ async function runBlock(variant, stateFile) {
         for(let i=0;i<380&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
     }
     const pair=[];
-    const schedule=Number(suffix)<=2
-        ? [[0,'quiet'],[35,'quiet']]
-        : [[35,'quiet'],[0,'quiet']];
-    for(const [phase,mode] of schedule){
+    const schedule=[[0,0],[35,65],[0,65],[35,0],[35,0],[0,65],[35,65],[0,0]];
+    for(const [phase,shift] of schedule){
+        const mode='quiet';
         const quiet=mode==='quiet';
         const queries=[],anchors=[];
         async function calibrate(){
@@ -509,7 +508,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${pair.length?65:0}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -561,7 +560,7 @@ async function runBlock(variant, stateFile) {
         }
         clearInterval(beat);
     }
-    assert.equal(pair.length,2);
+    assert.equal(pair.length,schedule.length);
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
         await inspector;
@@ -578,8 +577,4 @@ if(op==='block'){
     const result=await runBlock(variant,stateFile);
     console.error('verified',result.map(r=>[r.optimized,r.match,r.elapsed,r.clock?.[0],r.timeline?.length,Math.max(...r.frames)]));
     console.log(JSON.stringify(result));
-}else if(op==='compare'){
-    const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
-    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,1,1,1,1,0,0]);
-    console.log(JSON.stringify(blocks));
 }

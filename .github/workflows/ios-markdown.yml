@@ -9,9 +9,6 @@ on:
       m2_build:
         type: string
         required: true
-      after_build:
-        type: string
-        required: true
 permissions:
   actions: read
   contents: read
@@ -36,25 +33,16 @@ jobs:
           run-id: ${{ inputs.m2_build }}
           name: After-iOS-Simulator
           path: ${{ runner.temp }}/base
-      - uses: actions/download-artifact@v8
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.after_build }}
-          name: After-iOS-Simulator
-          path: ${{ runner.temp }}/build
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Compare two pinned builds using only generated prose
+      - name: Measure the final input callback on a single G1 installation
         run: |
           cd "$RUNNER_TEMP/base"
           echo "048d90d842046b1ca97e9da665e071c678b8444f9bfb8adfee35a338384469dc  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
-          cd "$RUNNER_TEMP/build"
-          echo "936f18f7dee993c36e2ab107a3de134e63967971d79856dd976b793246375095  After-iOS-Simulator.zip" | shasum -a 256 -c -
-          ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
-          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/comparison.json"
+          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/comparison.json"
           cmp "$PACKAGE_READS" "$RUNNER_TEMP/comparison.json"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
