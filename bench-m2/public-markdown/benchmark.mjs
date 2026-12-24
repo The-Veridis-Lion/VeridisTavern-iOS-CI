@@ -1,3 +1,4 @@
+import {installProgress,updater} from './progress.mjs';
 import {station,exercise} from './long-chat.mjs';
 import {mockStation} from './station-mock.mjs';
 import path from 'node:path';
@@ -123,7 +124,7 @@ async function runBlock(variant, stateFile, bootstrap) {
     try {
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
-        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state).then(
+        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state,(${installProgress.toString()}),(${updater.toString()})).then(
             ()=>state.done=true,e=>{state.failed=Number(e?.stage)||state.stage;state.http=Number(e?.http)||0;state.done=true;});
         return true;
     })()`);
@@ -136,7 +137,7 @@ async function runBlock(variant, stateFile, bootstrap) {
         fs.writeFileSync(output,JSON.stringify([...prior,row])+'\n');
         return row;
     };
-    await delay(45000);
+    await delay(120000);
     let lastStageSeen=-1,errors=0;
     for(let n=0;n<120;n++){
         let data;
@@ -186,6 +187,11 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
+            requireCheck(r.arrivals.length===r.stream && r.raf.length>1 && r.progress.length>1,'frame clocks');
+            requireCheck(r.progress.every(p=>p.length===22 && p.every(Number.isFinite) && p[21]===1),'unchanged message');
+            requireCheck(r.progress.some(p=>p[1]===0 && p[19]===1 && p[20]===1 && p[17]>0 && p[18]>0
+                && p.slice(11,17).every(n=>n>0)),'both formatting passes');
+            requireCheck(r.progress.at(-1)[1]===1 && r.progress.at(-1)[20]===0,'final message');
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }

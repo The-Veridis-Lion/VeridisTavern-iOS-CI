@@ -10,7 +10,7 @@ export function station() {
 }
 
 // A local-only renderer task. Transport and persistence are the installed app's.
-export async function exercise(url, sample, state) {
+export async function exercise(url, sample, state, installProgress, updater) {
     const {history,question,reply,model,temperature,top,limit}=sample;
     const out=state.report;
     const time=()=>Math.round(performance.now()),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -183,7 +183,15 @@ export async function exercise(url, sample, state) {
         });
         bodyObserver.observe(body,{childList:true,subtree:true,characterData:true});
     };
+    // Timestamps stay on the page until generation ends. No per-frame IPC.
+    const progress=installProgress(app,ctx,updater),raf=[],arrivals=[];
+    let frameId;
+    const onFrame=()=>{
+        raf.push(performance.now());
+        frameId=requestAnimationFrame(onFrame);
+    };
     const receive=s=>{
+        arrivals.push(time()-out.generate);
         stream++;
         if(!bodyObserver)watchBody();
         if(!out.firstContent && typeof s==='string' && s.length)out.firstContent=time()-out.generate;
@@ -192,14 +200,20 @@ export async function exercise(url, sample, state) {
             interaction=Promise.all([...Array.from({length:36},(_,i)=>edit(i)),...Array.from({length:4},(_,i)=>scroll(i))]);
         }
         out.last=time()-start;
+        progress.start(stream);
     };
     step(22);
     editor.value=question;
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:question}));
     bus.on(types.STREAM_TOKEN_RECEIVED,receive);
     out.generateWall=Date.now();out.generate=time();
+    frameId=requestAnimationFrame(onFrame);
     try {await ctx().generate('normal');}finally{
         bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);
+        cancelAnimationFrame(frameId);
+        out.raf=raf;
+        out.arrivals=arrivals;
+        out.progress=progress.finish();
         bodyObserver?.disconnect();
         restoreQuery?.();
     }
