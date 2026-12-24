@@ -68,6 +68,21 @@ function pilot(socketPath, method, params, record) {
     });
 }
 
+function recordedTimes(container, file, columns, start, end) {
+    const raw=fs.readFileSync(container+'/tmp/'+file);
+    const stride=8*columns;
+    const count=raw.readDoubleLE(0);
+    assert.ok(Number.isInteger(count) && count>0 && 8+stride*count<=raw.length);
+    const rows=[];
+    for(let i=0; i<count; ++i) {
+        const offset=8+stride*i;
+        const wall=raw.readDoubleLE(offset);
+        if(wall<start-350 || wall>end+350)continue;
+        rows.push(Array.from({length:columns},(_,k)=>raw.readDoubleLE(offset+8*k)));
+    }
+    return rows;
+}
+
 async function runBlock(variant, stateFile, bootstrap) {
     const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     assert.ok(state.bundleId === 'com.tauritavern.client' &&
@@ -110,6 +125,21 @@ async function runBlock(variant, stateFile, bootstrap) {
     }
 
     if(bootstrap)return;
+    const filesSeen=[],watched=path.join(nativeRoot,'data','default-user');
+    const expected=station().reply;
+    const observe=(_,name)=>{
+        if(!name || !name.endsWith('/VT Station C.01.jsonl'))return;
+        try {
+            const file=path.join(watched,name);
+            const seen=Date.now(),mtime=fs.statSync(file).mtimeMs;
+            const lines=fs.readFileSync(file,'utf8').trim().split('\n');
+            const updated=JSON.parse(lines[0]).chat_metadata?.variables?.station_0===4001;
+            const final=lines.length===84 && JSON.parse(lines.at(-1)).mes===expected;
+            if(filesSeen.at(-1)?.[1]!==mtime)filesSeen.push([seen,mtime,lines.length-1,updated,final]);
+        } catch { /* A rename can remove the prior inode before we open it. */ }
+    };
+    const watcher=fs.watch(watched,{recursive:true},observe);
+    try {
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
         (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state).then(
@@ -118,7 +148,7 @@ async function runBlock(variant, stateFile, bootstrap) {
     })()`);
     assert.equal(ready,true);
     const write=data=>fs.writeFileSync(process.env.PACKAGE_READS,JSON.stringify([{...data,server:service.metrics}])+'\n');
-    await delay(45000);
+    await delay(120000);
     let lastStageSeen=-1,errors=0;
     for(let n=0;n<120;n++){
         let data;
@@ -131,6 +161,12 @@ async function runBlock(variant, stateFile, bootstrap) {
             write(data);
         }
         if(data.done){
+            const lo=data.report.generateWall,hi=data.report.readWall||Date.now();
+            data.filesSeen=filesSeen;
+            if(lo){
+                data.native=recordedTimes(state.container,'vt-frames.bin',9,lo,hi);
+                data.mainPulse=recordedTimes(state.container,'vt-main.bin',4,lo,hi);
+            }
             const sample=station(),folder=path.join(nativeRoot,'data','default-user','chats');
             const files=fs.readdirSync(folder,{recursive:true}).filter(p=>p.endsWith('.jsonl'));
             function read(name){
@@ -166,6 +202,7 @@ async function runBlock(variant, stateFile, bootstrap) {
         await delay(3500);
     }
     throw Error('incomplete long-chat exercise');
+    } finally {watcher.close();}
 }
 
 const service=await mockStation();

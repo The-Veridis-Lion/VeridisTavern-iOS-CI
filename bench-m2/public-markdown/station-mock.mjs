@@ -46,11 +46,11 @@ export async function mockStation(){
                 choices:[{index:0,delta,finish_reason}]})+'\n\n');
             metrics.responseWall=Date.now();
             send({role:'assistant',content:''});
-            const begin=performance.now();
+            metrics.sends=[];const begin=performance.now();
             for(let i=0;i<sample.reply.length && !res.destroyed;i+=80) {
                 await delay(100);
                 send({content:sample.reply.slice(i,i+80)});
-                metrics.frames++;
+                metrics.frames++;metrics.sends.push(Date.now());
             }
             metrics.elapsed=Math.round(performance.now()-begin);
             send({},'stop');res.end('data: [DONE]\n\n');

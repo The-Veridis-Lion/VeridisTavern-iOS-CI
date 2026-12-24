@@ -164,6 +164,7 @@ export async function exercise(url, sample, state) {
     let interaction;
     const receive=s=>{
         stream++;
+        out.arrivals.push(time()-out.generate);
         if(!out.firstContent && typeof s==='string' && s.length)out.firstContent=time()-out.generate;
         if(!start){
             start=time();out.first=start-out.generate;
@@ -175,10 +176,12 @@ export async function exercise(url, sample, state) {
     editor.value=question;
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:question}));
     bus.on(types.STREAM_TOKEN_RECEIVED,receive);
+    out.arrivals=[];out.heartbeats=[];
+    const timer=setInterval(()=>out.heartbeats.push(time()-out.generate),100);
     out.generateWall=Date.now();out.generate=time();
     try {await ctx().generate('normal');}finally{bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);}
     out.duration=time()-out.generate;out.stream=stream;
-    step(23);
+    out.returnWall=Date.now();step(23);
     if(interaction)await interaction;
     for(const [name,fn] of listeners)bus.removeListener(name,fn);
     jq.ajax=ajax;jq.event.handlers=handlers;
@@ -187,7 +190,8 @@ export async function exercise(url, sample, state) {
     out.draft=[editor.value.length,editor.value==='山'.repeat(36),localStorage.getItem(key)===editor.value];
     const goodC=rows=>rows.length===83 && history.every((s,i)=>rows[i]?.mes===s) &&
         rows[81]?.mes===question && rows[82]?.mes===reply;
-    const result=await read(C);
+    out.readAt=time();const result=await read(C);
+    clearInterval(timer);out.readWall=Date.now();out.readDone=time();
     out.cDisk=[result.length-1,goodC(result.slice(1)),sameVars(result[0]?.chat_metadata,32)];
     step(24);
     await open(B,2);await open(C,3);
