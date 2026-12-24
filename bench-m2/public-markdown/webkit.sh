@@ -37,6 +37,13 @@ if ! "${build[@]}" build-for-testing >"$RUNNER_TEMP/build.log" 2>&1; then
   grep -i 'error:' "$RUNNER_TEMP/build.log" | tail -12; exit 1
 fi
 xcrun simctl install "$udid" "$app"
+# A fresh device can return FBSApplicationLibrary NotFound for the XCTest
+# runner even after a successful build. Register that same binary first.
+runner="$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/NativeInteractionTests-Runner.app"
+[[ -d "$runner" ]]
+runner_id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$runner/Info.plist")"
+xcrun simctl install "$udid" "$runner"
+xcrun simctl get_app_container "$udid" "$runner_id" app >/dev/null
 # XCTest launches the probe and waits for the page's per-round accessibility marker.
 # No simctl polling while the test process starts or while a gesture is in progress.
 echo 'Testing generated page'
