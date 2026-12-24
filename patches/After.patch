@@ -2529,3 +2529,51 @@ index 587f8a7..866ff44 100644
      dependencies:
        commander: 9.5.0
  
+diff --git a/src/scripts/RossAscends-mods.js b/src/scripts/RossAscends-mods.js
+--- a/src/scripts/RossAscends-mods.js
++++ b/src/scripts/RossAscends-mods.js
+@@ -1,4 +1,4 @@
+-import { isMobileHost } from './util/host-identity.js';
++import { hostPlatform, isMobileHost } from './util/host-identity.js';
+ import { DOMPurify, Bowser } from '../lib.js';
+ import { ChatInputFocusIntent, focusChatInput } from './chat-input-focus.js';
+ import { installChatInputFullscreenEditor } from './chat-input-fullscreen-editor.js';
+@@ -486,9 +486,14 @@
+     }
+ }
+ 
++let userInputSavePending = false;
++
+ function saveUserInput() {
+     const userInput = String($('#send_textarea').val());
+-    localStorage.setItem(getUserInputKey(), userInput);
++    const key = getUserInputKey();
++    if (!userInputSavePending && localStorage.getItem(key) === userInput) return;
++    localStorage.setItem(key, userInput);
++    userInputSavePending = false;
+     console.debug('User Input -- ', userInput);
+ }
+ const saveUserInputDebounced = debounce(saveUserInput);
+@@ -897,7 +902,22 @@
+         chatBlockResizeObserver.observe(chatBlock);
+     }
+ 
++    if (hostPlatform() === 'ios') {
++        // Keep the original timer. An extension may still change the value
++        // without an input event before the scheduled save.
++        const flushDraft = () => {
++            if (!userInputSavePending) return;
++            saveUserInput();
++        };
++        document.addEventListener('visibilitychange', () => {
++            if (document.visibilityState === 'hidden') flushDraft();
++        });
++        window.addEventListener('pagehide', flushDraft);
++        window.addEventListener('beforeunload', flushDraft);
++    }
++
+     sendTextArea.addEventListener('input', () => {
++        userInputSavePending = true;
+         saveUserInputDebounced();
+ 
+         if (cssAutofit) {
