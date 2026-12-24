@@ -83,8 +83,7 @@ function recordedTimes(container, file, columns, start, end) {
     return rows;
 }
 
-async function runBlock(variant, stateFile, bootstrap) {
-    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+async function runBlock(variant, state, bootstrap) {
     assert.ok(state.bundleId === 'com.tauritavern.client' &&
         /^\/tmp\/vtios\.[a-zA-Z0-9]+\/tauri-pilot-com\.tauritavern\.client\.sock$/.test(state.pilotSocket), 'simulator-state');
     const rpc = (method, params) => pilot(state.pilotSocket, method, params);
@@ -217,7 +216,8 @@ try{
     // Fresh CI simulator only. Use the same loopback origin fixture as the original
     // iOS replay. Nothing carries over to a product package or another install.
     const file=process.argv[4],state=JSON.parse(fs.readFileSync(file,'utf8'));
-    await runBlock(process.argv[3],file,true);
+    state.container=execFileSync('xcrun',['simctl','get_app_container',state.udid,state.bundleId,'data'],{encoding:'utf8'}).trim();
+    await runBlock(process.argv[3],state,true);
     await delay(1800);
     const roots=fs.readdirSync(state.container,{recursive:true}).filter(f=>path.basename(f)==='safe-mode.json')
         .map(f=>path.dirname(path.join(state.container,f))).filter(f=>fs.existsSync(path.join(f,'data')));
@@ -234,5 +234,5 @@ try{
         try{if((await pilot(state.pilotSocket,'ping'))?.status==='ok')break;}catch{}
         await delay(500);
     }
-    await runBlock(process.argv[3],file,false);
+    await runBlock(process.argv[3],state,false);
 } finally { service.close(); }
