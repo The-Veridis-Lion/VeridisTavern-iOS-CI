@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import net from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { trialTagScan } from './tag-scan.mjs';
 
 export function pageReadiness(acceptOnboarding) {
     const stage = globalThis.__TAURITAVERN_STARTUP_STAGE__;
@@ -32,7 +31,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0, modern=false, lastShift=0, trial=null) {
+async function measure(optimized, update, phase=0, modern=false, lastShift=0, isG3=false) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -52,11 +51,8 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
         (i%3===1 ? '青色':'蓝色') + '车厢映着清晨的微光。“下一站就是港口了。”旅客收起地图，窗外是一望无际的海岸线。');
     const raw=lines.join('\n\n'), alt=raw.replaceAll('青色','绿色');
     const sd=globalThis.showdown;
-    const standard=sd.subParser('hashHTMLBlocks');
-    const selected=trial ? trial(sd) : standard;
-    if(modern || Boolean(trial)!==(selected!==standard))throw Error('wrong block detector');
-    sd.subParser('hashHTMLBlocks',selected);
-    if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector not installed');
+    if(modern)throw Error('iPhone X only');
+    const selected=sd.subParser('hashHTMLBlocks');
     // Normal text, a real opener, and a plugin observing the two helpers.
     // Count the specific search call, not elapsed time, before warm-up.
     const scanChecks=[];
@@ -83,7 +79,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
         }finally{Object.defineProperty(sd.helper,name,saved);}
         scanChecks.push(reads);
     }
-    if(scanChecks.join(',')!==(trial?'0,34,36':'34,34,36'))throw Error('block probe '+scanChecks.join(','));
+    if(scanChecks.join(',')!==(isG3?'0,34,36':'34,34,36'))throw Error('block probe '+scanChecks.join(','));
     const stock=sd.subParser('unhashHTMLSpans');
     const chosen=stock;
     // Confirm G1's other installed paths before timing.
@@ -349,9 +345,8 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
     }
     stats.checked=checks.length;
     if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector changed');
-    stats.tagScan=selected!==standard;
+    stats.tagScan=scanChecks[0]===0;
     stats.scanChecks=scanChecks;
-    sd.subParser('hashHTMLBlocks',standard);
     stats.pluginReads=pluginReads;
     stats.modern=modern;
     stats.policy=policy;
@@ -519,7 +514,13 @@ async function runBlock(variant, stateFile) {
     const suffix=process.argv[5];
     const sampled=process.argv[6]==='trace';
     const traceFile=stateFile.replace('simulator.json','block'+suffix+'.json');
-    const optimized=variant==='After';
+    const install=Number(suffix);
+    assert.equal(variant,['G1','G3','G3','G1'][install-1]);
+    const isG3=variant==='G3';
+    const optimized=false; // Both packages retain the G1 media-setting path.
+    const file=process.env.PACKAGE_READS;
+    const previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[];
+    assert.equal(previous.length,2*(install-1));
     let inspector;
     if(sampled){
         const child=spawn('python3',[fileURLToPath(new URL('./profile.py',import.meta.url)),traceFile],{stdio:'inherit'});
@@ -541,13 +542,9 @@ async function runBlock(variant, stateFile) {
     sampler.unref();
     fs.closeSync(fd);
     const pair=[];
-    const reversed=process.env.VT_PAIR_ORDER==='reverse';
-    const schedule=[[0,0],[35,65],[0,65],[35,0]].flatMap(([phase,shift],i)=>{
-        const first=(i===1||i===3)!==reversed;
-        return [[phase,shift,first],[phase,shift,!first]];
-    });
+    const schedule=install<=2?[[0,0],[35,65]]:[[0,65],[35,0]];
     try {
-    for(const [phase,shift,trial] of schedule){
+    for(const [phase,shift] of schedule){
         const mode='quiet';
         const quiet=mode==='quiet';
         const queries=[],anchors=[];
@@ -581,7 +578,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial?'('+trialTagScan.toString()+')':'null'}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${isG3}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -601,7 +598,7 @@ async function runBlock(variant, stateFile) {
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
-            assert.equal(job.result.tagScan,trial);
+            assert.equal(job.result.tagScan,isG3);
             assert.equal(job.result.draftOK,true);
             assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
                 job.result.writes.length===78 && job.result.moves.length===4);
@@ -616,7 +613,7 @@ async function runBlock(variant, stateFile) {
             await evalMain('delete window.__vtXChecks');
             const ref=stateFile.replace('simulator.json','generated.json');
             if(!fs.existsSync(ref)){
-                assert.ok(!optimized);
+                assert.ok(install===1 && !pair.length);
                 fs.writeFileSync(ref,JSON.stringify(checks));
             }
             const expected=JSON.parse(fs.readFileSync(ref));
@@ -627,12 +624,9 @@ async function runBlock(variant, stateFile) {
             console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
             const counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1).map(s=>JSON.parse(s))
                 .filter(([t])=>t>=job.result.wall-180 && t<=job.result.endWall+180);
-            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length});
+            pair.push({...job.result,packageTag:variant,install,pass:previous.length+pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length});
             // Keep just the verified numeric measurements, even if a subsequent install cannot launch.
-            const file=process.env.PACKAGE_READS;
-            const verified=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[];
-            verified.push(pair.at(-1));
-            fs.writeFileSync(file,JSON.stringify(verified)+'\n');
+            fs.writeFileSync(file,JSON.stringify([...previous,...pair])+'\n');
             break;
         }
         clearInterval(beat);
@@ -649,13 +643,22 @@ async function runBlock(variant, stateFile) {
             b.timeline=(trace.events||[]).filter(([a,z])=>z>=b.begin && a<=b.begin+b.elapsed);
         }
     }
-    if(pair.length)fs.writeFileSync(process.env.PACKAGE_READS,JSON.stringify(pair)+'\n');
+    if(pair.length)fs.writeFileSync(file,JSON.stringify([...previous,...pair])+'\n');
     }
     return pair;
 }
 const [op,variant,stateFile]=process.argv.slice(2);
 if(op==='block'){
     const result=await runBlock(variant,stateFile);
-    console.error('verified',result.map(r=>[r.optimized,r.match,r.elapsed,r.clock?.[0],r.timeline?.length,Math.max(...r.frames)]));
+    console.error('verified',result.map(r=>[r.packageTag,r.scanChecks,r.match,r.elapsed,r.clock?.[0],r.timeline?.length,Math.max(...r.frames)]));
     console.log(JSON.stringify(result));
+}
+if(op==='compare'){
+    const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
+    assert.deepEqual(blocks.map(b=>b.packageTag),['G1','G1','G3','G3','G3','G3','G1','G1']);
+    assert.deepEqual(blocks.map(b=>[b.phase,b.lastShift]),
+        [[0,0],[35,65],[0,0],[35,65],[0,65],[35,0],[0,65],[35,0]]);
+    assert.ok(blocks.every((b,i)=>b.pass===i && b.install===1+(i>>1) && b.match===156 &&
+        b.draftOK && b.tagScan===(b.packageTag==='G3')));
+    console.log(JSON.stringify(blocks));
 }
