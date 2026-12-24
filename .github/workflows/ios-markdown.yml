@@ -12,7 +12,7 @@ on:
         default: trace
       simulator:
         type: choice
-        options: [iphone-x, iphone17]
+        options: [iphone-x]
         default: iphone-x
       m2_build:
         type: string
@@ -45,10 +45,10 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Compare block detection under the same G1 installation
+      - name: Compare heading and table scans on the same G3 installation
         run: |
           cd "$RUNNER_TEMP/base"
-          echo "048d90d842046b1ca97e9da665e071c678b8444f9bfb8adfee35a338384469dc  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"

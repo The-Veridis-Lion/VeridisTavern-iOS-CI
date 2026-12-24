@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import net from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { trialTagScan } from './tag-scan.mjs';
+import { selectParsers } from './headings.mjs';
 
 export function pageReadiness(acceptOnboarding) {
     const stage = globalThis.__TAURITAVERN_STARTUP_STAGE__;
@@ -32,7 +32,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0, modern=false, lastShift=0, trial=null) {
+async function measure(optimized, update, phase=0, modern=false, lastShift=0, trial=false, select) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -52,11 +52,25 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
         (i%3===1 ? '青色':'蓝色') + '车厢映着清晨的微光。“下一站就是港口了。”旅客收起地图，窗外是一望无际的海岸线。');
     const raw=lines.join('\n\n'), alt=raw.replaceAll('青色','绿色');
     const sd=globalThis.showdown;
-    const standard=sd.subParser('hashHTMLBlocks');
-    const selected=trial ? trial(sd) : standard;
-    if(modern || Boolean(trial)!==(selected!==standard))throw Error('wrong block detector');
-    sd.subParser('hashHTMLBlocks',selected);
-    if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector not installed');
+    if(modern)throw Error('unexpected engine');
+    const selected=sd.subParser('hashHTMLBlocks');
+    const stockParsers={headers:sd.subParser('headers'),tables:sd.subParser('tables')};
+    const checkMarkdown=new sd.Converter({tables:true});
+    const texts=['## Hello\n\n# Hi\n\nTest\n---\n','|City|Route|\n|---|---|\n|A|B|\n','A\n=\n','x \\| y\n'];
+    const referenceHtml=texts.map(t=>checkMarkdown.makeHtml(t));
+    const installed=select(sd,trial);
+    for(const [key,fn] of Object.entries(installed))sd.subParser(key,fn);
+    if(!texts.every((t,i)=>checkMarkdown.makeHtml(t)===referenceHtml[i]))throw Error('heading or table HTML');
+    let replaceCalls=0;
+    const originalReplace=String.prototype.replace;
+    try{
+        String.prototype.replace=function(...args){replaceCalls++;return originalReplace.apply(this,args);};
+        for(const key of ['headers','tables']){
+            const value=sd.subParser(key)('plain prose',{tables:true},{converter:{_dispatch:(_n,t)=>t}});
+            if(value!=='plain prose')throw Error('prose');
+        }
+    }finally{String.prototype.replace=originalReplace;}
+    if(replaceCalls!==(trial?1:6))throw Error('prose calls '+replaceCalls);
     // Normal text, a real opener, and a plugin observing the two helpers.
     // Count the specific search call, not elapsed time, before warm-up.
     const scanChecks=[];
@@ -83,7 +97,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
         }finally{Object.defineProperty(sd.helper,name,saved);}
         scanChecks.push(reads);
     }
-    if(scanChecks.join(',')!==(trial?'0,34,36':'34,34,36'))throw Error('block probe '+scanChecks.join(','));
+    if(scanChecks.join(',')!=='0,34,36')throw Error('block probe '+scanChecks.join(','));
     const stock=sd.subParser('unhashHTMLSpans');
     const chosen=stock;
     // Confirm G1's other installed paths before timing.
@@ -349,9 +363,14 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
     }
     stats.checked=checks.length;
     if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector changed');
-    stats.tagScan=selected!==standard;
+    stats.tagScan=scanChecks[0]===0;
+    stats.headingTrial=trial;
+    stats.proseCalls=replaceCalls;
     stats.scanChecks=scanChecks;
-    sd.subParser('hashHTMLBlocks',standard);
+    for(const [key,fn] of Object.entries(stockParsers)){
+        if(sd.subParser(key)!==installed[key])throw Error('parser changed');
+        sd.subParser(key,fn);
+    }
     stats.pluginReads=pluginReads;
     stats.modern=modern;
     stats.policy=policy;
@@ -581,7 +600,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial?'('+trialTagScan.toString()+')':'null'}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial},(${selectParsers.toString()})).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -601,7 +620,9 @@ async function runBlock(variant, stateFile) {
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
-            assert.equal(job.result.tagScan,trial);
+            assert.equal(job.result.tagScan,true);
+            assert.equal(job.result.headingTrial,trial);
+            assert.equal(job.result.proseCalls,trial?1:6);
             assert.equal(job.result.draftOK,true);
             assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
                 job.result.writes.length===78 && job.result.moves.length===4);
