@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# bash run.sh "$udid" "$state" node "$here/benchmark.mjs" block G3 "$state/simulator.json" 1
+# One simulator and one idb companion, with a fresh worker per install.
 # An installed app is already foregrounded. Only the station writes G16_GO.
 set -euo pipefail
-[[ $# -ge 3 && -d "$2" && -n "${PACKAGE_READS:-}" ]] || exit 2
+[[ $# -eq 5 && -d "$2" && -f "$4/Info.plist" && -n "${PACKAGE_READS:-}" ]] || exit 2
 here="$(cd "$(dirname "$0")" && pwd -P)"
 udid="$1"
 state="$(cd "$2" && pwd -P)"
-shift 2
+pilot="$3"
+after="$4"
+bundle_id="$5"
 tmp="$(mktemp -d /tmp/g16-hid.XXXXXXXX)"
 export G16_GO="$state/g16-go"
 socket="$tmp/hid.sock"
@@ -15,7 +17,7 @@ worker=''
 cleanup() {
     if [[ -n "$worker" ]]; then kill "$worker" 2>/dev/null || true; fi
     if [[ -n "$companion" ]]; then kill "$companion" 2>/dev/null || true; fi
-    if [[ -f "$G16_GO" ]]; then unlink "$G16_GO"; fi
+    rm -f "$G16_GO" "$G16_GO.xy"
 }
 trap cleanup EXIT
 fail() { echo "$1" >&2; exit "$1"; }
@@ -45,20 +47,39 @@ until [[ -S "$socket" ]]; do
     if (( SECONDS >= deadline )) || ! kill -0 "$companion" 2>/dev/null; then fail 26; fi
     sleep 0.1
 done
-"$python_bin" "$here/drag.py" "$socket" "$udid" "$G16_GO" </dev/null >"$tmp/worker.log" 2>&1 &
-worker=$!
-deadline=$((SECONDS + 20))
-until [[ -f "$tmp/ready" ]]; do
-    if ! kill -0 "$worker" 2>/dev/null; then wait "$worker" || fail "$?"; fail 27; fi
-    if (( SECONDS >= deadline )); then fail 27; fi
-    sleep 0.1
-done
-"$@" >"$tmp/row.json"
-[[ -s "$G16_GO" ]] || fail 17
-status=0
-wait "$worker" || status=$?
-worker=''
-node - "$tmp/row.json" "$tmp/touches.json" "$PACKAGE_READS" "$status" <<'JS'
+
+reinstall() {
+    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null
+    xcrun simctl uninstall "$udid" "$bundle_id" >/dev/null
+    rm -f "$pilot"
+    xcrun simctl install "$udid" "$1" >/dev/null
+    SIMCTL_CHILD_XDG_RUNTIME_DIR="${pilot%/*}" SIMCTL_CHILD_RUST_LOG=warn \
+        xcrun simctl launch "$udid" "$bundle_id" >/dev/null
+    local deadline=$((SECONDS + 40))
+    until [[ -S "$pilot" ]]; do
+        if (( SECONDS >= deadline )); then echo 'The new Simulator app did not start Pilot.' >&2; return 3; fi
+        sleep 1
+    done
+}
+
+measure() {
+    local status
+    # The previous worker has exited. Never reuse its go signal or receipts.
+    rm -f "$G16_GO" "$G16_GO.xy" "$tmp/ready" "$tmp/touches.json"
+    "$python_bin" "$here/drag.py" "$socket" "$udid" "$G16_GO" </dev/null >"$tmp/worker.log" 2>&1 &
+    worker=$!
+    deadline=$((SECONDS + 20))
+    until [[ -f "$tmp/ready" ]]; do
+        if ! kill -0 "$worker" 2>/dev/null; then wait "$worker" || fail "$?"; fail 27; fi
+        if (( SECONDS >= deadline )); then fail 27; fi
+        sleep 0.1
+    done
+    node "$here/../benchmark.mjs" block "$1" "$state/simulator.json" "$2" >"$tmp/row.json"
+    [[ -s "$G16_GO" ]] || fail 17
+    status=0
+    wait "$worker" || status=$?
+    worker=''
+    node - "$tmp/row.json" "$tmp/touches.json" "$PACKAGE_READS" "$status" > "$state/block-$2.json" <<'JS'
 const fs=require('node:fs');
 const [file,receipt,output,code]=process.argv.slice(2);
 const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -72,4 +93,9 @@ rows[rows.length-1]=row;
 fs.writeFileSync(output,JSON.stringify(rows)+'\n');
 process.stdout.write(JSON.stringify(row)+'\n');
 JS
-[[ "$status" == 0 ]] || fail "$status"
+}
+
+# Defer HID coverage checks until both rows have been saved to PACKAGE_READS.
+measure G3 1
+reinstall "$after"
+measure G21 2

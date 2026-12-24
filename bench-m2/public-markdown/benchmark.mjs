@@ -136,6 +136,22 @@ async function runBlock(variant, stateFile, bootstrap) {
         fs.writeFileSync(output,JSON.stringify([...prior,row])+'\n');
         return row;
     };
+    // No Pilot reads between this handshake and the post-generation wait.
+    for(let i=0;i<300;i++){
+        const hit=await readOnly('(()=>{const s=window.__vtLongChat;return s.done?[-1,s.failed||0]:s.point||[]})()','target');
+        if(hit.length){
+            if(hit[0]===-1){
+                write(await readOnly('window.__vtLongChat','failed-target'));
+                throw Error('no visible start point '+hit[1]);
+            }
+            assert.ok(hit.length===2 && hit.every(Number.isSafeInteger));
+            fs.writeFileSync(process.env.G16_GO+'.xy',hit.join(' '));
+            console.error('HID point',...hit);
+            assert.equal(await evalMain('window.__vtLongChat.armed=true'),true);
+            break;
+        }
+        await delay(600);
+    }
     await delay(75000);
     let lastStageSeen=-1,errors=0;
     for(let n=0;n<120;n++){

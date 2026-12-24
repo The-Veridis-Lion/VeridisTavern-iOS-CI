@@ -16,6 +16,14 @@ async def drive(client, go, receipt):
         await asyncio.sleep(0.02)
     # The station sends 181 frames at 100ms intervals after the first signal.
     origin = clock()
+    # The station writes the Simulator screen point before signalling go.
+    # Read once per install so the two gestures use the same start point.
+    try:
+        x, y = map(int, Path(str(go) + '.xy').read_text(encoding='ascii').split())
+    except (OSError, ValueError):
+        return 35
+    if not (0 <= x < 375 and 0 <= y < 812 - 200):
+        return 35
     rows = []
     for index, offset in enumerate((0.5, 8.0)):
         await asyncio.sleep(max(0, origin + offset - clock()))
@@ -23,7 +31,7 @@ async def drive(client, go, receipt):
             break
         start = time.time_ns() // 1_000_000
         try:
-            await asyncio.wait_for(client.swipe((188, 260), (188, 460), duration=0.32, delta=10), 40)
+            await asyncio.wait_for(client.swipe((x, y), (x, y + 200), duration=0.32, delta=10), 40)
         except asyncio.TimeoutError:
             return 32
         except Exception:

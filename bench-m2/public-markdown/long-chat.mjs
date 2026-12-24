@@ -153,6 +153,62 @@ export async function exercise(url, sample, state) {
         const sent=time(),r1=await frame(),r2=await frame();
         keys.push([i,at-due,sent-at,r1-due,r2-due,tick]);
     }
+    // Coordinates relative to WKWebView. In this X simulator the same
+    // driver's y=260 reached WebKit at 216, below the 44 point safe area.
+    const targetKind=node=>!node?0:chat.contains(node)?1:node.closest?.('dialog[open]')?2:
+        node.closest?.('#toast-container')?3:node.closest?.('.drawer-content')?4:5;
+    const sampleHit=(x,y)=>targetKind(document.elementFromPoint(x,y));
+    const locate=()=>{
+        const r=chat.getBoundingClientRect();
+        for(const y of [216,348,264,164,108,408,76])
+            for(const x of [188,134,237,94,286]){
+                if(x<r.left || x>=r.right || y<r.top || y+200>=r.bottom)continue;
+                if([0,100,200].every(d=>sampleHit(x,y+d)===1))return [x,y+44];
+            }
+        return null;
+    };
+    const pc=ctx();
+    const notice=[...document.querySelectorAll('dialog[open]:not([closing])')].at(-1);
+    const popup=pc.Popup?.util?.popups?.find(p=>p.dlg===notice);
+    out.notice=0;
+    if(popup && [pc.POPUP_TYPE.TEXT,pc.POPUP_TYPE.DISPLAY].includes(popup.type) &&
+        !popup.content.querySelector('input,textarea,select,button') && !popup.inputControls.childElementCount &&
+        !popup.buttonControls.querySelector('.popup-button-custom')) {
+        notice.dispatchEvent(new Event('cancel',{cancelable:true}));
+        out.notice=1;
+    }
+    for(let i=0;i<36;i++){
+        const xy=locate();
+        if(xy){out.point=xy;break;}
+        await sleep(200);
+    }
+    out.preHit=[sampleHit(188,216),innerWidth,innerHeight,Number(!!document.querySelector('dialog[open]'))];
+    out.contacts=[];
+    // No product preference changes. Respond only to this app's in-page
+    // request to set up notifications, recording the original result.
+    const proto=pc.Popup.prototype,show=proto.show;
+    out.prompt=[0,0,0,0];
+    function observed(...args){
+        const explain=this.type===pc.POPUP_TYPE.CONFIRM &&
+            String(new Error().stack).includes('/tauri/main/adapters/st/ai-notification-permission-rationale-popup.js:41:');
+        const result=Reflect.apply(show,this,args);
+        if(explain){
+            const {dlg,cancelButton}=this;
+            out.prompt[0]=1;
+            out.prompt[1]=sampleHit(out.point[0],out.point[1]-44);
+            if(dlg?.open && dlg.contains(cancelButton) && cancelButton?.matches('button.popup-button-cancel.result-control[data-result="0"]:enabled')){
+                cancelButton.click();
+                out.prompt[2]=1;
+                void result.then(n=>out.prompt[3]=Number(n===0 && !dlg.open),()=>out.prompt[3]=-1);
+            }
+        }
+        return result;
+    }
+    if(!out.point)throw {stage:40};
+    state.point=out.point;
+    for(let i=0;!state.armed && i<500;i++)await sleep(40);
+    check(state.armed,41);
+    proto.show=observed;
     // Use only the system's touch and scrolling. Scroll observations share
     // their sequence with pending frame ids so equal clocks still have order.
     const raf=window.requestAnimationFrame,cancel=window.cancelAnimationFrame;
@@ -181,6 +237,11 @@ export async function exercise(url, sample, state) {
             const handle=e=>{
                 if(!out.generate)return;
                 const point=e.changedTouches[0];
+                if(j===0 && i===0){
+                    out.contacts.push([Number(e.composedPath().includes(chat)),targetKind(e.target),
+                        sampleHit(point.clientX,point.clientY),Number(!!document.querySelector('dialog[open]')),
+                        Math.round(point.clientX),Math.round(point.clientY)]);
+                }
                 record(6+i+4*j,Number(e.isTrusted),e.touches.length,point?.identifier??-1,
                     Math.round(point?.clientY??-1),Math.round(e.timeStamp),Date.now());
             };
@@ -250,6 +311,7 @@ export async function exercise(url, sample, state) {
     bus.on(types.STREAM_TOKEN_RECEIVED,receive);
     out.generateWall=Date.now();out.generate=time();
     try {await ctx().generate('normal');}finally{
+        if(proto.show===observed)proto.show=show;
         bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);
         bodyObserver?.disconnect();
         restoreQuery?.();
