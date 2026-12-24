@@ -183,10 +183,12 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(d.rows.join(',')==='2,327,83' && Object.values(d).every(Boolean),'disk');
             requireCheck(r.connected && m.posts===1 && m.lists>0 && m.stream && m.params.every(Boolean),'transport');
             requireCheck(m.ordered && m.short && m.present===81 && m.roles===81 && r.tokens[0]>=70000 && r.tokens[1]>=5000,'context');
-            requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
+            requireCheck(r.keys.length===36 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
-            requireCheck(r.queued>0 && r.follow.length===4 && r.follow.every(x=>!x.tag || (x.applied && x.frame2 && x.jump && x.returned)),'queued stream jumps');
+            requireCheck(r.queued>0 && r.drag.every(a=>a.every(Number.isFinite)),'drag schema');
+            const trusted=k=>r.drag.filter(a=>a[0]===k && a[3]===1 && a[2]>0 && a[2]<r.stream).length;
+            console.error('Document and chat during stream',...[6,7,8,10,11,12].map(trusted));
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }

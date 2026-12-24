@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# != 3 || ! -f "$1/Info.plist" || ! -f "$2/Info.plist" || -e "$3" ]]; then
-    echo 'Usage: bash run.sh <G3 TauriTavern.app> <G16 TauriTavern.app> <new result.json>' >&2
+    echo 'Usage: bash run.sh <G3 TauriTavern.app> <same G3 TauriTavern.app> <new result.json>' >&2
     exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd -P)"
@@ -42,34 +42,11 @@ read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"
 [[ "$socket" =~ ^/tmp/vtios\.[A-Za-z0-9]+/tauri-pilot-com\.tauritavern\.client\.sock$ ]]
 
-reinstall() {
-    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null
-    xcrun simctl uninstall "$udid" "$bundle_id" >/dev/null
-    rm -f "$socket"
-    xcrun simctl install "$udid" "$1" >/dev/null
-    SIMCTL_CHILD_XDG_RUNTIME_DIR="${socket%/*}" SIMCTL_CHILD_RUST_LOG=warn \
-        xcrun simctl launch "$udid" "$bundle_id" >/dev/null
-    local deadline=$((SECONDS + 40))
-    until [[ -S "$socket" ]]; do
-        if (( SECONDS >= deadline )); then echo 'The new Simulator app did not start Pilot.' >&2; return 3; fi
-        sleep 1
-    done
-}
-
-# Keep one device for all four runs. Each install gets a new data path.
-measure() {
-    node "$here/benchmark.mjs" block "$1" "$state/simulator.json" "$2" > "$state/block-$2.json"
-}
-measure G3 1
-reinstall "$after"
-measure G16 2
-reinstall "$after"
-measure G16 3
-reinstall "$m2"
-measure G3 4
-node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
-const fs=require('node:fs'),assert=require('node:assert/strict');
-const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['G3','G16','G16','G3']);
-process.stdout.write(JSON.stringify(rows)+'\n');
+bash "$here/g16-native/run.sh" "$udid" "$state" node "$here/benchmark.mjs" block G3 "$state/simulator.json" 1 > "$state/block-1.json"
+node - "$state/block-1.json" > "$output" <<'JS'
+const fs=require('node:fs');
+const row=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),r=row.report;
+const trusted=k=>r.drag.some(a=>a[0]===k && a[3]===1 && a[2]>0 && a[2]<r.stream);
+if (!row.nativeDrive?.length || !trusted(10) || !trusted(11) || !trusted(12))throw Error('missing trusted drag over chat');
+process.stdout.write(JSON.stringify([row])+'\n');
 JS

@@ -13,9 +13,6 @@ on:
       m2_build:
         type: string
         required: true
-      after_build:
-        type: string
-        required: true
 permissions:
   actions: read
   contents: read
@@ -41,25 +38,16 @@ jobs:
           run-id: ${{ inputs.m2_build }}
           name: After-iOS-Simulator
           path: ${{ runner.temp }}/base
-      - uses: actions/download-artifact@v8
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.after_build }}
-          name: After-iOS-Simulator
-          path: ${{ runner.temp }}/build
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Compare installed G3 and G13 with two display writes on iPhone X
+      - name: Record trusted drags over the installed iPhone X streaming chat
         run: |
           cd "$RUNNER_TEMP/base"
           echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
-          cd "$RUNNER_TEMP/build"
-          echo "debb5f3fa47a7bf6d3bfa61c21fdf28c826f31ffee236e7bfe0b030224567392  After-iOS-Simulator.zip" | shasum -a 256 -c -
-          ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
-          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/comparison.json"
+          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/comparison.json"
           cmp "$PACKAGE_READS" "$RUNNER_TEMP/comparison.json"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

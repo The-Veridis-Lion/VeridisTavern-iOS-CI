@@ -1,3 +1,4 @@
+import {writeFileSync} from 'node:fs';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import {station} from './long-chat.mjs';
@@ -50,6 +51,10 @@ export async function mockStation(){
             for(let i=0;i<sample.reply.length && !res.destroyed;i+=80) {
                 await delay(100);
                 send({content:sample.reply.slice(i,i+80)});
+                if(i===0){
+                    metrics.firstFrameWall=Date.now();
+                    writeFileSync(process.env.G16_GO,'1');
+                }
                 metrics.frames++;
             }
             metrics.elapsed=Math.round(performance.now()-begin);
