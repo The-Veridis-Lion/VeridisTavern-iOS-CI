@@ -10,7 +10,7 @@ export function station() {
 }
 
 // A local-only renderer task. Transport and persistence are the installed app's.
-export async function exercise(url, sample, state) {
+export async function exercise(url, sample, state, watchGrowth, reuse) {
     const {history,question,reply,model,temperature,top,limit}=sample;
     const out=state.report;
     const time=()=>Math.round(performance.now()),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -142,14 +142,15 @@ export async function exercise(url, sample, state) {
     const frame=()=>new Promise(ok=>requestAnimationFrame(()=>ok(time())));
     let start=0,stream=0;
     const keys=out.keys=[],moves=out.moves=[];
+    const growth=watchGrowth(editor,reuse);
     async function edit(i) {
         const due=start+6400+i*315;
         await sleep(Math.max(0,due-time()));
         const at=time(),tick=stream;
-        editing=i;
+        editing=i;growth.start(i);
         editor.value+='山';
         editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'山'}));
-        editing=-1;
+        growth.end();editing=-1;
         const sent=time(),r1=await frame(),r2=await frame();
         keys.push([i,at-due,sent-at,r1-due,r2-due,tick]);
     }
@@ -207,6 +208,7 @@ export async function exercise(url, sample, state) {
     out.completeText=getBody()?.textContent?.replace(/\s/g,'')===reply.replace(/\s/g,'');
     step(23);
     if(interaction)await interaction;
+    out.fit=growth.finish();
     for(const [name,fn] of listeners)bus.removeListener(name,fn);
     jq.ajax=ajax;jq.event.handlers=handlers;
     await sleep(680);
