@@ -183,7 +183,14 @@ async function runBlock(variant, state, bootstrap) {
         const partial={incomplete:true,launched,end,reads};
         write({...partial,...clocks(launched,end)});
     };
-    await delay(120000);
+    // No page polling during replay. Wait for the complete JSONL and the
+    // changed variable, then allow the fixture to reopen both chat files.
+    const deadline=launched+120000;
+    while(Date.now()<deadline){
+        const committed=filesSeen.find(x=>x[2]===83 && x[3] && x[4]);
+        if(committed && Date.now()>=committed[0]+4500)break;
+        await delay(100);
+    }
     checkpoint();
     let lastStageSeen=-1,errors=0;
     for(let n=0;n<120;n++){
