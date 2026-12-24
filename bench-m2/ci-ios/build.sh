@@ -16,6 +16,13 @@ mkdir -p "$2"
 output="$(cd "$2" && pwd -P)"
 apple="$checkout/src-tauri/crates/tauritavern/gen/apple"
 [[ -f "$apple/tauritavern.xcodeproj/project.pbxproj" ]]
+entry="$apple/Sources/tauritavern/main.mm"
+cp "$(dirname "$0")/display-clock.h" "$(dirname "$entry")/"
+sed -i '' 's/ffi::start_app();/startVTDisplayClock(); ffi::start_app();/' "$entry"
+sed -i '' '1i\
+#include "display-clock.h"
+' "$entry"
+grep -q 'startVTDisplayClock(); ffi::start_app();' "$entry"
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode_27.2.app/Contents/Developer}"
 if [[ ! -d "$DEVELOPER_DIR" ]]; then
