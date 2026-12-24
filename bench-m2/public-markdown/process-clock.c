@@ -28,7 +28,9 @@ int main(int argc,char **argv) {
                 (unsigned long long)info.ri_pageins, mach_absolute_time()*ms);
         }
         fflush(stdout);
-        usleep(20000);
+        // Relative sleeps on the hosted Mac bunched up at ~140 ms. Request
+        // a monotonic deadline and record actual gaps, including missed ones.
+        mach_wait_until(mach_absolute_time() + (uint64_t)(20.0/ms));
     }
     return 0;
 }
