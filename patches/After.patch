@@ -2529,3 +2529,49 @@ index 587f8a7..866ff44 100644
      dependencies:
        commander: 9.5.0
  
+diff --git a/src/script.js b/src/script.js
+--- a/src/script.js
++++ b/src/script.js
+@@ -3785,6 +3785,8 @@
+ }
+ 
+ let requestId = null;
++let streamFollowId = null;
++let lastBottomTop = 0;
+ 
+ /**
+  * Scrolls the chat to the bottom if configured to do so.
+@@ -4764,7 +4766,12 @@
+         }
+ 
+         if (!scrollLock) {
+-            scrollChatToBottom({ waitForFrame: true });
++            const ios = hostPlatform() === 'ios';
++            // Never replace an explicit jump with a cancellable stream follow.
++            if (!ios || requestId === null || requestId === streamFollowId) {
++                scrollChatToBottom({ waitForFrame: true });
++                if (ios) streamFollowId = requestId;
++            }
+         }
+     }
+ 
+@@ -13352,7 +13359,18 @@
+             return;
+         }
+ 
+-        const scrollIsAtBottom = Math.abs(chatElementScroll.scrollHeight - chatElementScroll.clientHeight - chatElementScroll.scrollTop) < 5;
++        const bottom = chatElementScroll.scrollHeight - chatElementScroll.clientHeight;
++        const top = chatElementScroll.scrollTop;
++        const scrollIsAtBottom = Math.abs(bottom - top) < 5;
++        if (hostPlatform() === 'ios') {
++            if (scrollIsAtBottom) {
++                lastBottomTop = top;
++            } else if (requestId !== null && requestId === streamFollowId && top + 5 <= lastBottomTop) {
++                // New text alone increases the distance from bottom without moving up.
++                cancelAnimationFrame(requestId);
++                requestId = null;
++            }
++        }
+ 
+         // Resume autoscroll if the user scrolls to the bottom
+         if (scrollLock && scrollIsAtBottom) {
