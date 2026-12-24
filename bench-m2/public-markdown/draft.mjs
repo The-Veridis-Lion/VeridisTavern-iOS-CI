@@ -122,14 +122,24 @@ async function measureDraft() {
         edit(value);
         const t=performance.now(),before=checkValue();
         window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+        const synchronous=checkValue();
         await Promise.resolve();
         await Promise.resolve();
         const immediate=checkValue(),ms=performance.now()-t;
         await sleep(680);
-        return [before,immediate,checkValue(),Math.round(ms)];
+        return [before,immediate,checkValue(),Math.round(ms),synchronous];
     };
     report.pending=await sample('海边的列车到站了。');
     report.cleared=await sample('');
+    edit('站台');
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    report.repeat=[checkValue()];
+    await Promise.resolve();
+    edit('站台旁的灯塔');
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    report.repeat.push(checkValue());
+    await sleep(680);
+    report.repeat.push(checkValue());
     report.phase=1;
     let n=0,last=0,id;
     const tick=()=>{
@@ -143,15 +153,18 @@ async function measureDraft() {
         clearInterval(id);
         const at=performance.now(),before=checkValue();
         report.hidden=[n,Math.round(at-last),before,null,null];
-        queueMicrotask(()=>queueMicrotask(()=>{
-            report.hidden[3]=checkValue();
-            report.hidden[4]=Math.round(performance.now()-at);
-        }));
     };
-    document.addEventListener('visibilitychange',pause);
+    const afterPause=()=>{
+        if(!document.hidden || !report.hidden || report.hidden[3]!==null)return;
+        report.hidden[3]=checkValue();
+        report.hidden[4]=Math.round(performance.now()-last)-report.hidden[1];
+    };
+    document.addEventListener('visibilitychange',pause,true);
+    document.addEventListener('visibilitychange',afterPause);
     window.__vtFinish=()=>{
         clearInterval(id);
-        document.removeEventListener('visibilitychange',pause);
+        document.removeEventListener('visibilitychange',pause,true);
+        document.removeEventListener('visibilitychange',afterPause);
         report.resume=[n,Number(box.value==='下一站，港口。'+n),checkValue(),Number(!document.hidden)];
         report.phase=2;
     };
@@ -181,8 +194,9 @@ assert.deepEqual(row.normal,[1,1]);
 for(const trial of [row.pending,row.cleared]){
     assert.equal(trial[0],0);
     assert.equal(trial[2],1);
-    if(variant==='G15')assert.equal(trial[1],1);
+    if(variant==='G15b')assert.deepEqual([trial[1],trial[4]],[1,1]);
 }
+if(variant==='G15b')assert.deepEqual(row.repeat,[1,1,1]);
 // Switch to another app on the same simulator. An observed visibility
 // transition is required for the background result, even if pagehide passed.
 sim('launch',udid,'com.apple.Preferences');
@@ -190,6 +204,8 @@ await delay(1100);
 sim('launch',udid,bundleId);
 await delay(1000);
 row={variant,...await run('(()=>{window.__vtFinish();return window.__vtDraft;})()')};
+const h=row.hidden;
+row.liveSwitch=!!(h && h[0]>0 && h[0]===row.resume[0] && h[1]<300 && h[2]===0 && h[4]!==null && h[1]+h[4]<300);
 snapshot(row);
 assert.equal(row.phase,2);
 assert.equal(row.resume[1],1);
@@ -209,4 +225,4 @@ row.reopened=await next(`document.querySelector('#send_textarea').value==='下�
 snapshot(row);
 process.stdout.write(JSON.stringify(row)+'\n');
 assert.equal(row.reopened,true);
-if(row.hidden && variant==='G15')assert.equal(row.hidden[3],1);
+if(row.liveSwitch && variant==='G15b')assert.deepEqual([row.hidden[3],row.resume[2]],[1,1]);
