@@ -2,6 +2,10 @@ name: iOS synthetic rendering comparison
 on:
   workflow_dispatch:
     inputs:
+      simulator:
+        type: choice
+        options: [iphone-x, iphone17]
+        default: iphone-x
       m2_build:
         type: string
         required: true
@@ -13,12 +17,12 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: macos-15
+    runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-15' || 'xcode-27' }}
     timeout-minutes: 50
     env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-      VT_IOS_SIM_DEVICE: com.apple.CoreSimulator.SimDeviceType.iPhone-X
-      VT_IOS_SIM_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-16-4
+      DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_16.4.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      VT_IOS_SIM_DEVICE: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimDeviceType.iPhone-X' || 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' }}
+      VT_IOS_SIM_RUNTIME: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimRuntime.iOS-16-4' || 'com.apple.CoreSimulator.SimRuntime.iOS-27-2' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,14 +42,15 @@ jobs:
           run-id: ${{ inputs.after_build }}
           name: After-iOS-Simulator
           path: ${{ runner.temp }}/build
-      - run: bash bench-m2/public-ci/install-ios16.sh
+      - if: inputs.simulator == 'iphone-x'
+        run: bash bench-m2/public-ci/install-ios16.sh
       - name: Compare two pinned builds using only generated prose
         run: |
           cd "$RUNNER_TEMP/base"
-          echo "f10c8e35ef4a46bd1f65da0f7e12b33881ac784b822d8dd41da7666c12266963  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "048d90d842046b1ca97e9da665e071c678b8444f9bfb8adfee35a338384469dc  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$RUNNER_TEMP/build"
-          echo "048d90d842046b1ca97e9da665e071c678b8444f9bfb8adfee35a338384469dc  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "936f18f7dee993c36e2ab107a3de134e63967971d79856dd976b793246375095  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"

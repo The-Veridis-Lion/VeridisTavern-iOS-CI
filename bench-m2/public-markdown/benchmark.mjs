@@ -31,11 +31,11 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0) {
+async function measure(optimized, update, phase=0, modern=false) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
-    if (CSS.supports('content-visibility','auto') || globalThis.__TAURITAVERN_HOST__?.platform !== 'ios') throw Error('device');
+    if (CSS.supports('content-visibility','auto')!==modern || globalThis.__TAURITAVERN_HOST__?.platform !== 'ios') throw Error('device');
     const chat = document.querySelector('#chat'), editor = document.querySelector('#send_textarea');
     const row = document.createElement('div');
     row.className = 'mes'; row.setAttribute('is_user','false');
@@ -67,7 +67,7 @@ async function measure(optimized, update, phase=0) {
     };
     const calls=[replaceCount('encodeAmpsAndAngles','station','station'),
         replaceCount('unhashHTMLSpans','\u00a8C0Cx\u00a8C1C','<q>x</q>')];
-    if(!calls.every(x=>optimized?x===0:x>0))throw Error('unexpected installed path '+calls.join(','));
+    if(calls.join(',')!==(modern?'4,2':'0,0'))throw Error('unexpected installed path '+calls.join(','));
     // Run the same listener probes against the bundled parser in both apps.
     const pluginReads=[];
     for(const [stage,fields] of [['anchors',['ghMentions']],
@@ -93,6 +93,35 @@ async function measure(optimized, update, phase=0) {
     if(pluginReads.join(',')!=='1,2,1,2,0,1')throw Error('plugin read order '+pluginReads.join(','));
     let spanTime=0,spanCalls=0,spanCount=0,md=0,sanitize=0;
     const purify=globalThis.DOMPurify,clean=purify?.sanitize,make=app.converter.makeHtml;
+    // A clean install normally has no selected avatar. Supply one in memory
+    // so both apps take the actual per-character media-settings path.
+    const {power_user}=await import(asset('scripts/power-user.js'));
+    const {getCurrentEntityId}=await import(asset('scripts/chats.js'));
+    const previous=app.this_chid;
+    const fixture={name:'Demo',avatar:'synthetic-station.png',chat:'',data:{extensions:{}}};
+    app.setCharacterId(app.characters.push(fixture)-1);
+    if(getCurrentEntityId()!==fixture.avatar)throw Error('no synthetic selection');
+    // Observe the stock lookup only during the preflight, never while timing.
+    const allowed=power_user.external_media_allowed_overrides;
+    let count=0;
+    const policy=[];
+    const descriptor=Object.getOwnPropertyDescriptor(allowed,'includes');
+    const includes=allowed.includes;
+    try {
+        Object.defineProperty(allowed,'includes',{configurable:true,value:function(...args){
+            if(args[0]===fixture.avatar)count++;
+            return includes.apply(this,args);
+        }});
+        for(const html of ['<p>station <b>one</b></p>','<p>station <b>one</b><img alt="demo"></p>']){
+            count=0;
+            if(clean.call(purify,html,{MESSAGE_SANITIZE:true})!==html)throw Error('media markup');
+            policy.push(count);
+        }
+    } finally {
+        if(descriptor)Object.defineProperty(allowed,'includes',descriptor);
+        else delete allowed.includes;
+    }
+    if(policy[1]!==policy[0]+1 || (policy[0]===0)!==optimized)throw Error('unexpected policy reads '+policy.join(','));
     sd.subParser('unhashHTMLSpans',function(...args){
         const t=clock();
         try{spanCalls++;spanCount+=args[2].gHtmlSpans.length;return chosen.apply(this,args)}
@@ -227,6 +256,31 @@ async function measure(optimized, update, phase=0) {
     }
     stats.checked=checks.length;
     stats.pluginReads=pluginReads;
+    stats.modern=modern;
+    stats.policy=policy;
+    if(getCurrentEntityId()!==fixture.avatar)throw Error('selection changed');
+    // Separate from streaming: replay only the last formatted synthetic paragraph
+    // set under both media settings. Compare every result, return only durations.
+    const sample=checks.at(-1);
+    const sanitizeOnce=()=>clean.call(purify,sample,{MESSAGE_SANITIZE:true,ADD_TAGS:['custom-style']});
+    const reference=sanitizeOnce();
+    const originalSetting=power_user.forbid_external_media;
+    stats.sanitizeOnly=[];
+    try{
+        for(let i=0;i<8;i++){
+            await frame();
+            for(const flag of i%2?[false,true]:[true,false]){
+                power_user.forbid_external_media=flag;
+                const t=clock();
+                const a=sanitizeOnce(),b=sanitizeOnce();
+                const duration=clock()-t;
+                if(a!==reference||b!==reference)throw Error('different plain prose');
+                stats.sanitizeOnly.push([Number(flag),duration]);
+            }
+        }
+    }finally{power_user.forbid_external_media=originalSetting;}
+    app.setCharacterId(previous);
+    app.characters.splice(app.characters.indexOf(fixture),1);
     row.remove();
     editor.value='';
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
@@ -407,7 +461,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
