@@ -79,7 +79,7 @@ export async function exercise(url, sample, state, early) {
     out.bOpen=[goodB(app.chat),sameVars(app.chat_metadata,273),app.getCurrentChatId()===B];
     const jq=window.jQuery,ajax=jq.ajax,handlers=jq.event.handlers;
     let editing=-1;
-    out.matchTimes=[];out.stages=[];out.counts=[];out.changed=false;
+    out.matchTimes=[];out.stages=[];out.counts=[];out.countSources=[];out.changed=false;
     jq.event.handlers=function(e,group){
         if(editing===-1 || this!==document || e.type!=='input' || e.target!==editor)
             return Reflect.apply(handlers,this,arguments);
@@ -92,6 +92,14 @@ export async function exercise(url, sample, state, early) {
         if(typeof endpoint!=='string' || !endpoint.includes('/api/tokenizers/'))return Reflect.apply(ajax,this,arguments);
         const entry=[time(),0,Number(endpoint.includes('count-batch')),options?.data?.length||0,0];
         out.counts.push(entry);
+        // Record only numeric markers for the generated fixture. Request and
+        // displayed chat can differ if a preview spans the switch from B to C.
+        const prefix=typeof options?.data==='string'?options.data.slice(0,160):'';
+        out.countSources.push([
+            Number(endpoint.endsWith('?model='+model)),
+            [A,B,C].indexOf(app.getCurrentChatId())+1, app.chat.length,
+            prefix.includes('"Ticket ')?2:prefix.includes('"Station-')?3:0,
+        ]);
         const p=Reflect.apply(ajax,this,arguments);
         const complete=ok=>{entry[1]=time();entry[4]=ok;};
         const done=data=>{
