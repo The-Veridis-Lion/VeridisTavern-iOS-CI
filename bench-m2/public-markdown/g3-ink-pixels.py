@@ -37,6 +37,55 @@ def tiles(row, grid):
             if left <= x+4*i+2 <= right and top-4 <= y+4*j+2 <= bottom+4]
 
 
+def transitions(result, classified, keys, start):
+    # Keep the old rejections and original frame edges alongside any wider
+    # measurement. Edge rows: size, t0-due, t1-due, PTS0, PTS1, n0, n1.
+    counts = dict(noAbsent=0, noPresent=0, neither=0, outOfOrder=0, ptsTie=0,
+                  tooEarly=0, sameStamp=0, wider=0, noEarlier=0, noLater=0)
+    result.update(rawMissing=[], rawEdges=[], widerEdges=[], reasons=counts)
+    for size, when, before, after, one, two in keys:
+        due = start + when
+        prev = next((f for f in reversed(classified) if f[2] < size), None)
+        curr = next((f for f in classified if f[2] >= size), None)
+        if not prev or not curr:
+            counts['neither' if not prev and not curr else 'noAbsent' if not prev else 'noPresent'] += 1
+            result['rawMissing'].append(size)
+            continue
+        t0, p0, n0 = prev
+        t1, p1, n1 = curr
+        result['rawEdges'].append([size, t0-due, t1-due, p0, p1, n0, n1])
+        if t0 >= t1 or p0 >= p1 or t1 < before-40:
+            result['rawMissing'].append(size)
+            if t0 > t1 or p0 > p1:
+                counts['outOfOrder'] += 1
+                continue
+            if p0 == p1:
+                counts['ptsTie'] += 1
+                continue
+            if t1 < before-40:
+                counts['tooEarly'] += 1
+                continue
+            # PTS advanced, but the native bar did not. Only use confirmed
+            # states strictly outside BOTH original time and PTS endpoints.
+            counts['sameStamp'] += 1
+            left = next((f for f in reversed(classified)
+                         if f[0] < t0 and f[1] < p0 and f[2] < size), None)
+            right = next((f for f in classified
+                          if f[0] > t1 and f[1] > p1 and f[2] >= size), None)
+            if not left or not right:
+                counts['noEarlier'] += int(not left)
+                counts['noLater'] += int(not right)
+                continue
+            t0, p0, n0 = left
+            t1, p1, n1 = right
+            result['widerEdges'].append([size, t0-due, t1-due, p0, p1, n0, n1])
+            counts['wider'] += 1
+        result['points'].append([size, t0-due, t1-due, t0-after, t1-after,
+                                 t1-t0, round(p1-p0, 1), t1-one, t1-two])
+    result['code'] = 0 if len(result['points']) == 36 else 5
+    return result
+
+
 def analyze(row, stream):
     result = dict(code=6, points=[])
     keys = sorted(row.get('ink', []))
@@ -65,7 +114,11 @@ def analyze(row, stream):
     result.update(code=1, frames=len(timed))
     if len(timed) < 3:
         return result
-    if any(b[0] < a[0] or b[1] < a[1] for a, b in zip(samples, samples[1:])):
+    result.update(stampBack=sum(b[0] < a[0] for a, b in zip(samples, samples[1:])),
+                  ptsBack=sum(b[1] < a[1] for a, b in zip(samples, samples[1:])),
+                  stampRepeats=sum(b[0] == a[0] for a, b in zip(timed, timed[1:])),
+                  ptsRepeats=sum(b[1] == a[1] for a, b in zip(timed, timed[1:])))
+    if result['stampBack'] or result['ptsBack']:
         return dict(result, code=2)
     offsets = [t-p for t, p, _ in timed]
     shift = median(offsets)
@@ -104,20 +157,7 @@ def analyze(row, stream):
             classified.append((stamp, pts, n))
     result['classified'] = len(classified)
     result['seenCounts'] = [sum(n == i for _, _, n in classified) for i in range(37)]
-    for size, when, before, after, one, two in keys:
-        prev = next((f for f in reversed(classified) if f[2] < size), None)
-        curr = next((f for f in classified if f[2] >= size), None)
-        if not prev or not curr:
-            continue
-        t0, p0, _ = prev
-        t1, p1, _ = curr
-        if t0 >= t1 or p0 >= p1 or t1 < before-40:
-            continue
-        due = start + when
-        result['points'].append([size, t0-due, t1-due, t0-after, t1-after,
-                                 t1-t0, round(p1-p0, 1), t1-one, t1-two])
-    result['code'] = 0 if len(result['points']) == 36 else 5
-    return result
+    return transitions(result, classified, keys, start)
 
 
 if __name__ == '__main__':

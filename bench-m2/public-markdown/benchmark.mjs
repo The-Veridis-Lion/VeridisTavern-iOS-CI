@@ -256,6 +256,19 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
     undo.push(()=>{window.setTimeout=originalTimer;Storage.prototype.setItem=originalStorage;console.debug=originalDebug});
     const storage=Object.getOwnPropertyDescriptor(window,'localStorage');
     const jq=window.jQuery?.fn;
+    const events=window.jQuery?.event;
+    stats.inputMatch=[];
+    if(typeof events?.handlers==='function'){
+        const match=events.handlers;
+        events.handlers=function(e,handlers){
+            if(editing===-1 || this!==document || e.type!=='input' || e.target!==editor)
+                return Reflect.apply(match,this,arguments);
+            const at=clock(),queue=Reflect.apply(match,this,arguments),end=clock();
+            stats.inputMatch.push([editing,at-begin,end-at,handlers.delegateCount,queue.length]);
+            return queue;
+        };
+        undo.push(()=>{events.handlers=match});
+    }
     stats.draftReaders=[Number(Boolean(storage?.configurable && storage.get)),Number(typeof jq?.val==='function')];
     if(stats.draftReaders[0]){
         Object.defineProperty(window,'localStorage',{...storage,get(){
@@ -604,8 +617,8 @@ async function runBlock(variant, stateFile) {
     fs.closeSync(fd);
     const pair=[];
     const reversed=process.env.VT_PAIR_ORDER==='reverse';
-    const schedule=[[0,0,true],[0,0,false],[35,65,false],[35,65,true]];
-    if(reversed)for(const trial of schedule)trial[2]=!trial[2];
+    // One pair per installation. The two phases are reported separately.
+    const schedule=reversed?[[35,65,false],[35,65,true]]:[[0,0,true],[0,0,false]];
     let stop;
     try {
     for(const [phase,shift,capture] of schedule){
