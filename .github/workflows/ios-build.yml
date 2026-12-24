@@ -1,12 +1,12 @@
-name: X release onboarding
-run-name: ${{ inputs.variant || 'After' }} X release onboarding
+name: Current iOS release onboarding
+run-name: ${{ inputs.variant || 'After' }} Current iOS release onboarding
 on:
   workflow_dispatch:
     inputs:
       variant:
         description: Use the G3 release simulator archive
         type: choice
-        options: [After, mac26]
+        options: [After]
         default: After
 permissions:
   contents: read
@@ -14,10 +14,10 @@ permissions:
 
 jobs:
   launch:
-    runs-on: ${{ inputs.variant == 'mac26' && 'macos-26' || 'macos-15' }}
+    runs-on: xcode-27
     timeout-minutes: 50
     env:
-      DEVELOPER_DIR: ${{ inputs.variant == 'mac26' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode_16.4.app/Contents/Developer' }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,14 +28,13 @@ jobs:
           run-id: '51554779274'
           name: Release-Simulator
           path: ${{ runner.temp }}/mobile
-      - run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Save the stock persona on an empty iPhone X and reopen
+      - name: Save the stock persona on an empty iPhone 17 and reopen
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/mobile"
           echo '1a4b5bf0e3f8d5cb5c446ba66cbc218087e0316d5dd4431f7c2515cc8ebef704  Release-Simulator.zip' | shasum -a 256 -c -
           ditto -x -k Release-Simulator.zip .
-          device="$(xcrun simctl create VeridisLaunch com.apple.CoreSimulator.SimDeviceType.iPhone-X com.apple.CoreSimulator.SimRuntime.iOS-16-4)"
+          device="$(xcrun simctl create VeridisLaunch com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2)"
           trap 'xcrun simctl shutdown "$device" || true; xcrun simctl delete "$device" || true' EXIT
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
@@ -55,8 +54,9 @@ jobs:
           rc=0
           "${build[@]}" test-without-building </dev/null || rc=$?
           folder="$(xcrun simctl get_app_container "$device" "$runner_id" data)/Documents"
-          cp "$folder"/launch-*.png .
-          test "$rc" = 0 && test -s launch-drawer.png
+          if [[ -s "$folder/launch-welcome.png" ]]; then cp "$folder"/launch-*.png .; fi
+          if [[ "$rc" != 0 ]]; then exit "$rc"; fi
+          test -s launch-drawer.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:
