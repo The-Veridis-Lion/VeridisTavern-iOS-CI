@@ -87,7 +87,8 @@ async function measure(optimized, update, phase=0) {
     globalThis.fetch=function(url,...args){
         const path=typeof url==='string'?url:url?.url||'';
         const kind=path.includes('/settings/save')?1:path.includes('tokeniz')?2:0;
-        const entry=[clock(),kind,0];stats.requests.push(entry);
+        const read=globalThis.__vtRead;
+        const entry=[clock(),kind,0,read?.id??0,read?.at??0,Number(path.startsWith('ipc:')),Number(path.includes('pilot'))];stats.requests.push(entry);
         return originalFetch.call(this,url,...args).finally(()=>{entry[2]=clock()});
     };
     document.addEventListener('visibilitychange',markVis);
@@ -120,6 +121,24 @@ async function measure(optimized, update, phase=0) {
     chat.scrollTop=chat.scrollHeight;
     await sleep(300);
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
+    const geometry=stats.geometry=[],undo=[];
+    stats.fieldSizing=CSS.supports('field-sizing','content');
+    let editing=-1;
+    for(const [idx,el] of [editor,chat].entries()){
+        for(const [field,name] of ['scrollHeight','offsetHeight','clientWidth','offsetWidth'].entries()){
+            if(Object.hasOwn(el,name))continue;
+            let proto=Object.getPrototypeOf(el);
+            while(proto&&!Object.hasOwn(proto,name))proto=Object.getPrototypeOf(proto);
+            const get=proto&&Object.getOwnPropertyDescriptor(proto,name)?.get;
+            if(!get)continue;
+            Object.defineProperty(el,name,{configurable:true,get(){
+                const t=clock(),v=get.call(this);
+                geometry.push([t-begin,clock()-t,idx,field,editing]);
+                return v;
+            }});
+            undo.push(()=>{delete el[name]});
+        }
+    }
     const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
     let running=true;
     const monitor=(async()=>{
@@ -131,11 +150,14 @@ async function measure(optimized, update, phase=0) {
     })();
     const edit=async when=>{
         const due=await later(when), t=clock();
-        editor.value+='山';
+        editing=when;
+        const old=editor.value, got=clock();
+        editor.value=old+'山';
+        const set=clock();
         editor.dispatchEvent(new InputEvent('input',{bubbles:true,data:'山',inputType:'insertText'}));
-        const size=editor.value.length;
+        const sent=clock(),size=editor.value.length;editing=-1;
         const done=clock(), r1=await frame(), r2=await frame();
-        stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when)]);
+        stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when),got-t,set-got,sent-set,done-sent]);
     };
     let pending=null;
     const scrolled=()=>{
@@ -162,7 +184,8 @@ async function measure(optimized, update, phase=0) {
     }
     await Promise.all(actions);
     running=false;await monitor;
-    stats.elapsed=round(clock()-begin);
+    stats.elapsed=round(clock()-begin);stats.endWall=Date.now();
+    for(const clear of undo)clear();
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
     stats.seen=document.visibilityState==='visible';
@@ -237,12 +260,14 @@ function updater() {
     }
     return writeProse;
 }
-function pilot(socketPath, method, params) {
+function pilot(socketPath, method, params, record) {
     return new Promise((resolve, reject) => {
+        if(record)record[1]=performance.now();
         const socket = net.createConnection(socketPath);
         let pending = '';
         const timer = setTimeout(() => finish(Error('pilot-timeout')), 12000);
         function finish(error, result) {
+            if(record&&!record[3]){record[3]=performance.now();record[4]=+!error;}
             clearTimeout(timer);
             socket.destroy();
             if (error) reject(error);
@@ -253,6 +278,7 @@ function pilot(socketPath, method, params) {
         socket.once('error', () => finish(Error('pilot-connection-error')));
         socket.once('end', () => finish(Error('pilot-incomplete-reply')));
         socket.on('data', chunk => {
+            if(record&&!record[2])record[2]=performance.now();
             pending += chunk;
             // One batch contains six complete generated HTML replies of up to 12,480 input characters each.
             if (pending.length > 512 * 1024) return finish(Error('pilot-unexpected-reply-size'));
@@ -321,18 +347,40 @@ async function runBlock(variant, stateFile) {
         for(let i=0;i<380&&!fs.existsSync(traceFile.replace('.json','.ready'));i++)await delay(100);
     }
     const pair=[];
-    // Each installation gets both read schedules, at both movement phases.
-    // Reverse which schedule comes first on the second install of each build.
     const schedule=Number(suffix)%2
-        ? [[0,true],[35,false],[0,false],[35,true]]
-        : [[35,false],[0,true],[35,true],[0,false]];
-    for(const [phase,quiet] of schedule){
+        ? [[0,'quiet'],[35,'ping'],[0,'eval']]
+        : [[35,'eval'],[0,'ping'],[35,'quiet']];
+    for(const [phase,mode] of schedule){
+        const quiet=mode==='quiet';
+        const queries=[],anchors=[];
+        async function calibrate(){
+            for(let k=0;k<3;k++){
+                const a=performance.now();
+                const p=await evalMain('performance.now()');
+                anchors.push([a,p,performance.now()]);
+            }
+        }
+        const poll=async(ping)=>{
+            const id=queries.length+1, entry=[id,0,0,0,0,-1,Number(ping)];
+            queries.push(entry);
+            if(ping){
+                const pong=await pilot(state.pilotSocket,'ping',undefined,entry);
+                assert.equal(pong.status,'ok');
+                return null;
+            }
+            const page=await pilot(state.pilotSocket,'eval',{window:'main',script:
+                '(()=>{ const at=performance.now();globalThis.__vtRead={id:'+id+',at};return [globalThis.__vtRead,globalThis.__vtXProbe]})()'},entry);
+            assert.equal(page[0].id,id);entry[5]=page[0].at;
+            return page[1];
+        };
         if(pair.length)await delay(5000);
+        await calibrate();
         const outside=[],rpcTimes=[];
         let last=Date.now();
         const beat=setInterval(()=>{const n=Date.now();if(n-last>80)outside.push([last,n]);last=n;},25);
         console.error("Starting phase",variant,phase,quiet);
         const started=await evalMain(`(()=>{
+            globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
             (${measure.toString()})(${optimized},update,${phase}).then(
@@ -341,16 +389,24 @@ async function runBlock(variant, stateFile) {
             return true;
         })()`);
         assert.equal(started,true);
+        const startRead=performance.now();
         for(let i=0;i<100;i++){
             await delay(quiet && i===0 ? 16000 : 500);
             const send=Date.now();
-            const job=await readOnly('globalThis.__vtXProbe','poll');
+            const ping=mode==='ping'&&performance.now()-startRead<16000;
+            let job;
+            try{job=await poll(ping)}catch(e){
+                console.error('Read error',mode,e.message);
+                await delay(500);
+                job=await poll(ping);
+            }
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
             assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
                 job.result.writes.length===78 && job.result.moves.length===4);
             clearInterval(beat);
+            await calibrate();
             const checks=[];
             for(let offset=0;offset<156;offset+=6){
                 const part=await readOnly('window.__vtXChecks.slice('+offset+','+(offset+6)+')','checks');
@@ -369,7 +425,7 @@ async function runBlock(variant, stateFile) {
             console.error("Verified phase",variant,phase,job.result.match,job.result.calls);
             const reads=rpcTimes.filter(([a,b])=>b>=job.result.wall&&a<job.result.wall+job.result.elapsed);
             console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
-            pair.push({...job.result,pass:pair.length,quiet,reads:reads.length,outside,rpcTimes});
+            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes});
             // Keep just the verified numeric measurements, even if a subsequent install cannot launch.
             const file=process.env.PACKAGE_READS;
             const verified=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[];
@@ -379,7 +435,7 @@ async function runBlock(variant, stateFile) {
         }
         clearInterval(beat);
     }
-    assert.equal(pair.length,4);
+    assert.equal(pair.length,3);
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
         await inspector;
@@ -398,6 +454,6 @@ if(op==='block'){
     console.log(JSON.stringify(result));
 }else if(op==='compare'){
     const blocks=process.argv.slice(3).map(file=>JSON.parse(fs.readFileSync(file))).flat();
-    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0]);
+    assert.deepEqual(blocks.map(b=>+b.optimized),[0,0,0,1,1,1,1,1,1,0,0,0]);
     console.log(JSON.stringify(blocks));
 }
