@@ -38,6 +38,10 @@ bash scripts/ci/configure-mobile-http.sh enable ios
 # Keep the installed app separate from TauriTavern. Do not change its API routes.
 sed -i '' 's/com\.tauritavern\.client/com.veridistavern.client/g' \
     "$apple/tauritavern.xcodeproj/project.pbxproj" "$apple/../../tauri.conf.json"
+# Keep BGTaskScheduler registration in sync with the identifier expanded by Xcode.
+bg="$apple/../../src/platform/generation_background.rs"
+sed -i '' 's/"com\.tauritavern\.client\.ai-generation"/"com.veridistavern.client.ai-generation"/' "$bg"
+grep -Fq '"com.veridistavern.client.ai-generation"' "$bg"
 node scripts/tauri-app.mjs --prepare-frontend ios build --ci \
     --target aarch64 --no-sign -- --locked
 
@@ -55,6 +59,7 @@ info="$bundle/Info.plist"
 plutil -replace CFBundleDisplayName -string VeridisTavern "$info"
 test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.veridistavern.client
 test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneOS
+test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw "$info")" = 'com.veridistavern.client.ai-generation.*'
 executable="$(plutil -extract CFBundleExecutable raw "$info")"
 test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
 xcrun vtool -show-build "$bundle/$executable"

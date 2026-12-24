@@ -1,13 +1,13 @@
 name: iPhone IPA build
-run-name: ${{ inputs.variant || 'M2' }} iPhone IPA build
+run-name: ${{ inputs.variant || 'After' }} iPhone IPA build
 on:
   workflow_dispatch:
     inputs:
       variant:
         description: Product patch to build on the pinned upstream checkout
         type: choice
-        options: [M2, After, M1]
-        default: M2
+        options: [After]
+        default: After
 permissions:
   contents: read
 
@@ -18,7 +18,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       CARGO_INCREMENTAL: 0
-      VT_IOS_BUILD_VARIANT: ${{ inputs.variant || 'M2' }}
+      VT_IOS_BUILD_VARIANT: ${{ inputs.variant || 'After' }}
     steps:
       - uses: actions/checkout@v7
         with:
