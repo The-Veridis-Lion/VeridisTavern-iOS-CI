@@ -2529,3 +2529,53 @@ index 587f8a7..866ff44 100644
      dependencies:
        commander: 9.5.0
  
+diff --git a/src/scripts/RossAscends-mods.js b/src/scripts/RossAscends-mods.js
+--- a/src/scripts/RossAscends-mods.js
++++ b/src/scripts/RossAscends-mods.js
+@@ -1,4 +1,5 @@
+-import { isMobileHost } from './util/host-identity.js';
++import { hostPlatform, isMobileHost } from './util/host-identity.js';
++import { registerLifecycleFlushHandler } from '../tauri/main/services/lifecycle/lifecycle-flush-service.js';
+ import { DOMPurify, Bowser } from '../lib.js';
+ import { ChatInputFocusIntent, focusChatInput } from './chat-input-focus.js';
+ import { installChatInputFullscreenEditor } from './chat-input-fullscreen-editor.js';
+@@ -48,7 +49,7 @@
+     SECRET_KEYS,
+     secret_state,
+ } from './secrets.js';
+-import { debounce, getStringHash, isValidUrl } from './utils.js';
++import { cancelDebounce, debounce, getStringHash, isValidUrl } from './utils.js';
+ import { chat_completion_sources, oai_settings, POLLINATIONS_ENDPOINT } from './openai.js';
+ import { getTokenCountAsync } from './tokenizers.js';
+ import { textgen_types, textgenerationwebui_settings as textgen_settings, getTextGenServer } from './textgen-settings.js';
+@@ -486,9 +487,12 @@
+     }
+ }
+ 
++let userInputSavePending = false;
++
+ function saveUserInput() {
+     const userInput = String($('#send_textarea').val());
+     localStorage.setItem(getUserInputKey(), userInput);
++    userInputSavePending = false;
+     console.debug('User Input -- ', userInput);
+ }
+ const saveUserInputDebounced = debounce(saveUserInput);
+@@ -897,7 +901,17 @@
+         chatBlockResizeObserver.observe(chatBlock);
+     }
+ 
++    if (hostPlatform() === 'ios') {
++        // Save a pending edit before session-state starts its asynchronous writes.
++        registerLifecycleFlushHandler('composer-draft', () => {
++            if (!userInputSavePending) return;
++            cancelDebounce(saveUserInputDebounced);
++            saveUserInput();
++        }, { priority: -110 });
++    }
++
+     sendTextArea.addEventListener('input', () => {
++        userInputSavePending = true;
+         saveUserInputDebounced();
+ 
+         if (cssAutofit) {
