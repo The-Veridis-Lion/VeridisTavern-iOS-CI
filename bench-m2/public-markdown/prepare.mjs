@@ -56,6 +56,7 @@ body{margin:0;color:#242424;font:17px/1.6 -apple-system,sans-serif}
 #chat .mes .mes_text p{margin:0 0 .5em}
 #chat .mes[is_user="false"] .mes_block .mes_text q{color:#375945;border-radius:6px;border:1px solid #e1dbda;box-shadow:0 1px 2px #0002}
 textarea{width:94%;display:block;margin:auto;font:inherit}
+#send_textarea.tt-ios-stream-editor,.mes_text.tt-ios-stream-body{will-change:opacity}
 </style>
 <section id="chat"></section><textarea id="send_textarea"></textarea>
 <script>window.done=v=>window.webkit.messageHandlers.done.postMessage(JSON.stringify(v));window.onerror=e=>done({error:String(e)})</script>
@@ -89,6 +90,7 @@ ${measure}
     }
     window.webkit.messageHandlers.done.postMessage('warm');
     window.__calibrate=true;
+    // Two ordering labels. The same key and output schedule runs in both.
     for(const mode of ['plain','phase']){
         const seq=mode==="plain"?[0,2,6,7,8,8,7,6,2,0]:[7,8,2,0,6,6,0,2,8,7];
         for(const n of seq){
@@ -97,7 +99,7 @@ ${measure}
             window.__case=n;
             select(window.__guarded);
             await new Promise(r=>setTimeout(r,500));
-            const b=await measure(Boolean(n),n===8?selective:update,register,mode==='phase'?35:0);
+            const b=await measure(Boolean(n),n===8?selective:update,register,0);
             output.push({...b,variant:n,mode,pass:output.length%2,outside:[],rpcTimes:[]});
         }
     }

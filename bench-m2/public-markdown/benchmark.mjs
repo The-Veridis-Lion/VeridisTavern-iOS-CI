@@ -112,6 +112,8 @@ async function measure(optimized, update, register, phase=0) {
     for(const k of [800,6400,12000,3200,8600,10000,11760,11840,11920,12000,12080,12160,12240,10560]){
         await frame();await write(k,true);
     }
+    stats.verifiedStyle=[editor,live].every(el=>getComputedStyle(el).willChange==='opacity');
+    if(!stats.verifiedStyle)throw Error('paint hint mismatch');
     stats.viewport=chat.clientHeight;
     chat.scrollTop=chat.scrollHeight;
     if(window.__calibrate){
