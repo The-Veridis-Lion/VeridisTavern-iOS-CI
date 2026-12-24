@@ -31,6 +31,7 @@ jobs:
           repository: Darkatse/TauriTavern
           ref: 039a278448df37ac18f23d7015c06213bc6fcb36
           sparse-checkout: |
+            src/lib
             src/scripts/tauri/message
             src/scripts/util
             src/scripts/tauri/perf

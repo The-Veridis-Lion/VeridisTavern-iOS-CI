@@ -1,11 +1,14 @@
 // Measure the actual painted characters on a generated page, with the same 24 outputs as the drag test.
 import fs from 'node:fs';
+import {composerIds} from './composer-ids.mjs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {markers,guardSource} from './plain.mjs';
 const [out,input]=process.argv.slice(2);
 const read=file=>fs.readFileSync(file,'utf8').replaceAll('\r','');
 const source=read(input);
+const jquery=read(input.replace('scripts/tauri/message/block-content.js','lib/jquery-3.5.1.min.js'));
+fs.writeFileSync(out+'/jquery.js',composerIds(jquery,true));
 const lib=createRequire(import.meta.url)(resolve(out,'showdown.js'));
 const guarded=Object.keys(markers).map(k=>{
     const src=guardSource(lib.subParser(k).toString(),'', [k]);
@@ -61,9 +64,9 @@ letter-spacing:0;text-align:left;white-space:pre;overflow:hidden}
 #send_textarea.tt-ios-stream-editor,.mes_text.tt-ios-stream-body{will-change:auto}
 body.hints #send_textarea.tt-ios-stream-editor, body.hints .mes_text.tt-ios-stream-body{will-change:opacity}
 </style>
-<section id="chat"></section><textarea id="send_textarea"></textarea>
+<section id="chat"></section><section><section><section><section><textarea id="send_textarea"></textarea></section></section></section></section>
 <script>window.done=v=>window.webkit.messageHandlers.done.postMessage(JSON.stringify(v));window.onerror=e=>done({error:String(e)})</script>
-<script src="morphdom.js"></script><script src="showdown.js"></script><script src="purify.js"></script><script src="script.js"></script>`);
+<script src="jquery.js"></script><script src="morphdom.js"></script><script src="showdown.js"></script><script src="purify.js"></script><script src="script.js"></script>`);
 fs.writeFileSync(out+'/script.js',`
 window.__TAURITAVERN_HOST__={platform:'ios'};
 const converter=new showdown.Converter({simpleLineBreaks:true,tables:true,emoji:true,literalMidWordUnderscores:true,parseImgDimensions:true,underline:true,strikethrough:true,disableForced4SpacesIndentedSublists:true});
@@ -84,6 +87,13 @@ ${register}
 ${measure}
 (async()=>{
     const update=updater(), output=[];
+    const doc=jQuery(document);
+    let hits=0;
+    // Generated settings controls plus matching delegates and direct listeners.
+    for(let i=0;i<130;i++)doc.on('input','#setting_'+i,()=>{throw Error('unrelated control')});
+    doc.on('input','#send_textarea',()=>hits++);
+    doc.on('input','textarea',()=>hits++);
+    doc.on('input',()=>hits++);
     // Exercise both paths before measuring either. All prose is generated here.
     for(const fast of [false,true]) {
         window.__case=fast?2:0;window.__guarded=fast;
@@ -93,14 +103,16 @@ ${measure}
     }
     window.webkit.messageHandlers.done.postMessage('warm');
     window.__measureInk=true;
-    for(const n of [2,0,3,3,0,2,0,3,2,2,3,0]){
-        document.body.classList.toggle('hints',n!==3);
+    for(const n of [2,0,9,9,0,2,0,9,2,2,9,0]){
+        document.body.classList.add('hints');
+        hits=0;window.__quickTokens=false;window.__checkIds=n===9;
         window.__case=n;window.__guarded=n>=2;
         select(window.__guarded);
         await new Promise(r=>setTimeout(r,400));
         const b=await measure(Boolean(n),update,register);
         if(!b.verifiedStyle)throw Error('style mismatch');
-        output.push({...b,variant:n,pass:output.length});
+        if(hits!==66||(window.__quickTokens>0)!==window.__checkIds)throw Error('delegation '+hits);
+        output.push({...b,hits,tokenized:Boolean(window.__quickTokens),variant:n,pass:output.length});
     }
     done(output);
 })().catch(e=>done({error:String(e)+' at '+e.line}));`);
