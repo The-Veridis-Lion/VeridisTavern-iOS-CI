@@ -19,7 +19,7 @@ permissions:
 jobs:
   compare:
     runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-15' || 'xcode-27' }}
-    timeout-minutes: 50
+    timeout-minutes: 62
     env:
       VT_TRACE_MODE: ${{ inputs.trace_mode }}
       DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_16.4.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
@@ -54,4 +54,37 @@ jobs:
         with:
           name: x-webkit
           path: ${{ runner.temp }}/x-webkit.json
+          if-no-files-found: error
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        with:
+          github-token: ${{ github.token }}
+          run-id: '51533049316'
+          name: After-iOS-Simulator
+          path: ${{ runner.temp }}/draft-base
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        with:
+          github-token: ${{ github.token }}
+          run-id: '51618996476'
+          name: After-iOS-Simulator
+          path: ${{ runner.temp }}/draft-build
+      - name: Test immediate draft persistence and iOS background switching in G3 and G15b
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/draft-base"
+          echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          ditto -x -k After-iOS-Simulator.zip .
+          cd "$RUNNER_TEMP/draft-build"
+          echo "0c733b99ead70d8a53a2b6e0a4dc59d6149faaefde03516a450d49f56489eb10  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          ditto -x -k After-iOS-Simulator.zip .
+          cd "$GITHUB_WORKSPACE"
+          export PACKAGE_READS="$RUNNER_TEMP/x-draft.json"
+          bash bench-m2/public-markdown/run-draft.sh "$RUNNER_TEMP/draft-base/TauriTavern.app" "$RUNNER_TEMP/draft-build/TauriTavern.app" "$RUNNER_TEMP/draft-comparison.json"
+          cmp "$PACKAGE_READS" "$RUNNER_TEMP/draft-comparison.json"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: x-draft
+          path: ${{ runner.temp }}/x-draft.json
           if-no-files-found: error
