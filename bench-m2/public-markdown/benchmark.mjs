@@ -1,4 +1,4 @@
-import { selectorBench } from './selector-bench.mjs';
+import { labelBench } from './label-bench.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -106,24 +106,28 @@ async function runBlock(variant, stateFile) {
         throw Error(readiness?.startupFailed ? 'native-ios-startup-failed' : 'native-ios-app-not-ready');
     }
 
-    const reverse=process.env.VT_PAIR_ORDER==='reverse';
     const ready=await evalMain(`(()=>{
         const out=window.__vtQueueTrial={};
-        (${selectorBench.toString()})(${reverse}).then(
-            data=>{out.rows=data},e=>{out.error=String(e).slice(0,120)});
+        (${labelBench.toString()})().then(
+            data=>{out.rows=data},e=>{out.error=true});
         return true;
     })()`);
     assert.equal(ready,true);
     await delay(25000);
     for(let i=0;i<80;i++){
         const data=await readOnly('window.__vtQueueTrial','result');
-        if(data.error)throw Error(data.error);
+        if(data.error)throw Error('label association check');
         if(data.rows){
-            assert.equal(data.rows.length,48);
-            for(const row of data.rows){
-                assert.equal(row.times.length,36);
-                assert.equal(row.count,124);
-                assert.ok(row.positive>0);
+            assert.equal(data.rows.length,64);
+            for(const [i,row] of data.rows.entries()){
+                assert.equal(row.length,10);
+                assert.ok(row.every(Number.isFinite));
+                const [pair,arm,order,get,rest,total,skip,seen,nodes,count]=row;
+                assert.equal(pair,Math.floor(i/2));
+                assert.equal(order,i%2);
+                assert.equal(arm,(pair+order)&1);
+                assert.ok(arm===skip && seen===0 && nodes>count && count>0);
+                assert.ok(get>=0 && rest>=0 && Math.abs(get+rest-total)<0.01);
             }
             const output=JSON.stringify(data.rows)+'\n';
             fs.writeFileSync(process.env.PACKAGE_READS,output);
@@ -132,6 +136,6 @@ async function runBlock(variant, stateFile) {
         }
         await delay(1000);
     }
-    throw Error('missing selector results');
+    throw Error('missing label results');
 }
 await runBlock('G3',process.argv[4]);

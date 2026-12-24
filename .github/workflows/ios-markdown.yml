@@ -45,10 +45,10 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Measure the default document input queue inside iOS WebKit
+      - name: Measure text area label lookup after changing associations in the G3 page
         run: |
           cd "$RUNNER_TEMP/base"
-          echo "aa6228d822353f14f22b3ad97b89bc6f22962018e0462435b100b65127d23114  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
