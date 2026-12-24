@@ -153,6 +153,7 @@ async function runBlock(variant, state, bootstrap) {
     fs.closeSync(fd);
     const watcher=fs.watch(watched,{recursive:true},observe);
     try {
+    const launched=Date.now();
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
         (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state,${variant==="composer"}).then(
@@ -168,28 +169,55 @@ async function runBlock(variant, state, bootstrap) {
         fs.writeFileSync(output,JSON.stringify([...prior,row])+'\n');
         return row;
     };
+    // Keep the external clocks even if the page cannot answer Pilot.
+    function clocks(lo,hi) {
+        const counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1)
+            .map(s=>JSON.parse(s)).filter(([t])=>t>=lo-350 && t<=hi+350);
+        return {web:web.length,launchctlWeb:nativeWeb.length,filesSeen,counters,
+            native:recordedTimes(state.container,'vt-frames.bin',9,lo,hi),
+            mainPulse:recordedTimes(state.container,'vt-main.bin',4,lo,hi)};
+    }
+    const reads=[];
+    const checkpoint=()=>{
+        const end=Date.now();
+        const partial={incomplete:true,launched,end,reads};
+        write({...partial,...clocks(launched,end)});
+    };
     await delay(120000);
+    checkpoint();
     let lastStageSeen=-1,errors=0;
     for(let n=0;n<120;n++){
         let data;
-        try { data=await evalMain('window.__vtLongChat');errors=0; }
-        catch{if(++errors>3)throw Error('lost page');await delay(5000);continue;}
+        const attempt=[Date.now(),0,0,0];
+        reads.push(attempt);
+        try {
+            const brief=await evalMain('(()=>{const s=window.__vtLongChat;return s?[s.stage,+!!s.done]:[0,0]})()');
+            attempt[1]=Date.now();
+            attempt[2]=brief[0];
+            if(!brief[1]){
+                checkpoint();
+                await delay(3500);
+                continue;
+            }
+            data=await evalMain('window.__vtLongChat');
+            attempt[3]=Date.now();
+            errors=0;
+        } catch(e) {
+            console.error('Read clock',variant,attempt[1]?'report':'stage',e.message);
+            attempt[3]=-Date.now();
+            checkpoint();
+            if(++errors>3)throw Error('lost page');
+            await delay(5000);
+            continue;
+        }
         if(!data)throw Error('lost test state');
         if(lastStageSeen!==data.stage){
             lastStageSeen=data.stage;
             console.error('Stage',data.stage,'server',service.metrics.lists,service.metrics.posts,service.metrics.frames);
-            write(data);
         }
         if(data.done){
             const lo=data.report.generateWall,hi=data.report.readWall||Date.now();
-            data.filesSeen=filesSeen;
-            if(lo){
-                data.web=web.length;
-                data.counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1)
-                    .map(s=>JSON.parse(s)).filter(([t])=>t>=lo-350 && t<=hi+350);
-                data.native=recordedTimes(state.container,'vt-frames.bin',9,lo,hi);
-                data.mainPulse=recordedTimes(state.container,'vt-main.bin',4,lo,hi);
-            }
+            Object.assign(data,{reads,launched},clocks(lo||launched,hi));
             const sample=station(),folder=path.join(nativeRoot,'data','default-user','chats');
             const files=fs.readdirSync(folder,{recursive:true}).filter(p=>p.endsWith('.jsonl'));
             function read(name){
