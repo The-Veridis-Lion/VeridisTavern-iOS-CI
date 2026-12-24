@@ -25,13 +25,13 @@ async def drive(client, go, receipt):
     if not (0 <= x < 375 and 0 <= y < 812 - 200):
         return 35
     rows = []
-    for index, offset in enumerate((0.5, 8.0)):
+    for index, offset in enumerate((11.20, 16.25)):
         await asyncio.sleep(max(0, origin + offset - clock()))
-        if clock() - origin > 13:
+        if clock() - origin > 17.5:
             break
         start = time.time_ns() // 1_000_000
         try:
-            await asyncio.wait_for(client.swipe((x, y), (x, y + 200), duration=0.32, delta=10), 40)
+            await asyncio.wait_for(client.swipe((x, y), (x, y + 200), duration=0.10, delta=50), 40)
         except asyncio.TimeoutError:
             return 32
         except Exception:

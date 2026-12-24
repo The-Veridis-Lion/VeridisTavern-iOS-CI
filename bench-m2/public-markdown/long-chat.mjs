@@ -209,7 +209,7 @@ export async function exercise(url, sample, state) {
     for(let i=0;!state.armed && i<500;i++)await sleep(40);
     check(state.armed,41);
     proto.show=observed;
-    // Use only the system's touch and scrolling. Scroll observations share
+    // System drags, separated by one explicit app return to the bottom. Scroll observations share
     // their sequence with pending frame ids so equal clocks still have order.
     const raf=window.requestAnimationFrame,cancel=window.cancelAnimationFrame;
     const events=out.drag=[],pending=new Map();
@@ -295,13 +295,23 @@ export async function exercise(url, sample, state) {
         });
         bodyObserver.observe(body,{childList:true,subtree:true,characterData:true});
     };
+    // Return to the end once between two system gestures. Never count
+    // the explicit app action as a swipe. Record a missed reset as such.
+    const restoreFollow = async () => {
+        await sleep(Math.max(0, start+13800-time()));
+        const released=events.filter(e=>e[0]===12&&e[3]===1).length;
+        out.reset=[time()-start,stream,released,0];
+        if(released!==1 || out.contacts.length!==1 || out.duration!==undefined) return;
+        out.reset[3]=1;
+        ctx().scrollChatToBottom({waitForFrame:true});
+    };
     const receive=s=>{
         stream++;
         if(!bodyObserver)watchBody();
         if(!out.firstContent && typeof s==='string' && s.length)out.firstContent=time()-out.generate;
         if(!start){
             start=time();out.first=start-out.generate;
-            interaction=Promise.all(Array.from({length:36},(_,i)=>edit(i)));
+            interaction=Promise.all([...Array.from({length:36},(_,i)=>edit(i)),restoreFollow()]);
         }
         out.last=time()-start;
     };

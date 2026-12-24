@@ -49,7 +49,7 @@ jobs:
           path: ${{ runner.temp }}/build
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Compare system drags in an iPhone X chat using a verified visible target
+      - name: Measure two shorter iPhone X drags during second and third line input
         run: |
           cd "$RUNNER_TEMP/base"
           echo "d184ec71862f7fa53da5201c4378aada9262046ad48948198c54fa30124b1813  After-iOS-Simulator.zip" | shasum -a 256 -c -
