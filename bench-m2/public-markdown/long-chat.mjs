@@ -79,7 +79,7 @@ export async function exercise(url, sample, state, fromComposer) {
     out.bOpen=[goodB(app.chat),sameVars(app.chat_metadata,273),app.getCurrentChatId()===B];
     const jq=window.jQuery,ajax=jq.ajax,handlers=jq.event.handlers;
     let editing=-1;
-    out.matchTimes=[];out.stages=[];out.counts=[];out.changed=false;
+    out.matchTimes=[];out.stages=[];out.counts=[];out.countSources=[];out.changed=false;
     jq.event.handlers=function(e,group){
         if(editing===-1 || this!==document || e.type!=='input' || e.target!==editor)
             return Reflect.apply(handlers,this,arguments);
@@ -92,6 +92,14 @@ export async function exercise(url, sample, state, fromComposer) {
         if(typeof endpoint!=='string' || !endpoint.includes('/api/tokenizers/'))return Reflect.apply(ajax,this,arguments);
         const entry=[time(),0,Number(endpoint.includes('count-batch')),options?.data?.length||0,0];
         out.counts.push(entry);
+        // Record only numeric markers for the generated fixture. Request and
+        // displayed chat can differ if a preview spans the switch from B to C.
+        const prefix=typeof options?.data==='string'?options.data.slice(0,160):'';
+        out.countSources.push([
+            Number(endpoint.endsWith('?model='+model)),
+            [A,B,C].indexOf(app.getCurrentChatId())+1, app.chat.length,
+            prefix.includes('"Ticket ')?2:prefix.includes('"Station-')?3:0,
+        ]);
         const p=Reflect.apply(ajax,this,arguments);
         const complete=ok=>{entry[1]=time();entry[4]=ok;};
         const done=data=>{
@@ -143,15 +151,17 @@ export async function exercise(url, sample, state, fromComposer) {
     const frame=()=>new Promise(ok=>requestAnimationFrame(()=>ok(time())));
     let start=0,stream=0;
     const keys=out.keys=[],moves=out.moves=[];
+    out.keyWall=[];
     async function edit(i) {
         const due=start+6400+i*315;
         await sleep(Math.max(0,due-time()));
-        const at=time(),tick=stream;
+        const at=time(),tick=stream,atWall=Date.now();
         editing=i;
         editor.value+='山';
         editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'山'}));
         editing=-1;
-        const sent=time(),r1=await frame(),r2=await frame();
+        const sent=time(),sentWall=Date.now(),r1=await frame(),firstWall=Date.now(),r2=await frame();
+        out.keyWall.push([i,atWall,sentWall,firstWall,Date.now()]);
         keys.push([i,at-due,sent-at,r1-due,r2-due,tick]);
     }
     async function scroll(i) {
@@ -165,7 +175,7 @@ export async function exercise(url, sample, state, fromComposer) {
     let interaction;
     const receive=s=>{
         stream++;
-        out.arrivals.push(time()-out.generate);
+        out.arrivals.push(time()-out.generate);out.eventWall.push(Date.now());
         if(!out.firstContent && typeof s==='string' && s.length)out.firstContent=time()-out.generate;
         if(!start){
             start=time();out.first=start-out.generate;
@@ -178,12 +188,34 @@ export async function exercise(url, sample, state, fromComposer) {
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:question}));
     bus.on(types.STREAM_TOKEN_RECEIVED,receive);
     out.arrivals=[];out.heartbeats=[];
-    const timer=setInterval(()=>out.heartbeats.push(time()-out.generate),100);
+    out.hbWall=[];out.eventWall=[];out.ipc=[];out.itemWall=[];
+    const timer=setInterval(()=>{out.heartbeats.push(time()-out.generate);out.hbWall.push(Date.now());},100);
+    const saved=()=>{out.itemWall.push(Date.now());};
+    bus.on(types.ITEMIZED_PROMPTS_SAVED,saved);
+    // Tauri 2.12 defines invoke as read-only. Measure the four underlying
+    // custom-protocol fetch promises, without reading their bodies or headers.
+    const originalFetch=window.fetch;
+    const commands=['begin_chat_commit','append_chat_commit_chunk','finish_chat_commit','chat_history_generation_finished']
+        .map(x=>'ipc://localhost/'+x);
+    window.fetch=function(input){
+        const kind=commands.indexOf(typeof input==='string'?input:input?.url??input?.href)+1;
+        if(!kind)return Reflect.apply(originalFetch,this,arguments);
+        const entry=[kind,Date.now(),0];
+        out.ipc.push(entry);
+        const promise=Reflect.apply(originalFetch,this,arguments);
+        const finish=()=>{entry[2]=Date.now();};
+        promise.then(finish,finish);
+        return promise;
+    };
     out.generateWall=Date.now();out.generate=time();
     try {
         if(fromComposer)await app.sendTextareaMessage();
         else await ctx().generate('normal');
-    }finally{bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);}
+    }finally{
+        window.fetch=originalFetch;
+        bus.removeListener(types.ITEMIZED_PROMPTS_SAVED,saved);
+        bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);
+    }
     out.duration=time()-out.generate;out.stream=stream;
     out.returnWall=Date.now();step(23);
     if(interaction)await interaction;

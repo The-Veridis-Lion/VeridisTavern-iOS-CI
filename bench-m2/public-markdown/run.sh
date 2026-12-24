@@ -25,6 +25,7 @@ cleanup() {
         rmdir "${socket%/*}" 2>/dev/null || true
     fi
     rm -f "$state/generated.json" "$state/udid" "$state/simulator.json" "$state"/block-{1,2,3,4}.json
+    rm -f "$state/cpu.rows" "$state/process-clock"
     rmdir "$state" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -35,6 +36,7 @@ for app in "$m2"; do
 done
 
 if [[ "${VT_TRACE_MODE:-trace}" == trace ]]; then export VT_RWI_PROBE="$here/profile.py"; fi
+xcrun --sdk macosx clang -O2 "$here/process-clock.c" -o "$state/process-clock"
 GITHUB_OUTPUT='' VT_IOS_FRAME_MODE=diagnostic VT_IOS_SIM_RUST_LOG=warn bash "$here/../ci-ios/simulator.sh" "$m2" "$state" >/dev/null
 read -r udid < "$state/udid"
 socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"

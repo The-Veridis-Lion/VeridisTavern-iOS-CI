@@ -1,7 +1,7 @@
 import {station,exercise} from './long-chat.mjs';
 import {mockStation} from './station-mock.mjs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -137,6 +137,20 @@ async function runBlock(variant, state, bootstrap) {
             if(filesSeen.at(-1)?.[1]!==mtime)filesSeen.push([seen,mtime,lines.length-1,updated,final]);
         } catch { /* A rename can remove the prior inode before we open it. */ }
     };
+    const listing=execFileSync('xcrun',['simctl','spawn',state.udid,'launchctl','list'],{encoding:'utf8'}).split('\n');
+    const tasks=pattern=>listing.filter(line=>/^\d+\s/.test(line.trim())&&pattern.test(line)).map(line=>line.trim().split(/\s/)[0]);
+    const names=execFileSync('ps',['-axo','pid=,comm='],{encoding:'utf8'}).trim().split('\n');
+    const systemTasks=pattern=>names.filter(line=>pattern.test(line)).map(line=>line.trim().split(/\s/)[0]);
+    // Each hosted job boots only its test device. Some runtimes do not list XPC services in launchctl list.
+    const nativeWeb=tasks(/WebKit\.WebContent/i);
+    const web=nativeWeb.length?nativeWeb:systemTasks(/WebKit\.WebContent|\/WebContent$/i);
+    const ids=[tasks(/UIKitApplication:com\.tauritavern\.client/)[0]||'0',...web,...tasks(/WebKit\.Networking/)];
+    console.error('WebContent counters',web.length,'in launchctl',nativeWeb.length);
+    const countFile=process.argv[4].replace('simulator.json','cpu.rows');
+    const fd=fs.openSync(countFile,'w');
+    const sampler=spawn(process.argv[4].replace('simulator.json','process-clock'),ids,{stdio:['pipe',fd,'inherit']});
+    const pulse=setInterval(()=>sampler.stdin.write('.'),25);
+    fs.closeSync(fd);
     const watcher=fs.watch(watched,{recursive:true},observe);
     try {
     const ready=await evalMain(`(()=>{
@@ -170,6 +184,9 @@ async function runBlock(variant, state, bootstrap) {
             const lo=data.report.generateWall,hi=data.report.readWall||Date.now();
             data.filesSeen=filesSeen;
             if(lo){
+                data.web=web.length;
+                data.counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1)
+                    .map(s=>JSON.parse(s)).filter(([t])=>t>=lo-350 && t<=hi+350);
                 data.native=recordedTimes(state.container,'vt-frames.bin',9,lo,hi);
                 data.mainPulse=recordedTimes(state.container,'vt-main.bin',4,lo,hi);
             }
@@ -207,7 +224,11 @@ async function runBlock(variant, state, bootstrap) {
         await delay(3500);
     }
     throw Error('incomplete long-chat exercise');
-    } finally {watcher.close();}
+    } finally {
+        watcher.close();
+        clearInterval(pulse);
+        sampler.stdin.end();
+    }
 }
 
 const service=await mockStation();
