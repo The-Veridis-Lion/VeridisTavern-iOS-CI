@@ -1,5 +1,5 @@
-name: iPhone IPA build
-run-name: ${{ inputs.variant || 'After' }} iPhone IPA build
+name: X release launch
+run-name: ${{ inputs.variant || 'After' }} X release launch
 on:
   workflow_dispatch:
     inputs:
@@ -56,13 +56,51 @@ jobs:
           node-version: 24
       - run: npm install --global pnpm@11.22.0
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build arm64 for iPhone
+      - name: Build production front end and Release without Pilot
         id: app
         run: bash bench-m2/ci-ios/build.sh "$GITHUB_WORKSPACE/tt" "$RUNNER_TEMP/m2-build"
       - uses: actions/upload-artifact@v7
         with:
-          name: VeridisTavern-iPhone
-          path: ${{ steps.app.outputs.ipa }}
+          name: Release-Simulator
+          path: ${{ runner.temp }}/m2-build/Release-Simulator.zip
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  launch:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 36
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: Release-Simulator
+          path: ${{ runner.temp }}/mobile
+      - run: bash bench-m2/public-ci/install-ios16.sh
+      - name: Verify an empty install on iPhone X
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mobile"
+          ditto -x -k Release-Simulator.zip .
+          device="$(xcrun simctl create VeridisLaunch com.apple.CoreSimulator.SimDeviceType.iPhone-X com.apple.CoreSimulator.SimRuntime.iOS-16-4)"
+          trap 'xcrun simctl shutdown "$device" || true; xcrun simctl delete "$device" || true' EXIT
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" TauriTavern.app
+          pid="$(xcrun simctl launch "$device" com.veridistavern.client | awk '{print $NF}')"
+          for delay in 15 45 60; do
+            sleep "$delay"
+            xcrun simctl io "$device" screenshot "launch-$delay.png"
+            kill -0 "$pid"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: empty-launch
+          path: ${{ runner.temp }}/mobile/launch-*.png
+          retention-days: 7

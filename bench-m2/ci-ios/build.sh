@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build an device IPA for local signing from the prepared TauriTavern checkout.
+# Build an simulator release for first launch from the prepared TauriTavern checkout.
 set -euo pipefail
 
 if [[ $# != 2 ]]; then
@@ -22,7 +22,7 @@ if [[ ! -d "$DEVELOPER_DIR" ]]; then
     echo 'Xcode 27.2 is missing. Use the arm64 xcode-27 runner or set DEVELOPER_DIR.' >&2
     exit 2
 fi
-sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 if [[ "${sdk%%.*}" -lt 27 ]]; then
     echo "Need the iOS 27 SDK that builds the existing Apple host, found $sdk." >&2
     exit 2
@@ -30,7 +30,7 @@ fi
 xcodebuild -version
 
 cd "$checkout"
-rustup target add aarch64-apple-ios
+rustup target add aarch64-apple-ios-sim
 pnpm install --frozen-lockfile
 export TAURITAVERN_IOS_POLICY_PROFILE=full
 unset TAURITAVERN_SKIP_WEB_BUILD
@@ -43,27 +43,12 @@ bg="$apple/../../src/platform/generation_background.rs"
 sed -i '' 's/"com\.tauritavern\.client\.ai-generation"/"com.veridistavern.client.ai-generation"/' "$bg"
 grep -Fq '"com.veridistavern.client.ai-generation"' "$bg"
 node scripts/tauri-app.mjs --prepare-frontend ios build --ci \
-    --target aarch64 --no-sign -- --locked
+    --target aarch64-sim --no-sign -- --locked
 
-app="$(find "$apple/build" -type d -name 'TauriTavern.app' -print -quit)"
-if [[ -z "$app" ]]; then
-    source_ipa="$(find "$apple/build" -type f -name '*.ipa' -print -quit)"
-    [[ -n "$source_ipa" ]]
-    ditto -x -k "$source_ipa" "$output/expanded"
-    app="$output/expanded/Payload/TauriTavern.app"
-fi
-bundle="$output/Payload/TauriTavern.app"
-mkdir -p "$output/Payload"
-ditto "$app" "$bundle"
+bundle="$apple/build/arm64-sim/TauriTavern.app"
 info="$bundle/Info.plist"
 plutil -replace CFBundleDisplayName -string VeridisTavern "$info"
 test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.veridistavern.client
-test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneOS
+test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneSimulator
 test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw "$info")" = 'com.veridistavern.client.ai-generation.*'
-executable="$(plutil -extract CFBundleExecutable raw "$info")"
-test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
-xcrun vtool -show-build "$bundle/$executable"
-ipa="$output/VeridisTavern-G3-iPhone.ipa"
-(cd "$output" && /usr/bin/zip -qry "$ipa" Payload)
-shasum -a 256 "$ipa"
-printf 'ipa=%s\n' "$ipa" >> "$GITHUB_OUTPUT"
+ditto -c -k --keepParent "$bundle" "$output/Release-Simulator.zip"
