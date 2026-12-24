@@ -10,7 +10,7 @@ export function station() {
 }
 
 // A local-only renderer task. Transport and persistence are the installed app's.
-export async function exercise(url, sample, state) {
+export async function exercise(url, sample, state, fromComposer) {
     const {history,question,reply,model,temperature,top,limit}=sample;
     const out=state.report;
     const time=()=>Math.round(performance.now()),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -130,6 +130,7 @@ export async function exercise(url, sample, state) {
     window.jQuery('#chat_completion_source').val('custom');
     settings.max_context_unlocked=true;
     settings.n=1;
+    out.connectAt=time();
     document.querySelector('#api_button_openai').click();
     const listed=()=>[...document.querySelectorAll('.model_custom_select option')].some(o=>o.value===model);
     for(let i=0;i<150 && !listed();i++)await sleep(200);
@@ -179,7 +180,10 @@ export async function exercise(url, sample, state) {
     out.arrivals=[];out.heartbeats=[];
     const timer=setInterval(()=>out.heartbeats.push(time()-out.generate),100);
     out.generateWall=Date.now();out.generate=time();
-    try {await ctx().generate('normal');}finally{bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);}
+    try {
+        if(fromComposer)await app.sendTextareaMessage();
+        else await ctx().generate('normal');
+    }finally{bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);}
     out.duration=time()-out.generate;out.stream=stream;
     out.returnWall=Date.now();step(23);
     if(interaction)await interaction;

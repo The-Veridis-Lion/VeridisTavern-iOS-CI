@@ -45,7 +45,7 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Compare run loop and screen ticks with generated stream and file observations
+      - name: Measure iOS display and main clocks for both the extension and composer entry points
         run: |
           cd "$RUNNER_TEMP/base"
           echo "32b6b4764e78d6cf8d50466d368ff95bba7a6c6955245b0dd533a7007549af13  After-iOS-Simulator.zip" | shasum -a 256 -c -
