@@ -2417,3 +2417,115 @@ diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
  patchedDependencies:
 +  showdown@2.1.0: patches/showdown@2.1.0.patch
    style-mod@4.1.3: patches/style-mod@4.1.3.patch
+diff --git a/patches/showdown@2.1.0.patch b/patches/showdown@2.1.0.patch
+index 57da412..fea244b 100644
+--- a/patches/showdown@2.1.0.patch
++++ b/patches/showdown@2.1.0.patch
+@@ -54,19 +54,57 @@ diff --git a/dist/showdown.js b/dist/showdown.js
+ +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.after', text, options, globals);
+  
+    // Build a regex to find HTML tags.
+-@@ -3568,4 +3586,5 @@
++@@ -3462,4 +3480,23 @@
++   };
++ });
+++
+++var blockTagInitials = (function blockInitials(showdown) {
+++    var desc = Object.getOwnPropertyDescriptor;
+++    var holder = desc(showdown, 'helper')?.value;
+++    var index = holder && desc(holder, 'regexIndexOf')?.value;
+++    var string = holder && desc(holder, 'isString')?.value;
+++    return function (text) {
+++        if (!index || !string || typeof text !== 'string' || desc(showdown, 'helper')?.value !== holder ||
+++            desc(holder, 'regexIndexOf')?.value !== index || desc(holder, 'isString')?.value !== string) return -1;
+++        // /im is ASCII case-insensitive for these tag names. Extra collisions
+++        // only keep searches. No RegExp probe can overwrite legacy captures.
+++        var mask = 0;
+++        for (var p = text.indexOf('<'); p >= 0; p = text.indexOf('<', p + 1)) {
+++            var code = text.charCodeAt(p + 1);
+++            if (code !== 47) mask |= 1 << code;
+++        }
+++        return mask;
+++    };
+++})(showdown);
++ 
++ showdown.subParser('hashHTMLBlocks', function (text, options, globals) {
++@@ -3521,5 +3558,7 @@
++ 
++   // hash HTML Blocks
+++  var initials = plainMarksOnIOS ? blockTagInitials(text) : -1;
++   for (var i = 0; i < blockTags.length; ++i) {
+++    if (!(initials & (1 << blockTags[i].charCodeAt(0)))) continue;
++ 
++     var opTagPos,
++@@ -3529,4 +3568,5 @@
++     // 1. Look for the first position of the first opening HTML tag in the text
++     while ((opTagPos = showdown.helper.regexIndexOf(text, rgx1)) !== -1) {
+++      initials = -1; // A hit may invoke recursive converters or modified helpers.
++ 
++       // if the HTML tag is \ escaped, we need to escape it and break
++@@ -3568,4 +3608,5 @@
+    'use strict';
+    text = globals.converter._dispatch('hashHTMLSpans.before', text, options, globals);
+ +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('hashHTMLSpans.after', text, options, globals);
+  
+    function hashHTMLSpan (html) {
+-@@ -3797,4 +3816,5 @@
++@@ -3797,4 +3838,5 @@
+  
+    text = globals.converter._dispatch('images.before', text, options, globals);
+ +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("![") === -1) return globals.converter._dispatch('images.after', text, options, globals);
+  
+    var inlineRegExp      = /!\[([^\]]*?)][ \t]*()\([ \t]?<?([\S]+?(?:\([\S]*?\)[\S]*?)?)>?(?: =([*\d]+[A-Za-z%]{0,4})x([*\d]+[A-Za-z%]{0,4}))?[ \t]*(?:(["'])([^"]*?)\6)?[ \t]?\)/g,
+-@@ -3899,4 +3919,10 @@
++@@ -3899,4 +3941,10 @@
+  
+    text = globals.converter._dispatch('italicsAndBold.before', text, options, globals);
+ +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("*") === -1 && text.indexOf("_") === -1) {
+@@ -77,13 +115,13 @@ diff --git a/dist/showdown.js b/dist/showdown.js
+ +  }
+  
+    // it's faster to have 3 separate regexes for each case than have just one
+-@@ -4392,4 +4418,5 @@
++@@ -4392,4 +4440,5 @@
+    if (options.strikethrough) {
+      text = globals.converter._dispatch('strikethrough.before', text, options, globals);
+ +    if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("~~") === -1) return globals.converter._dispatch('strikethrough.after', text, options, globals);
+      text = text.replace(/(?:~){2}([\s\S]+?)(?:~){2}/g, function (wm, txt) { return parseInside(txt); });
+      text = globals.converter._dispatch('strikethrough.after', text, options, globals);
+-@@ -4609,4 +4636,9 @@
++@@ -4609,4 +4658,9 @@
+  
+    text = globals.converter._dispatch('underline.before', text, options, globals);
+ +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("_") === -1) {
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 587f8a7..866ff44 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -8,7 +8,7 @@ overrides:
+   lodash-es: 4.18.1
+ 
+ patchedDependencies:
+-  showdown@2.1.0: 690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900
++  showdown@2.1.0: 970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f
+   style-mod@4.1.3: d084c85302b981e803483ab3d52c410b7096207c020df42692db46e7d1b70eb7
+ 
+ importers:
+@@ -101,7 +101,7 @@ importers:
+         version: 3.0.5
+       showdown:
+         specifier: ^2.1.0
+-        version: 2.1.0(patch_hash=690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900)
++        version: 2.1.0(patch_hash=970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f)
+       yaml:
+         specifier: ^2.8.3
+         version: 2.8.3
+@@ -3811,7 +3811,7 @@ snapshots:
+ 
+   shebang-regex@3.0.0: {}
+ 
+-  showdown@2.1.0(patch_hash=690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900):
++  showdown@2.1.0(patch_hash=970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f):
+     dependencies:
+       commander: 9.5.0
+ 
