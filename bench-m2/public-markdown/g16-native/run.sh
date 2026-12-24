@@ -1,74 +1,75 @@
 #!/usr/bin/env bash
 # bash run.sh "$udid" "$state" node "$here/benchmark.mjs" block G3 "$state/simulator.json" 1
-# On the first nonempty loopback chunk write '1' to process.env.G16_GO.
-# XCTest command times are not touch times. Only count trusted in-page touches.
+# An installed app is already foregrounded. Only the station writes G16_GO.
 set -euo pipefail
 [[ $# -ge 3 && -d "$2" && -n "${PACKAGE_READS:-}" ]] || exit 2
 here="$(cd "$(dirname "$0")" && pwd -P)"
 udid="$1"
 state="$(cd "$2" && pwd -P)"
 shift 2
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/g16-drag.XXXXXXXX")"
+tmp="$(mktemp -d /tmp/g16-hid.XXXXXXXX)"
 export G16_GO="$state/g16-go"
-runner=''
-docs=''
+socket="$tmp/hid.sock"
+companion=''
+worker=''
 cleanup() {
-    if [[ -n "$docs" ]]; then printf 1 > "$docs/g16-stop" 2>/dev/null || true; fi
-    if [[ -n "$runner" ]]; then kill "$runner" 2>/dev/null || true; fi
-    if [[ -L "$G16_GO" ]]; then unlink "$G16_GO"; fi
+    if [[ -n "$worker" ]]; then kill "$worker" 2>/dev/null || true; fi
+    if [[ -n "$companion" ]]; then kill "$companion" 2>/dev/null || true; fi
+    if [[ -f "$G16_GO" ]]; then unlink "$G16_GO"; fi
 }
 trap cleanup EXIT
+fail() { echo "$1" >&2; exit "$1"; }
 
-build=(xcrun xcodebuild -project "$here/NativeInteraction.xcodeproj" -scheme NativeInteraction
-  -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$tmp/build" -parallel-testing-enabled NO)
-if ! "${build[@]}" build-for-testing >"$tmp/build.log" 2>&1; then echo 11 >&2; exit 11; fi
-app="$(find "$tmp/build/Build/Products" -type d -name NativeInteractionTests-Runner.app -print -quit)"
-[[ -n "$app" ]] || { echo 12 >&2; exit 12; }
-bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
-touch "$tmp/start"
-"${build[@]}" test-without-building </dev/null >"$tmp/test.log" 2>&1 &
-runner=$!
-for ((n=0;n<150;n++)); do
-    if ! kill -0 "$runner" 2>/dev/null; then break; fi
-    if dir="$(xcrun simctl get_app_container "$udid" "$bundle" data 2>/dev/null)" &&
-       [[ -s "$dir/Documents/g16-ready" && "$dir/Documents/g16-ready" -nt "$tmp/start" ]]; then
-        docs="$dir/Documents"
-        break
-    fi
-    sleep 2
+# Same arm64 idb pair as the existing simulator HID driver.
+base=https://github.com/meta/idb/releases/download/v1.7.8
+wheel=fb_idb-1.7.8-py3-none-any.whl
+archive=idb-companion.macos-arm64.tar.gz
+fetch() {
+    curl -fsSL --retry 2 --max-time 90 "$base/$1" -o "$tmp/$1" >>"$tmp/install.log" 2>&1 || fail 21
+    [[ "$(shasum -a 256 "$tmp/$1" | awk '{print $1}')" == "$2" ]] || fail 22
+}
+fetch "$archive" 44369a2df0b62e3a1764de61bd09280999c7e9b27ea8f20bff1ea3a9db0302a2
+fetch "$wheel" ed8557a4c54ffee53006c1fe63f070cda567949312ab24be56faf987c5a3d04b
+mkdir "$tmp/companion"
+tar -xzf "$tmp/$archive" -C "$tmp/companion" >>"$tmp/install.log" 2>&1 || fail 23
+python_bin="$(command -v python3.14 || command -v python3.13 || command -v python3)" || fail 24
+"$python_bin" -m venv "$tmp/venv" >>"$tmp/install.log" 2>&1 || fail 24
+python_bin="$tmp/venv/bin/python"
+"$python_bin" -m pip --disable-pip-version-check install --only-binary=:all: --index-url https://pypi.org/simple \
+    "$tmp/$wheel" >>"$tmp/install.log" 2>&1 || fail 25
+IDB_COMPANION_TMPDIR="$tmp" "$tmp/companion/idb_companion" --udid "$udid" --grpc-domain-sock "$socket" \
+    </dev/null >"$tmp/companion.log" 2>&1 &
+companion=$!
+deadline=$((SECONDS + 25))
+until [[ -S "$socket" ]]; do
+    if (( SECONDS >= deadline )) || ! kill -0 "$companion" 2>/dev/null; then fail 26; fi
+    sleep 0.1
 done
-if [[ -z "$docs" ]]; then
-    printf 'Driver not ready. Did XCTest start, miss the runner, report a launch error, or time out?\n' >&2
-    for marker in 'Test Case' 'NotFound' 'Failed to launch' 'timed out'; do
-        grep -ic "$marker" "$tmp/test.log" >&2 || true
-    done
-    exit 13
-fi
-ln -s "$docs/g16-go" "$G16_GO"
-# Return the already launched fixture to the foreground after Runner startup.
-socket="$(node -p 'require(process.argv[1]).pilotSocket' "$state/simulator.json")"
-SIMCTL_CHILD_XDG_RUNTIME_DIR="${socket%/*}" SIMCTL_CHILD_RUST_LOG=warn \
-    xcrun simctl launch "$udid" com.tauritavern.client >/dev/null
+"$python_bin" "$here/drag.py" "$socket" "$udid" "$G16_GO" </dev/null >"$tmp/worker.log" 2>&1 &
+worker=$!
+deadline=$((SECONDS + 20))
+until [[ -f "$tmp/ready" ]]; do
+    if ! kill -0 "$worker" 2>/dev/null; then wait "$worker" || fail "$?"; fail 27; fi
+    if (( SECONDS >= deadline )); then fail 27; fi
+    sleep 0.1
+done
 "$@" >"$tmp/row.json"
-[[ -s "$G16_GO" ]] || { echo 17 >&2; exit 17; }
-cp "$docs/g16-touches.json" "$tmp/touches.json"
-printf 1 > "$docs/g16-stop"
-docs=''
+[[ -s "$G16_GO" ]] || fail 17
 status=0
-wait "$runner" || status=$?
-runner=''
+wait "$worker" || status=$?
+worker=''
 node - "$tmp/row.json" "$tmp/touches.json" "$PACKAGE_READS" "$status" <<'JS'
 const fs=require('node:fs');
 const [file,receipt,output,code]=process.argv.slice(2);
 const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const row=load(file),rows=load(output),events=load(receipt);
 if(!rows.length||JSON.stringify(rows.at(-1))!==JSON.stringify(row))process.exit(14);
-if(!Array.isArray(events)||events.length>4||!events.every((a,i)=>Array.isArray(a)&&a.length===3&&
-    a.every(Number.isSafeInteger)&&a[0]===i&&a[2]>=a[1]))process.exit(15);
+if(!Array.isArray(events)||events.length>2||!events.every((a,i)=>Array.isArray(a)&&a.length===3&&
+    a.every(Number.isSafeInteger)&&a[0]===i&&a[2]>=a[1]&&(!i||events[i-1][2]<=a[1])))process.exit(15);
 row.nativeDrive=events;
 row.nativeStatus=Number(code);
 rows[rows.length-1]=row;
 fs.writeFileSync(output,JSON.stringify(rows)+'\n');
 process.stdout.write(JSON.stringify(row)+'\n');
 JS
-[[ "$status" == 0 ]] || { echo 16 >&2; exit 16; }
+[[ "$status" == 0 ]] || fail "$status"
