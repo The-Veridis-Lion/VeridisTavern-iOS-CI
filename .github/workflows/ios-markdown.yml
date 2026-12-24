@@ -2,6 +2,10 @@ name: iOS synthetic rendering comparison
 on:
   workflow_dispatch:
     inputs:
+      pair_order:
+        type: choice
+        options: [forward, reverse]
+        default: forward
       trace_mode:
         type: choice
         options: [trace, counters]
@@ -22,6 +26,7 @@ jobs:
     timeout-minutes: 50
     env:
       VT_TRACE_MODE: ${{ inputs.trace_mode }}
+      VT_PAIR_ORDER: ${{ inputs.pair_order }}
       DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_16.4.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
       VT_IOS_SIM_DEVICE: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimDeviceType.iPhone-X' || 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' }}
       VT_IOS_SIM_RUNTIME: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimRuntime.iOS-16-4' || 'com.apple.CoreSimulator.SimRuntime.iOS-27-2' }}
@@ -40,7 +45,7 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Measure the final input callback on a single G1 installation
+      - name: Compare block detection under the same G1 installation
         run: |
           cd "$RUNNER_TEMP/base"
           echo "048d90d842046b1ca97e9da665e071c678b8444f9bfb8adfee35a338384469dc  After-iOS-Simulator.zip" | shasum -a 256 -c -

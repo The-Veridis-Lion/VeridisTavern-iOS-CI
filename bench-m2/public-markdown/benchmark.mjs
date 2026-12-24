@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import net from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
+import { trialTagScan } from './tag-scan.mjs';
 
 export function pageReadiness(acceptOnboarding) {
     const stage = globalThis.__TAURITAVERN_STARTUP_STAGE__;
@@ -31,7 +32,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
+async function measure(optimized, update, phase=0, modern=false, lastShift=0, trial=null) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -51,9 +52,41 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
         (i%3===1 ? '青色':'蓝色') + '车厢映着清晨的微光。“下一站就是港口了。”旅客收起地图，窗外是一望无际的海岸线。');
     const raw=lines.join('\n\n'), alt=raw.replaceAll('青色','绿色');
     const sd=globalThis.showdown;
+    const standard=sd.subParser('hashHTMLBlocks');
+    const selected=trial ? trial(sd) : standard;
+    if(modern || Boolean(trial)!==(selected!==standard))throw Error('wrong block detector');
+    sd.subParser('hashHTMLBlocks',selected);
+    if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector not installed');
+    // Normal text, a real opener, and a plugin observing the two helpers.
+    // Count the specific search call, not elapsed time, before warm-up.
+    const scanChecks=[];
+    const probeBlocks=text=>selected(text,{},{
+        converter:{_dispatch:(_n,t)=>t},gHtmlBlocks:[],
+    });
+    const search=String.prototype.search;
+    try {
+        let count=0;
+        String.prototype.search=function(r){
+            if(r instanceof RegExp && r.source.startsWith('^ {0,3}(<'))count++;
+            return search.apply(this,arguments);
+        };
+        if(probeBlocks('plain prose')!=='plain prose')throw Error('plain prose');
+        scanChecks.push(count);
+        if(!probeBlocks('   <DiV>demo</DiV>').includes('¨K0K'))throw Error('positive opener');
+    } finally {String.prototype.search=search;}
+    for(const name of ['regexIndexOf','isString']){
+        const saved=Object.getOwnPropertyDescriptor(sd.helper,name);
+        let reads=0;
+        try{
+            Object.defineProperty(sd.helper,name,{configurable:true,get(){reads++;return saved.value;}});
+            probeBlocks('plain prose');
+        }finally{Object.defineProperty(sd.helper,name,saved);}
+        scanChecks.push(reads);
+    }
+    if(scanChecks.join(',')!==(trial?'0,34,36':'34,34,36'))throw Error('block probe '+scanChecks.join(','));
     const stock=sd.subParser('unhashHTMLSpans');
     const chosen=stock;
-    // Exercise both installed paths before timing. No parser is replaced.
+    // Confirm G1's other installed paths before timing.
     const testGlobals={converter:{_dispatch:(_,text)=>text},gHtmlSpans:['<q>','</q>']};
     const replaceCount=(key,input,expect)=>{
         const fn=sd.subParser(key);
@@ -315,6 +348,10 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
         if(n%400===0)await frame();
     }
     stats.checked=checks.length;
+    if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector changed');
+    stats.tagScan=selected!==standard;
+    stats.scanChecks=scanChecks;
+    sd.subParser('hashHTMLBlocks',standard);
     stats.pluginReads=pluginReads;
     stats.modern=modern;
     stats.policy=policy;
@@ -504,9 +541,13 @@ async function runBlock(variant, stateFile) {
     sampler.unref();
     fs.closeSync(fd);
     const pair=[];
-    const schedule=[[0,0],[35,65],[0,65],[35,0],[35,0],[0,65],[35,65],[0,0]];
+    const reversed=process.env.VT_PAIR_ORDER==='reverse';
+    const schedule=[[0,0],[35,65],[0,65],[35,0]].flatMap(([phase,shift],i)=>{
+        const first=(i===1||i===3)!==reversed;
+        return [[phase,shift,first],[phase,shift,!first]];
+    });
     try {
-    for(const [phase,shift] of schedule){
+    for(const [phase,shift,trial] of schedule){
         const mode='quiet';
         const quiet=mode==='quiet';
         const queries=[],anchors=[];
@@ -540,7 +581,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial?'('+trialTagScan.toString()+')':'null'}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -560,6 +601,8 @@ async function runBlock(variant, stateFile) {
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
+            assert.equal(job.result.tagScan,trial);
+            assert.equal(job.result.draftOK,true);
             assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
                 job.result.writes.length===78 && job.result.moves.length===4);
             clearInterval(beat);
