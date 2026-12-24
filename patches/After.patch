@@ -2417,3 +2417,30 @@ diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
  patchedDependencies:
 +  showdown@2.1.0: patches/showdown@2.1.0.patch
    style-mod@4.1.3: patches/style-mod@4.1.3.patch
+diff --git a/src/scripts/chats.js b/src/scripts/chats.js
+index 502284d..16bc909 100644
+--- a/src/scripts/chats.js
++++ b/src/scripts/chats.js
+@@ -1978,11 +1978,6 @@ export function addDOMPurifyHooks() {
+             }
+         }
+ 
+-        const isMediaAllowed = isExternalMediaAllowed();
+-        if (isMediaAllowed) {
+-            return;
+-        }
+-
+         if (!(node instanceof Element)) {
+             return;
+         }
+@@ -1997,6 +1992,10 @@ export function addDOMPurifyHooks() {
+             case 'EMBED':
+             case 'OBJECT':
+             case 'IMG': {
++                if (isExternalMediaAllowed()) {
++                    return;
++                }
++
+                 const isExternalUrl = (url) => (url.indexOf('://') > 0 || url.indexOf('//') === 0) && !url.startsWith(window.location.origin);
+                 const src = node.getAttribute('src');
+                 const data = node.getAttribute('data');
