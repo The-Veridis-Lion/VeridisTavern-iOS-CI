@@ -124,7 +124,7 @@ async function runBlock(variant, stateFile, bootstrap) {
     try {
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
-        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state,(${watchButton.toString()})).then(
+        (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state,(${watchButton.toString()}),${variant==='inline'}).then(
             ()=>state.done=true,e=>{state.failed=Number(e?.stage)||state.stage;state.http=Number(e?.http)||0;state.done=true;});
         return true;
     })()`);
@@ -187,6 +187,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
+            requireCheck(r.geometry.length===36 && r.geometry.every(x=>x.length===14 && x.every(Number.isFinite)),'numeric geometry');
             requireCheck(r.buttons.every(x=>x.slice(0,5).every(Number.isFinite) && x[5].every(y=>y.every(Number.isFinite))),'numeric callbacks');
             requireCheck(r.buttons.some(x=>x[5].some(y=>y[0]===3 && y[3]===1)),'expand shown');
             console.error('Verified synthetic chat files, stream and requests');

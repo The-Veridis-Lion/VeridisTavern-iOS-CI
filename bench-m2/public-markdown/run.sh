@@ -62,14 +62,14 @@ measure() {
 }
 measure clock 1
 reinstall "$after"
-measure clock 2
+measure inline 2
 reinstall "$after"
-measure clock 3
+measure inline 3
 reinstall "$m2"
 measure clock 4
 node - "$state"/block-{1,2,3,4}.json > "$output" <<'JS'
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const rows=process.argv.slice(2).map(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-assert.deepEqual(rows.map(r=>r.variant),['clock','clock','clock','clock']);
+assert.deepEqual(rows.map(r=>r.variant),['clock','inline','inline','clock']);
 process.stdout.write(JSON.stringify(rows)+'\n');
 JS

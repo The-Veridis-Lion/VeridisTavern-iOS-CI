@@ -10,7 +10,7 @@ export function station() {
 }
 
 // A local-only renderer task. Transport and persistence are the installed app's.
-export async function exercise(url, sample, state, watchButton) {
+export async function exercise(url, sample, state, watchButton, narrow) {
     const {history,question,reply,model,temperature,top,limit}=sample;
     const out=state.report;
     const time=()=>Math.round(performance.now()),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -142,6 +142,13 @@ export async function exercise(url, sample, state, watchButton) {
     const frame=()=>new Promise(ok=>requestAnimationFrame(()=>ok(time())));
     let start=0,stream=0;
     const keys=out.keys=[],moves=out.moves=[];
+    // Compare the same app in fresh installs. Keep the CSS in the generated
+    // exercise only. No change to the button, the input or any event handler.
+    const host=editor.parentElement, expand=document.getElementById('send_textarea_expand');
+    const style=document.createElement('style');
+    style.textContent=narrow ? '@supports (contain: inline-size) and (not (field-sizing: content)) { :where(#nonQRFormItems:has(> #send_textarea.tt-ios-stream-editor)) { contain: inline-size; } }' : '';
+    document.head.appendChild(style);
+    out.geometry=[];
     const buttonProbe=watchButton(editor);
     async function edit(i) {
         const due=start+6400+i*315;
@@ -153,6 +160,11 @@ export async function exercise(url, sample, state, watchButton) {
         buttonProbe.end();editing=-1;
         const sent=time(),r1=await frame(),r2=await frame();
         keys.push([i,at-due,sent-at,r1-due,r2-due,tick]);
+        // Keep geometry checks after the two measured callbacks in both arms.
+        const b=expand.getBoundingClientRect(), h=host.getBoundingClientRect(), f=editor.getBoundingClientRect();
+        out.geometry.push([i,stream,+editor.classList.contains('tt-ios-stream-editor'),
+            +(getComputedStyle(host).contain==='inline-size'),+expand.hidden,
+            f.height,f.width,b.top,b.right,h.width,h.height,editor.selectionStart,editor.selectionEnd,editor.scrollHeight]);
     }
     async function scroll(i) {
         const due=start+8100+i*2700;
@@ -209,6 +221,7 @@ export async function exercise(url, sample, state, watchButton) {
     step(23);
     if(interaction)await interaction;
     out.buttons=buttonProbe.finish();
+    style.remove();
     for(const [name,fn] of listeners)bus.removeListener(name,fn);
     jq.ajax=ajax;jq.event.handlers=handlers;
     await sleep(680);
