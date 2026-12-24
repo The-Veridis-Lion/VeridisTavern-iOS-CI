@@ -1,4 +1,8 @@
-import { selectorBench } from './selector-bench.mjs';
+import { blockBench } from './block-bench.mjs';
+import { trialTagScan as control } from './control-scan.mjs';
+import { trialTagScan as words } from './word-scan.mjs';
+const early = words.toString().replace('            var q=p, c, k;', '            var initial=text.charCodeAt(p+1); if(initial===47 || (initial|32)===113) continue;'+' var q=p, c, k;');
+if(early===words.toString())throw Error('prefix injection');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -109,7 +113,7 @@ async function runBlock(variant, stateFile) {
     const reverse=process.env.VT_PAIR_ORDER==='reverse';
     const ready=await evalMain(`(()=>{
         const out=window.__vtQueueTrial={};
-        (${selectorBench.toString()})(${reverse}).then(
+        (${blockBench.toString()})(${reverse},[${control.toString()},${words.toString()},${early}]).then(
             data=>{out.rows=data},e=>{out.error=String(e).slice(0,120)});
         return true;
     })()`);
@@ -119,11 +123,10 @@ async function runBlock(variant, stateFile) {
         const data=await readOnly('window.__vtQueueTrial','result');
         if(data.error)throw Error(data.error);
         if(data.rows){
-            assert.equal(data.rows.length,50);
+            assert.equal(data.rows.length,144);
             for(const row of data.rows){
-                assert.equal(row.times.length,36);
-                assert.equal(row.count,124);
-                assert.ok(row.positive>0);
+                assert.equal(row.times.length,3);
+                assert.ok(row.count>=78 && row.searches.length===4);
             }
             const output=JSON.stringify(data.rows)+'\n';
             fs.writeFileSync(process.env.PACKAGE_READS,output);
@@ -132,6 +135,6 @@ async function runBlock(variant, stateFile) {
         }
         await delay(1000);
     }
-    throw Error('missing selector results');
+    throw Error('missing block timings');
 }
 await runBlock('G3',process.argv[4]);
