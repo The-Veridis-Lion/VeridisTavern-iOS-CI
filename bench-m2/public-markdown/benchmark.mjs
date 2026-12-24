@@ -186,7 +186,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
             requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             requireCheck(r.completeText && r.body.length>0 && r.firstContent>0,'visible message content');
-            requireCheck(r.queued>0 && r.follow.length===4 && r.follow.every(x=>!x.tag || (x.applied && x.frame2 && x.jump && x.returned)),'queued stream jumps');
+            requireCheck(r.queued>0 && r.follow.length===4 && r.follow.every(x=>!x.tag || (x.applied && x.gesture?.length===3 && x.frame2 && x.jump && x.returned)),'queued stream jumps');
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }

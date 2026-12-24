@@ -216,11 +216,26 @@ export async function exercise(url, sample, state) {
         app.scrollChatToBottom();
         item.reset=[stamp(),readTop(),gap()];
     }
+    // Synthetic contact on both arms. Travel is still the controlled
+    // scrollTop assignment below, not a claim about UIKit touch delivery.
+    function gesture(item,index,y){
+        const event=new Event(['touchstart','touchmove','touchend'][index]);
+        const point={identifier:0,clientY:y};
+        Object.defineProperties(event,{
+            touches:{value:index===2?[]:[point]},
+            changedTouches:{value:[point]},
+        });
+        item.gesture.push([index,stamp(),y]);
+        chat.dispatchEvent(event);
+    }
     async function scroll(item){
         trial=item;
         const at=time(),tick=stream,before=chat.scrollTop;
         item.lastBottom=lastBottom;
         item.before=[stamp(),readTop(),gap(),tick];
+        item.gesture=[];
+        gesture(item,0,160);
+        gesture(item,1,320);
         chat.scrollTop=before-160;
         item.applied=[stamp(),readTop(),gap()];
         const sent=time(),r1=await frame();
@@ -228,6 +243,7 @@ export async function exercise(url, sample, state) {
         const r2=await frame();
         item.frame2=[stamp(),readTop(),gap()];
         moves.push([item.i,0,sent-at,r1-at,r2-at,Math.round(before-chat.scrollTop),tick]);
+        gesture(item,2,-1);
         trial=null;
         app.scrollChatToBottom();
         item.jump=[stamp(),readTop(),gap()];
