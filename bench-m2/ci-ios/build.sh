@@ -12,6 +12,7 @@ if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
 fi
 
 checkout="$(cd "$1" && pwd -P)"
+node "$(dirname "$0")/g6-queue.mjs" "$checkout/src/lib/jquery-3.5.1.min.js"
 mkdir -p "$2"
 output="$(cd "$2" && pwd -P)"
 apple="$checkout/src-tauri/crates/tauritavern/gen/apple"
