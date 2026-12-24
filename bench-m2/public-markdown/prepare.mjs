@@ -1,4 +1,4 @@
-// Isolated changes to three parts of the rendering path plus two controls in opposite orders in a new WKWebView. No TT profile.
+// Measure the actual painted characters on a generated page, with the same 24 outputs as the drag test.
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -49,13 +49,15 @@ const measure=test.slice(test.indexOf('async function measure'),test.indexOf('fu
     .replace('const content = createBlockContent();','const content = baseline(window.morphdom);')
     .replace('    const fmt = s => app.messageFormatting(s,\'Demo\',false,false,undefined);', `    const app={converter};
     const fmt=s=>DOMPurify.sanitize(app.converter.makeHtml(s.replace(/“[^”]*”/g,x=>'<q>'+x+'</q>')), {MESSAGE_SANITIZE:true,ADD_TAGS:['custom-style']});`);
-fs.writeFileSync(out+'/index.html',`<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+fs.writeFileSync(out+'/index.html',`<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 body{margin:0;color:#242424;font:17px/1.6 -apple-system,sans-serif}
-#chat{height:82vh;overflow:auto;padding:12px;background:#f9f9f9}
+#chat{height:640px;overflow:auto;padding:12px;background:#f9f9f9}
 #chat .mes .mes_text p{margin:0 0 .5em}
 #chat .mes[is_user="false"] .mes_block .mes_text q{color:#375945;border-radius:6px;border:1px solid #e1dbda;box-shadow:0 1px 2px #0002}
-textarea{width:94%;display:block;margin:auto;font:inherit}
+textarea{position:fixed;left:26px;top:686px;display:block;margin:0;padding:0;width:300px;height:40px;
+-webkit-appearance:none;border:none;background:white;color:black;resize:none;font:24px/36px -apple-system,sans-serif;
+letter-spacing:0;text-align:left;white-space:pre;overflow:hidden}
 </style>
 <section id="chat"></section><textarea id="send_textarea"></textarea>
 <script>window.done=v=>window.webkit.messageHandlers.done.postMessage(JSON.stringify(v));window.onerror=e=>done({error:String(e)})</script>
@@ -79,7 +81,7 @@ addShowdownPatch(window.showdown);
 ${register}
 ${measure}
 (async()=>{
-    const update=updater(), selective=updater(true), output=[];
+    const update=updater(), output=[];
     // Exercise both paths before measuring either. All prose is generated here.
     for(const fast of [false,true]) {
         window.__case=fast?2:0;window.__guarded=fast;
@@ -88,18 +90,13 @@ ${measure}
         if(warm.match!==156 || warm.same!==14)throw Error('warmup');
     }
     window.webkit.messageHandlers.done.postMessage('warm');
-    window.__calibrate=true;
-    for(const mode of ['plain','phase']){
-        const seq=mode==="plain"?[0,2,6,7,8,8,7,6,2,0]:[7,8,2,0,6,6,0,2,8,7];
-        for(const n of seq){
-            window.__round=output.length;
-            window.__guarded=n>=2;
-            window.__case=n;
-            select(window.__guarded);
-            await new Promise(r=>setTimeout(r,500));
-            const b=await measure(Boolean(n),n===8?selective:update,register,mode==='phase'?35:0);
-            output.push({...b,variant:n,mode,pass:output.length%2,outside:[],rpcTimes:[]});
-        }
+    await new Promise(r=>setTimeout(r,4800));
+    for(const n of [0,2,2,0,2,0,0,2]){
+        window.__case=n;window.__guarded=n===2;
+        select(window.__guarded);
+        await new Promise(r=>setTimeout(r,400));
+        const b=await measure(Boolean(n),update,register);
+        output.push({...b,variant:n,pass:output.length});
     }
     done(output);
 })().catch(e=>done({error:String(e)+' at '+e.line}));`);

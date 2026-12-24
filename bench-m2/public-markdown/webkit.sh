@@ -30,30 +30,47 @@ udid="$(xcrun simctl create 'iOS prose' "$VT_IOS_SIM_DEVICE" "$VT_IOS_SIM_RUNTIM
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 echo "$udid" > "$RUNNER_TEMP/udid"
-build=(xcrun xcodebuild -project "$here/gesture/NativeInteraction.xcodeproj" -scheme NativeInteraction
-  -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO)
-echo 'Build UI gesture test'
-if ! "${build[@]}" build-for-testing >"$RUNNER_TEMP/build.log" 2>&1; then
-  grep -i 'error:' "$RUNNER_TEMP/build.log" | tail -12; exit 1
-fi
+xcrun --sdk macosx clang -fobjc-arc -framework Foundation -framework AVFoundation -framework CoreGraphics -framework CoreVideo -framework CoreMedia "$here/read-video.m" -o "$RUNNER_TEMP/read-video"
 xcrun simctl install "$udid" "$app"
-# XCTest launches the probe and waits for the page's per-round accessibility marker.
-# No simctl polling while the test process starts or while a gesture is in progress.
-echo 'Testing generated page'
-"${build[@]}" test-without-building </dev/null 2>&1 | tee "$RUNNER_TEMP/test.log"
 data="$(xcrun simctl get_app_container "$udid" "$id" data)/Documents"
+xcrun simctl launch "$udid" "$id"
 for ((i=0;i<120;i++));do
-    if [[ -s "$data/x-webkit.json" ]];then break; fi
+    [[ ! -f "$data/warm" && ! -s "$data/x-webkit.json" ]] || break
     sleep 1
 done
-node - "$data/x-webkit.json" "$data/ticks.json" "$data/finger.json" "$RUNNER_TEMP/x-webkit.json" <<'JS'
-const [d,ticks,points]=process.argv.slice(2,5).map(f=>require(f));
+[[ -f "$data/warm" ]] || { head -c 160 "$data/x-webkit.json"; exit 1; }
+movie="$RUNNER_TEMP/typing.mov"
+# Keep the recording on this fresh simulator runner. Only cropped ink counts and clock numbers leave it.
+python3 - "$udid" "$movie" "$data/x-webkit.json" <<'PY'
+import pathlib, signal, subprocess, sys, time
+udid, movie, report = sys.argv[1:]
+record = subprocess.Popen(['xcrun','simctl','io',udid,'recordVideo','--codec=h264',movie], stdin=subprocess.DEVNULL)
+for i in range(150):
+    if pathlib.Path(report).exists() or record.poll() is not None:
+        break
+    time.sleep(1)
+record.send_signal(signal.SIGINT)
+record.wait(timeout=60)
+PY
+"$RUNNER_TEMP/read-video" "$movie" >"$RUNNER_TEMP/counts"
+node - "$data/x-webkit.json" "$RUNNER_TEMP/counts" "$RUNNER_TEMP/x-webkit.json" <<'JS'
+const fs=require('node:fs');
+const [source,frames,target]=process.argv.slice(2);
+const d=require(source);
 if(d.error)throw Error(d.error);
-if(d.length!==20||!d.every(b=>b.seen&&b.same===14&&b.match===156&&b.keys.length===10&&b.delivered.length===24&&b.writes.at(-1)[0]===12480))throw Error('incomplete');
+if(d.length!==8||!d.every(b=>b.seen&&b.same===14&&b.match===156&&b.ink.length===10&&b.delivered.length===24&&b.writes.at(-1)[0]===12480))throw Error('incomplete');
+const samples=fs.readFileSync(frames,'utf8').trim().split(/\n/).map(line=>JSON.parse(line));
+const period=2**20;
 for(const b of d){
-    b.native=ticks.filter(t=>t[0]>=b.calibration[0][0]-180 && t[0]<=b.endWall+100);
-    b.finger=points.filter(t=>t[0]>=b.calibration[2][0] && t[0]<=b.endWall);
+    b.screen=[];
+    for(const [pts,w,h,value,ink] of samples){
+        if(value<0)continue;
+        const time=value+period*Math.round((b.wall-value)/period);
+        if(time>=b.wall-350&&time<=b.endWall+150)b.screen.push([pts,time,...ink]);
+    }
+    console.log(b.variant,b.box,b.screen.length,b.screen[0]?.slice(2),b.screen.at(-1)?.slice(2));
 }
-console.log(d.map(b=>[b.variant,b.elapsed,b.finger.length,b.touches.length,b.scrolls.length,b.yields.length]));
-require('node:fs').writeFileSync(process.argv[5],JSON.stringify(d));
+console.log('All video frames',samples.length,samples[0].slice(1,3),'with clock',samples.filter(s=>s[3]>=0).length);
+fs.writeFileSync(target,JSON.stringify(d));
+if(!d.every(b=>b.screen.length>12))throw Error('too few decoded timestamps');
 JS

@@ -114,33 +114,10 @@ async function measure(optimized, update, register, phase=0) {
     }
     stats.viewport=chat.clientHeight;
     chat.scrollTop=chat.scrollHeight;
-    if(window.__calibrate){
-        stats.calibration=[];
-        for(const step of [0,-73,73]){
-            if(step)chat.scrollTop+=step;
-            await frame();await frame();await sleep(250);
-            stats.calibration.push([Date.now(),Math.round(chat.scrollTop),Math.round(window.scrollY)]);
-        }
-    }
-    await sleep(300);
-
-    stats.touches=[]; stats.scrolls=[];
-    const names=['touchstart','touchmove','touchend','touchcancel'];
-    let beginGesture;
-    const touch=e=>{
-        stats.touches.push([Date.now(),names.indexOf(e.type),Math.round(e.changedTouches[0]?.clientY??-1),+e.isTrusted]);
-        if(e.type==='touchstart'&&e.isTrusted)beginGesture?.();
-    };
-    const onScroll=()=>stats.scrolls.push([Date.now(),Math.round(chat.scrollTop)]);
-    for(const name of names)chat.addEventListener(name,touch,{passive:true});
-    chat.addEventListener('scroll',onScroll,{passive:true});
-    if(window.__calibrate){
-        await new Promise((ok,fail)=>{
-            const timer=setTimeout(()=>fail(Error('no drag '+window.__round)),160000);
-            beginGesture=()=>{clearTimeout(timer);ok()};
-            window.webkit.messageHandlers.done.postMessage('arm'+window.__round);
-        });
-    }
+    await sleep(500);
+    const box=editor.getBoundingClientRect();
+    stats.box=[innerWidth,innerHeight,box.left,box.top,box.width,box.height];
+    stats.ink=[];
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
     const later=async due=>{await sleep(Math.max(0,begin+due-clock()));return begin+due;};
     let running=true;
@@ -153,10 +130,12 @@ async function measure(optimized, update, register, phase=0) {
     })();
     const edit=async when=>{
         const due=await later(when), t=clock();
+        const before=Date.now();
         editor.value+='山';
         editor.dispatchEvent(new InputEvent('input',{bubbles:true,data:'山',inputType:'insertText'}));
         const size=editor.value.length;
-        const done=clock(), r1=await frame(), r2=await frame();
+        const done=clock(), after=Date.now(), r1=await frame(), one=Date.now(), r2=await frame();
+        stats.ink.push([size,when,before,after,one,Date.now()]);
         stats.keys.push([round(t-due),round(done-t),round(r1-due),round(r2-due),editor.value.length,size,round(when)]);
     };
     stats.phase=phase;
@@ -165,8 +144,6 @@ async function measure(optimized, update, register, phase=0) {
     const sw=new Stopwatch(getStreamingRenderInterval({configuredFps:30,hidden:document.hidden}));
     stats.delivered=[];
     stats.yields=[];
-    // An observer in each variant flags writes competing with a pending
-    // gesture, even when the control continues writing immediately.
 
     stats.atRisk=[];
     const actions=Array.from({length:10},(_,i)=>edit(80+i*185));
@@ -192,8 +169,6 @@ async function measure(optimized, update, register, phase=0) {
     stats.width=live.offsetWidth;
     stats.paragraphs=live.querySelectorAll('p').length;
     stats.seen=document.visibilityState==='visible';
-    for(const name of names)chat.removeEventListener(name,touch);
-    chat.removeEventListener('scroll',onScroll);
     clearInterval(heartbeat);
     globalThis.fetch=originalFetch;
     document.removeEventListener('visibilitychange',markVis);
