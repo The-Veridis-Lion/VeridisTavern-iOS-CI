@@ -2529,3 +2529,70 @@ index 587f8a7..866ff44 100644
      dependencies:
        commander: 9.5.0
  
+diff --git a/src/scripts/tauri/message/block-content.js b/src/scripts/tauri/message/block-content.js
+index 28976c3c09010602e4a47ddec3f68151893ff2f4..c73f318e30c6ef87ab3fe975c04d0b131d6e9c02 100644
+--- a/src/scripts/tauri/message/block-content.js
++++ b/src/scripts/tauri/message/block-content.js
+@@ -1,11 +1,37 @@
+ // @ts-check
+ 
+ import { morphdom } from '../../../lib.js';
++import { hostPlatform } from '../../util/host-identity.js';
+ import { segmentExistingTextInElement } from '../../util/stream-fadein.js';
+ 
+ // Ids repeat across messages, so they do not identify nodes.
+ const MORPH_OPTIONS = { getNodeKey: () => undefined };
+ const WRITES = { childList: true, subtree: true, characterData: true, attributes: true };
++const originalSetter = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')?.set;
++
++// A custom element or a replacement setter can observe the original parse parent.
++// Leave RegExp statics alone between formatting and plugin callbacks.
++/** @param {HTMLElement} content @param {string} html */
++function canParseInPlace(content, html) {
++    if (hostPlatform() !== 'ios' || CSS.supports('content-visibility', 'auto')
++        || content.localName !== 'div' || content.ownerDocument.contentType !== 'text/html'
++        || content.namespaceURI !== 'http://www.w3.org/1999/xhtml' || content.hasAttribute('is')) return false;
++    /** @type {object | null} */
++    let proto = content;
++    while (proto && !Object.prototype.hasOwnProperty.call(proto, 'innerHTML')) proto = Object.getPrototypeOf(proto);
++    if (!proto || Object.getOwnPropertyDescriptor(proto, 'innerHTML')?.set !== originalSetter) return false;
++    for (let i = html.indexOf('-'); i >= 0; i = html.indexOf('-', i + 1)) {
++        for (let j = i - 1; j >= 0 && !' >/-'.includes(html[j]); j--) {
++            if (html[j] === '<') return false;
++        }
++    }
++    for (let i = html.indexOf('='); i >= 0; i = html.indexOf('=', i + 1)) {
++        let j = i - 1;
++        while (j >= 0 && html.charCodeAt(j) <= 32) j--;
++        if ((html.charCodeAt(j) | 32) === 115 && (html.charCodeAt(j - 1) | 32) === 105) return false;
++    }
++    return true;
++}
+ 
+ /**
+  * Writes successive versions of an element's content, given as blocks of HTML joined by line breaks. A block equal
+@@ -53,17 +79,19 @@ export function createBlockContent() {
+         }
+         // The nodes of the blocks this write changes.
+         const content = /** @type {HTMLElement} */ (target.cloneNode(false));
+-        /** @param {number} i */
+-        const parse = i => {
+-            const holder = /** @type {HTMLElement} */ (target.cloneNode(false));
++        // With a whole-message formatting hook, the only block fills the entire detached draft.
++        const direct = next.length === 1 && !fadeIn && canParseInPlace(content, next[0]);
++        /** @param {number} i @param {boolean} [inPlace] */
++        const parse = (i, inPlace = false) => {
++            const holder = inPlace ? content : /** @type {HTMLElement} */ (target.cloneNode(false));
+             holder.innerHTML = (i ? '\n' : '') + next[i];
+             if (fadeIn) segmentExistingTextInElement(holder);
+             const parsed = [...holder.childNodes];
+-            content.append(...parsed);
++            if (!inPlace) content.append(...parsed);
+             return parsed;
+         };
+         /** @type {Array<ChildNode[] | null>} */
+-        const fresh = next.map((_, i) => same(i) ? null : parse(i));
++        const fresh = next.map((_, i) => same(i) ? null : parse(i, direct));
+ 
+         function commit() {
+             /** @type {ChildNode[][]} */
