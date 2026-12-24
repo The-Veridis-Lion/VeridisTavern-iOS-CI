@@ -63,7 +63,7 @@ test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw "$info")" = 'c
 executable="$(plutil -extract CFBundleExecutable raw "$info")"
 test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
 xcrun vtool -show-build "$bundle/$executable"
-ipa="$output/VeridisTavern-G3-iPhone.ipa"
+ipa="$output/VeridisTavern-G15b-iPhone.ipa"
 (cd "$output" && /usr/bin/zip -qry "$ipa" Payload)
 shasum -a 256 "$ipa"
 printf 'ipa=%s\n' "$ipa" >> "$GITHUB_OUTPUT"
