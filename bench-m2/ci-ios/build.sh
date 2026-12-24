@@ -36,8 +36,11 @@ export TAURITAVERN_IOS_POLICY_PROFILE=full
 unset TAURITAVERN_SKIP_WEB_BUILD
 # The locked CLI starts the options server used by the checked-in Xcode build
 # phase. For this target it extracts the .app directly from the simulator
-# archive instead of exporting an IPA. 'build' also embeds frontendDist in Debug.
-node scripts/tauri-app.mjs --prepare-frontend ios build --ci --debug \
+# archive instead of exporting an IPA. This job only targets the simulator.
+# Build TT and the tokenizer with their normal release profiles. Only the
+# simulator test driver needs its debug-only hooks to run the station test.
+printf '\n[profile.release.package.tauri-plugin-pilot]\ndebug-assertions = true\n' >> src-tauri/Cargo.toml
+node scripts/tauri-app.mjs --prepare-frontend ios build --ci \
     --target aarch64-sim --no-sign --features devtools-pilot -- --locked
 
 built_app="$apple/build/arm64-sim/TauriTavern.app"
@@ -54,6 +57,7 @@ if [[ "$bundle_id" != com.tauritavern.client || "$platform" != iPhoneSimulator |
     echo 'The build did not produce the expected arm64 simulator application.' >&2
     exit 3
 fi
+LC_ALL=C grep -aq 'tauri-pilot-' "$built_app/$executable"
 
 app="$output/TauriTavern.app"
 archive="$output/M2-iOS-Simulator.zip"
