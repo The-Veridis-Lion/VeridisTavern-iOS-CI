@@ -16,6 +16,7 @@ export async function mockStation(){
             res.writeHead(404);res.end();return;
         }
         try{
+            metrics.requestWall=Date.now();
             const blocks=[];for await(const b of req)blocks.push(b);
             const p=JSON.parse(Buffer.concat(blocks).toString('utf8'));
             metrics.posts++;metrics.stream=p.stream===true;
@@ -34,6 +35,7 @@ export async function mockStation(){
             metrics.present=indexes.filter(x=>x[0]).length;
             metrics.roles=indexes.filter(x=>x[1]).length;
             metrics.ordered=ordered;
+            metrics.once=sample.history.every((_,i)=>text.reduce((n,s)=>n+s.split('Station-'+i+'-open ').length-1,0)===1);
             metrics.short=text.some((s,j)=>s.includes(sample.question) && j>last && p.messages[j].role==='user');
             metrics.bytes=Buffer.byteLength(sample.reply);
             if(!metrics.stream){res.writeHead(409);res.end();return;}
@@ -42,6 +44,7 @@ export async function mockStation(){
             const send=(delta,finish_reason=null)=>res.write('data: '+JSON.stringify({
                 id:'vt-local',object:'chat.completion.chunk',model:sample.model,created:1700000000,
                 choices:[{index:0,delta,finish_reason}]})+'\n\n');
+            metrics.responseWall=Date.now();
             send({role:'assistant',content:''});
             const begin=performance.now();
             for(let i=0;i<sample.reply.length && !res.destroyed;i+=80) {

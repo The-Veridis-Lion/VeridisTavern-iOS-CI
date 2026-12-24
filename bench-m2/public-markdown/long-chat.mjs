@@ -33,7 +33,8 @@ export async function exercise(url, sample, state) {
     await app.getCharacters();
     check(app.characters.some(c=>c.avatar===avatar),12);
     const vars=n=>Object.fromEntries(Array.from({length:n},(_,i)=>['station_'+i,i+1]));
-    const sameVars=(m,n)=>Object.entries(vars(n)).every(([k,v])=>m?.variables?.[k]===v);
+    const sameVars=(m,n)=>Object.entries(vars(n)).every(([k,v])=>m?.variables?.[k]===
+        (n===32 && k==='station_0'?4001:v));
     const save=async(file,lines,n)=>{
         const header={user_name:'unused',character_name:'unused',chat_metadata:{integrity:'vt-'+n,variables:vars(n)}};
         const messages=lines.map((mes,i)=>({name:i%2?user:character,is_user:Boolean(i%2),is_system:false,
@@ -76,6 +77,45 @@ export async function exercise(url, sample, state) {
     step(9);
     await open(A,1);await open(B,2);
     out.bOpen=[goodB(app.chat),sameVars(app.chat_metadata,273),app.getCurrentChatId()===B];
+    const jq=window.jQuery,ajax=jq.ajax,handlers=jq.event.handlers;
+    let editing=-1;
+    out.matchTimes=[];out.stages=[];out.counts=[];out.changed=false;
+    jq.event.handlers=function(e,group){
+        if(editing===-1 || this!==document || e.type!=='input' || e.target!==editor)
+            return Reflect.apply(handlers,this,arguments);
+        const t=time(),queue=Reflect.apply(handlers,this,arguments);
+        out.matchTimes.push([editing,time()-t,group.delegateCount,queue.length]);
+        return queue;
+    };
+    jq.ajax=function(options){
+        const endpoint=typeof options==='string'?options:options?.url;
+        if(typeof endpoint!=='string' || !endpoint.includes('/api/tokenizers/'))return Reflect.apply(ajax,this,arguments);
+        const entry=[time(),0,Number(endpoint.includes('count-batch')),options?.data?.length||0,0];
+        out.counts.push(entry);
+        const p=Reflect.apply(ajax,this,arguments);
+        const complete=ok=>{entry[1]=time();entry[4]=ok;};
+        const done=data=>{
+            complete(1);
+            entry.push(data?.token_counts?.length??0,data?.fallback===false?0:data?.fallback===true?1:-1);
+        };
+        if(typeof p?.done==='function')p.done(done).fail(()=>complete(-1));
+        else p?.then?.(done,()=>complete(-1));
+        return p;
+    };
+    const listeners=['GENERATION_STARTED','GENERATION_AFTER_COMMANDS','MESSAGE_SENT',
+        'CHAT_COMPLETION_PROMPT_READY','MESSAGE_RECEIVED','CHARACTER_MESSAGE_RENDERED','GENERATION_ENDED',
+        'GENERATE_AFTER_DATA','USER_MESSAGE_RENDERED']
+        .map((name,i)=>[types[name],(a,b,c)=>{
+            const dry=i<2?c:i===3?a?.dryRun:i===7?b:undefined;
+            out.stages.push([i,time(),typeof dry==='boolean'?Number(dry):-1]);
+            if(name==='CHARACTER_MESSAGE_RENDERED' && app.chat.length===83){
+                const local=ctx().variables.local;
+                const was=Number(local.get('station_0'));
+                local.set('station_0',4001);
+                out.changed=was===1 && Number(local.get('station_0'))===4001;
+            }
+        }]);
+    for(const [name,fn] of listeners)bus.on(name,fn);
     step(10);
     await open(C,3);
     check(app.chat.length===history.length && history.every((s,i)=>app.chat[i].mes===s),20);
@@ -91,8 +131,9 @@ export async function exercise(url, sample, state) {
     settings.max_context_unlocked=true;
     settings.n=1;
     document.querySelector('#api_button_openai').click();
-    for(let i=0;i<150 && (!app.online_status||app.online_status==='no_connection');i++)await sleep(200);
-    await sleep(1300);
+    const listed=()=>[...document.querySelectorAll('.model_custom_select option')].some(o=>o.value===model);
+    for(let i=0;i<150 && !listed();i++)await sleep(200);
+    out.listed=listed();
     out.connected=Boolean(app.online_status && app.online_status!=='no_connection');
     check(ctx().mainApi==='openai' && ctx().chatCompletionSettings.custom_url===url &&
         ctx().chatCompletionSettings.chat_completion_source==='custom',21);
@@ -102,25 +143,28 @@ export async function exercise(url, sample, state) {
     let start=0,stream=0;
     const keys=out.keys=[],moves=out.moves=[];
     async function edit(i) {
-        const due=start+380+i*315;
+        const due=start+6400+i*315;
         await sleep(Math.max(0,due-time()));
-        const at=time();
+        const at=time(),tick=stream;
+        editing=i;
         editor.value+='山';
         editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'山'}));
+        editing=-1;
         const sent=time(),r1=await frame(),r2=await frame();
-        keys.push([i,at-due,sent-at,r1-due,r2-due]);
+        keys.push([i,at-due,sent-at,r1-due,r2-due,tick]);
     }
     async function scroll(i) {
-        const due=start+2100+i*2700;
+        const due=start+8100+i*2700;
         await sleep(Math.max(0,due-time()));
-        const at=time(),before=chat.scrollTop;
+        const at=time(),tick=stream,before=chat.scrollTop;
         chat.scrollTop=before-160;
         const sent=time(),r1=await frame(),r2=await frame();
-        moves.push([i,at-due,sent-at,r1-due,r2-due,Math.round(before-chat.scrollTop)]);
+        moves.push([i,at-due,sent-at,r1-due,r2-due,Math.round(before-chat.scrollTop),tick]);
     }
     let interaction;
     const receive=s=>{
         stream++;
+        if(!out.firstContent && typeof s==='string' && s.length)out.firstContent=time()-out.generate;
         if(!start){
             start=time();out.first=start-out.generate;
             interaction=Promise.all([...Array.from({length:36},(_,i)=>edit(i)),...Array.from({length:4},(_,i)=>scroll(i))]);
@@ -131,11 +175,13 @@ export async function exercise(url, sample, state) {
     editor.value=question;
     editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:question}));
     bus.on(types.STREAM_TOKEN_RECEIVED,receive);
-    out.generate=time();
+    out.generateWall=Date.now();out.generate=time();
     try {await ctx().generate('normal');}finally{bus.removeListener(types.STREAM_TOKEN_RECEIVED,receive);}
     out.duration=time()-out.generate;out.stream=stream;
     step(23);
     if(interaction)await interaction;
+    for(const [name,fn] of listeners)bus.removeListener(name,fn);
+    jq.ajax=ajax;jq.event.handlers=handlers;
     await sleep(680);
     const key=(await import(new URL('/scripts/user.js',location.href).href)).getCurrentUserHandle()+'_userInput';
     out.draft=[editor.value.length,editor.value==='山'.repeat(36),localStorage.getItem(key)===editor.value];

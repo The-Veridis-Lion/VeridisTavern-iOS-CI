@@ -140,7 +140,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             }
             const disk=['A','B','C'].map(name=>read(name));
             const variableMatch=(rows,n)=>Array.from({length:n},(_,i)=>
-                rows[0]?.chat_metadata?.variables?.['station_'+i]===i+1).every(Boolean);
+                rows[0]?.chat_metadata?.variables?.['station_'+i]===(n===32 && i===0?4001:i+1)).every(Boolean);
             data.disk={rows:disk.map(x=>x.length-1),
                 otherUnchanged:disk[0].length===3 && disk[0].at(-1).mes==='Hello.',
                 b:disk[1].at(-1)?.mes==='Ticket confirmed.' && disk[1].at(-1)?.swipes?.[1]==='Alternative.',
@@ -159,6 +159,7 @@ async function runBlock(variant, stateFile, bootstrap) {
             requireCheck(r.connected && m.posts===1 && m.lists>0 && m.stream && m.params.every(Boolean),'transport');
             requireCheck(m.ordered && m.short && m.present===81 && m.roles===81 && r.tokens[0]>=70000 && r.tokens[1]>=5000,'context');
             requireCheck(r.keys.length===36 && r.moves.length===4 && r.stream>1 && r.draft.slice(1).every(Boolean),'interaction');
+            requireCheck(m.once && r.changed && r.listed && r.matchTimes.length===36,'callbacks');
             console.error('Verified synthetic chat files, stream and requests');
             return;
         }
