@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import net from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { trialTagScan } from './tag-scan.mjs';
 
 export function pageReadiness(acceptOnboarding) {
     const stage = globalThis.__TAURITAVERN_STARTUP_STAGE__;
@@ -32,9 +31,12 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0, modern=false, lastShift=0, trial=null) {
+async function measure(optimized, update, phase=0, modern=false, lastShift=0, heightTrial=false) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
+    const {cancelDebounce}=await import(asset('scripts/utils.js'));
+    const {autoFitSendTextAreaDebounced}=await import(asset('scripts/RossAscends-mods.js'));
+    if(typeof cancelDebounce!=='function'||typeof autoFitSendTextAreaDebounced!=='function')throw Error('height helpers');
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
     if (CSS.supports('content-visibility','auto')!==modern || globalThis.__TAURITAVERN_HOST__?.platform !== 'ios') throw Error('device');
     const chat = document.querySelector('#chat'), editor = document.querySelector('#send_textarea');
@@ -53,10 +55,8 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
     const raw=lines.join('\n\n'), alt=raw.replaceAll('青色','绿色');
     const sd=globalThis.showdown;
     const standard=sd.subParser('hashHTMLBlocks');
-    const selected=trial ? trial(sd) : standard;
-    if(modern || Boolean(trial)!==(selected!==standard))throw Error('wrong block detector');
-    sd.subParser('hashHTMLBlocks',selected);
-    if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector not installed');
+    const selected=standard;
+    if(modern)throw Error('unexpected WebKit');
     // Normal text, a real opener, and a plugin observing the two helpers.
     // Count the specific search call, not elapsed time, before warm-up.
     const scanChecks=[];
@@ -83,7 +83,7 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
         }finally{Object.defineProperty(sd.helper,name,saved);}
         scanChecks.push(reads);
     }
-    if(scanChecks.join(',')!==(trial?'0,34,36':'34,34,36'))throw Error('block probe '+scanChecks.join(','));
+    if(scanChecks.join(',')!=='34,34,36')throw Error('block probe '+scanChecks.join(','));
     const stock=sd.subParser('unhashHTMLSpans');
     const chosen=stock;
     // Confirm G1's other installed paths before timing.
@@ -218,6 +218,8 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
     await sleep(300);
     const begin=clock();stats.begin=begin;stats.wall=Date.now();
     const geometry=stats.geometry=[],undo=[];
+    stats.heightTrial=heightTrial;
+    stats.fits=[];
     stats.fieldSizing=CSS.supports('field-sizing','content');
     let editing=-1;
     // Record numeric spans only. Keep the original input handler, timer IDs,
@@ -276,6 +278,14 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
             const get=proto&&Object.getOwnPropertyDescriptor(proto,name)?.get;
             if(!get)continue;
             Object.defineProperty(el,name,{configurable:true,get(){
+                // Only the immediate autofit resets the editor height to 1px
+                // during the synchronous input handler. Cancel the exported
+                // 200ms fit here, never an input event or the 300ms draft.
+                if(idx===0 && field===0 && editing!==-1 && editor.style.height==='1px'){
+                    stats.fits.push(editing);
+                    if(heightTrial && editing===3650 && editor.value.length===19)
+                        cancelDebounce(autoFitSendTextAreaDebounced);
+                }
                 const t=clock(),v=get.call(this);
                 geometry.push([t-begin,clock()-t,idx,field,editing]);
                 return v;
@@ -348,6 +358,8 @@ async function measure(optimized, update, phase=0, modern=false, lastShift=0, tr
         if(n%400===0)await frame();
     }
     stats.checked=checks.length;
+    stats.finalEditor=[editor.offsetHeight,editor.scrollHeight,editor.value.length];
+    if(!stats.fits.length)throw Error('no immediate height fit');
     if(sd.subParser('hashHTMLBlocks')!==selected)throw Error('block detector changed');
     stats.tagScan=selected!==standard;
     stats.scanChecks=scanChecks;
@@ -597,7 +609,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial?'('+trialTagScan.toString()+')':'null'}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${shift},${trial}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
@@ -617,7 +629,8 @@ async function runBlock(variant, stateFile) {
             rpcTimes.push([send,Date.now()]);
             if(!job?.done)continue;
             if(job.error)throw Error(job.error);
-            assert.equal(job.result.tagScan,trial);
+            assert.equal(job.result.tagScan,false);
+            assert.equal(job.result.heightTrial,trial);
             assert.equal(job.result.draftOK,true);
             assert.ok(job.result.seen && job.result.same===14 && job.result.checked===156 && job.result.keys.length===36 &&
                 job.result.writes.length===78 && job.result.moves.length===4);
