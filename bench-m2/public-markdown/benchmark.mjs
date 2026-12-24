@@ -538,8 +538,8 @@ async function runBlock(variant, stateFile) {
     console.error('WebContent counters',web.length,'in launchctl',nativeWeb.length);
     const countFile=stateFile.replace('simulator.json','cpu.rows');
     const fd=fs.openSync(countFile,'w');
-    const sampler=spawn(stateFile.replace('simulator.json','process-clock'),ids,{stdio:['ignore',fd,'inherit']});
-    sampler.unref();
+    const sampler=spawn(stateFile.replace('simulator.json','process-clock'),ids,{stdio:['pipe',fd,'inherit']});
+    const pulse=setInterval(()=>sampler.stdin.write('.'),25);
     fs.closeSync(fd);
     const pair=[];
     const schedule=install<=2?[[0,0],[35,65]]:[[0,65],[35,0]];
@@ -633,7 +633,8 @@ async function runBlock(variant, stateFile) {
     }
     assert.equal(pair.length,schedule.length);
     } finally {
-    sampler.kill();
+    clearInterval(pulse);
+    sampler.stdin.end();
     if(sampled){
         fs.writeFileSync(traceFile.replace('.json','.stop'),'1');
         await inspector;

@@ -5,6 +5,7 @@
 #include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>
 int main(int argc,char **argv) {
@@ -12,8 +13,13 @@ int main(int argc,char **argv) {
     mach_timebase_info_data_t tb;
     if (mach_timebase_info(&tb) != 0 || !tb.denom) return 2;
     const double ms=(double)tb.numer/tb.denom/1000000.0;
-    const pid_t parent=getppid();
-    for(int round=0;round<36000 && parent==getppid();round++) {
+    // The standalone sleeper often woke 150 ms apart. Use the existing
+    // external heartbeat and sample once on wake even after missed pulses.
+    char pulses[512];
+    for (;;) {
+        ssize_t n=read(STDIN_FILENO,pulses,sizeof pulses);
+        if (n<0 && errno==EINTR) continue;
+        if (n<=0) return n<0 ? 3 : 0;
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME,&ts);
         long long now=(long long)ts.tv_sec*1000+ts.tv_nsec/1000000;
@@ -21,16 +27,13 @@ int main(int argc,char **argv) {
             struct rusage_info_v2 info={0};
             int pid=atoi(argv[i]);
             if(pid<1 || proc_pid_rusage(pid,RUSAGE_INFO_V2,(rusage_info_t *)&info)!=0) continue;
-            printf("[%lld,%d,%.3f,%llu,%llu,%llu,%.3f]\n",now,i-1,
+            printf("[%lld,%d,%.3f,%llu,%llu,%llu,%.3f,%zd]\n",now,i-1,
                 (info.ri_user_time+info.ri_system_time)*ms,
                 (unsigned long long)(info.ri_resident_size/1024),
                 (unsigned long long)(info.ri_phys_footprint/1024),
-                (unsigned long long)info.ri_pageins, mach_absolute_time()*ms);
+                (unsigned long long)info.ri_pageins, mach_absolute_time()*ms,n);
         }
         fflush(stdout);
-        // Relative sleeps on the hosted Mac bunched up at ~140 ms. Request
-        // a monotonic deadline and record actual gaps, including missed ones.
-        mach_wait_until(mach_absolute_time() + (uint64_t)(20.0/ms));
     }
     return 0;
 }
