@@ -21,11 +21,11 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-15' || 'xcode-27' }}
-    timeout-minutes: 50
+    runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 65
     env:
       VT_TRACE_MODE: ${{ inputs.trace_mode }}
-      DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_16.4.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
       VT_IOS_SIM_DEVICE: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimDeviceType.iPhone-X' || 'com.apple.CoreSimulator.SimDeviceType.iPhone-17' }}
       VT_IOS_SIM_RUNTIME: ${{ inputs.simulator == 'iphone-x' && 'com.apple.CoreSimulator.SimRuntime.iOS-16-4' || 'com.apple.CoreSimulator.SimRuntime.iOS-27-2' }}
     steps:
@@ -49,7 +49,7 @@ jobs:
           path: ${{ runner.temp }}/build
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Compare installed G3 and G13 with two display writes on iPhone X
+      - name: Check G3 and G21 on four clean iPhone X installs with matched scroll windows
         run: |
           cd "$RUNNER_TEMP/base"
           echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
@@ -66,4 +66,17 @@ jobs:
         with:
           name: x-webkit
           path: ${{ runner.temp }}/x-webkit.json
+          if-no-files-found: error
+
+      - name: Compare immediate drafts, silent edits and Settings transitions
+        if: ${{ !cancelled() }}
+        run: |
+          export PACKAGE_READS="$RUNNER_TEMP/x-draft.json"
+          bash bench-m2/public-markdown/run-draft.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/build/TauriTavern.app" "$RUNNER_TEMP/draft-comparison.json"
+          cmp "$PACKAGE_READS" "$RUNNER_TEMP/draft-comparison.json"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: x-draft
+          path: ${{ runner.temp }}/x-draft.json
           if-no-files-found: error
