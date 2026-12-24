@@ -19,7 +19,7 @@ permissions:
 jobs:
   compare:
     runs-on: ${{ inputs.simulator == 'iphone-x' && 'macos-15' || 'xcode-27' }}
-    timeout-minutes: 50
+    timeout-minutes: 65
     env:
       VT_TRACE_MODE: ${{ inputs.trace_mode }}
       DEVELOPER_DIR: ${{ inputs.simulator == 'iphone-x' && '/Applications/Xcode_16.4.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
@@ -29,6 +29,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: dd0c33b3c588b4e582e7ea4054c8849119c6bf3a
+          path: follow
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -40,18 +45,31 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Time existing editor callback and associated label iteration during the third line transition
+      - name: Unpack the pinned G3 build once
+        id: unpack
         run: |
           cd "$RUNNER_TEMP/base"
           echo "9caaf42ddceee0bdc202be2ebc11e780fef329e7db44a73d98d46707854df59d  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
-          cd "$GITHUB_WORKSPACE"
+      - name: Test the pending scroll with four upward moves
+        env:
+          VT_TRACE_MODE: counters
+        run: |
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
+          cd follow
+          bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/scroll.json"
+          cmp "$PACKAGE_READS" "$RUNNER_TEMP/scroll.json"
+      - name: Measure third-line editor callbacks in a separate simulator
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          export PACKAGE_READS="$RUNNER_TEMP/x-button.json"
           bash bench-m2/public-markdown/run.sh "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/base/TauriTavern.app" "$RUNNER_TEMP/comparison.json"
           cmp "$PACKAGE_READS" "$RUNNER_TEMP/comparison.json"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: x-webkit
-          path: ${{ runner.temp }}/x-webkit.json
+          path: |
+            ${{ runner.temp }}/x-webkit.json
+            ${{ runner.temp }}/x-button.json
           if-no-files-found: error
