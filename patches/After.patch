@@ -1635,7 +1635,7 @@ index 283b2a2bd5242e7f76a32671e6ec7ae3b1dffa53..7c6ca24657b3dda64ec6cd660c809beb
      let json_schema = payload.get("json_schema")?.as_object()?;
      let schema = json_schema.get("value").filter(|value| !value.is_null())?;
 diff --git a/src/script.js b/src/script.js
-index b57a9ee02407622a9c7179835b22e496dffa5ec7..afcf894a921d83d2ac95a0e09e8de9a5b85f97ca 100644
+index b57a9ee02407622a9c7179835b22e496dffa5ec7..38567cbfdcfef3cf8fe4edeb70c6e9bb85155f8a 100644
 --- a/src/script.js
 +++ b/src/script.js
 @@ -11,7 +11,7 @@ import {
@@ -1750,15 +1750,55 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..afcf894a921d83d2ac95a0e09e8de9a5
      }
  
      if (previousAvatar) {
-@@ -3733,6 +3785,7 @@ function shouldCountMessageTokens() {
+@@ -2279,6 +2331,8 @@ export function cancelDebouncedChatSave() {
+  * @param {boolean} [options.clearData=false] Optionally clear the chat array's contents.
+  */
+ export async function clearChat({ clearData = false } = {}) {
++    dropDeferredStreamFollow();
++    streamTouch?.discard();
+     cancelDebouncedChatSave();
+     cancelDebouncedMetadataSave();
+     closeMessageEditor();
+@@ -3733,6 +3787,21 @@ function shouldCountMessageTokens() {
  }
  
  let requestId = null;
 +let streamFollowId = null;
++/** @type {{ id: number, reading: boolean } | null} */
++let releasedFollow = null;
++/** @type {{ startY: number, reading: boolean, deferred: boolean, discard: () => void } | null} */
++let streamTouch = null;
++
++// An explicit jump to a message takes priority over a deferred follow.
++function dropDeferredStreamFollow() {
++    if (streamTouch) streamTouch.deferred = false;
++    if (releasedFollow && requestId === releasedFollow.id) {
++        cancelAnimationFrame(requestId);
++        requestId = null;
++    }
++    releasedFollow = null;
++}
  
  /**
   * Scrolls the chat to the bottom if configured to do so.
-@@ -4388,6 +4441,109 @@ export function parseMesExamples(examplesStr, isInstruct, { settings = power_use
+@@ -3743,6 +3812,8 @@ export function scrollChatToBottom({ waitForFrame } = {}) {
+     if (!power_user.auto_scroll_chat_to_bottom) {
+         return;
+     }
++    if (streamTouch) streamTouch.deferred = false;
++    releasedFollow = null;
+ 
+     const doScroll = () => {
+         let position = getChatScrollHeight();
+@@ -3757,6 +3828,7 @@ export function scrollChatToBottom({ waitForFrame } = {}) {
+ 
+         setChatScrollTop(position);
+         requestId = null;
++        releasedFollow = null;
+     };
+ 
+     // Do not check truthiness. requestId can loop to zero.
+@@ -4388,6 +4460,109 @@ export function parseMesExamples(examplesStr, isInstruct, { settings = power_use
      return splitExamples;
  }
  
@@ -1868,18 +1908,25 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..afcf894a921d83d2ac95a0e09e8de9a5
  export function isStreamingEnabled() {
      return (
          (main_api == 'openai' &&
-@@ -4609,7 +4765,10 @@ class StreamingProcessor {
+@@ -4609,7 +4784,16 @@ class StreamingProcessor {
          }
  
          if (!scrollLock) {
+-            scrollChatToBottom({ waitForFrame: true });
 +            // Reschedule in the original order, preserving any explicit jump.
 +            const streamOnly = requestId === null || requestId === streamFollowId;
-             scrollChatToBottom({ waitForFrame: true });
-+            if (hostPlatform() === 'ios') streamFollowId = streamOnly ? requestId : null;
++            if (streamTouch && streamOnly && !power_user.waifuMode) {
++                if (power_user.auto_scroll_chat_to_bottom) streamTouch.deferred = true;
++            } else {
++                const released = releasedFollow;
++                scrollChatToBottom({ waitForFrame: true });
++                if (hostPlatform() === 'ios') streamFollowId = streamOnly ? requestId : null;
++                if (released && requestId !== null) releasedFollow = { ...released, id: requestId };
++            }
          }
      }
  
-@@ -4759,6 +4918,8 @@ class StreamingProcessor {
+@@ -4759,6 +4943,8 @@ class StreamingProcessor {
          const isContinue = this.type == 'continue';
          this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
  
@@ -1888,7 +1935,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..afcf894a921d83d2ac95a0e09e8de9a5
          try {
              const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
              const sw = new Stopwatch(getStreamingRenderInterval({
-@@ -4791,6 +4952,12 @@ class StreamingProcessor {
+@@ -4791,6 +4977,12 @@ class StreamingProcessor {
                  this.requestContext = state?.requestContext ?? null;
                  this.promptCache = getPromptCacheUsage(state?.usage);
                  await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
@@ -1901,7 +1948,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..afcf894a921d83d2ac95a0e09e8de9a5
                  sw.interval = getStreamingRenderInterval({
                      configuredFps: streamingFps,
                      hidden: document.hidden,
-@@ -4802,10 +4969,15 @@ class StreamingProcessor {
+@@ -4802,10 +4994,15 @@ class StreamingProcessor {
          } catch (err) {
              // in the case of a self-inflicted abort, we have already cleaned up
              if (!this.isFinished) {
@@ -1917,44 +1964,84 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..afcf894a921d83d2ac95a0e09e8de9a5
          }
  
          this.isFinished = true;
-@@ -13178,6 +13350,32 @@ jQuery(async function () {
+@@ -11286,6 +11483,7 @@ export function isBoundedChatSurfaceView() {
+ }
+ 
+ export function jumpBoundedChatSurfaceToMessage(messageId) {
++    dropDeferredStreamFollow();
+     return chatSurface.jumpToMessage(messageId);
+ }
+ 
+@@ -11338,10 +11536,12 @@ export function offsetChatScrollTop(offset) {
+ }
+ 
+ export function scrollChatSurfaceTo(options) {
++    dropDeferredStreamFollow();
+     chatSurface.scroll.scrollTo(options);
+ }
+ 
+ export function animateChatScrollTop(top, duration) {
++    dropDeferredStreamFollow();
+     chatSurface.scroll.animateTop(top, duration);
+ }
+ 
+@@ -13178,6 +13378,49 @@ jQuery(async function () {
      }
  
      const chatElementScroll = document.getElementById('chat');
-+    let readingEarlier = false;
-+    const stopStreamFollow = () => {
-+        if (readingEarlier && scrollLock && !power_user.waifuMode && requestId !== null && requestId === streamFollowId) {
-+            cancelAnimationFrame(requestId);
-+            requestId = null;
-+        }
-+    };
 +    if (hostPlatform() === 'ios') {
-+        // Geometry can change without a gesture, e.g. when the keyboard closes.
-+        let startY = null;
++        // WebKit may deliver two more stream updates before the first scroll.
++        // Hold only automatic follow. A tap must still catch the last update.
 +        const resetTouch = () => {
-+            startY = null;
-+            readingEarlier = false;
++            const touch = streamTouch;
++            touch?.discard();
++            if (touch?.deferred && requestId === null && !(touch.reading && scrollLock)) {
++                scrollChatToBottom({ waitForFrame: true });
++                streamFollowId = requestId;
++                if (requestId !== null) releasedFollow = { id: requestId, reading: touch.reading };
++            }
++        };
++        const trackMove = event => {
++            if (!streamTouch || streamTouch.reading || event.touches.length !== 1) return;
++            if (event.touches[0].clientY - streamTouch.startY > 5) streamTouch.reading = true;
 +        };
 +        chatElementScroll.addEventListener('touchstart', event => {
 +            resetTouch();
-+            if (event.touches.length === 1) startY = event.touches[0].clientY;
++            if (event.touches.length !== 1 || power_user.waifuMode) return;
++            const deferred = requestId !== null && requestId === streamFollowId;
++            if (deferred) {
++                cancelAnimationFrame(requestId);
++                requestId = null;
++                releasedFollow = null;
++            }
++            // A replaced paragraph still receives the gesture's events, but
++            // those events can no longer bubble up to the chat.
++            const target = event.target === chatElementScroll ? null : event.target;
++            const discard = () => {
++                target?.removeEventListener('touchmove', trackMove);
++                target?.removeEventListener('touchend', resetTouch);
++                target?.removeEventListener('touchcancel', resetTouch);
++                streamTouch = null;
++            };
++            streamTouch = { startY: event.touches[0].clientY, reading: false, deferred, discard };
++            target?.addEventListener('touchmove', trackMove, { passive: true });
++            target?.addEventListener('touchend', resetTouch, { passive: true });
++            target?.addEventListener('touchcancel', resetTouch, { passive: true });
 +        }, { passive: true });
-+        chatElementScroll.addEventListener('touchmove', event => {
-+            if (startY === null || event.touches.length !== 1) return;
-+            readingEarlier = event.touches[0].clientY - startY > 5;
-+            stopStreamFollow();
-+        }, { passive: true });
++        chatElementScroll.addEventListener('touchmove', trackMove, { passive: true });
 +        chatElementScroll.addEventListener('touchend', resetTouch, { passive: true });
 +        chatElementScroll.addEventListener('touchcancel', resetTouch, { passive: true });
 +    }
      const chatScrollHandler = function () {
          if (power_user.waifuMode) {
              scrollLock = true;
-@@ -13194,6 +13392,7 @@ jQuery(async function () {
+@@ -13194,6 +13437,9 @@ jQuery(async function () {
          // Cancel autoscroll if the user scrolls up
          if (!scrollLock && !scrollIsAtBottom) {
              scrollLock = true;
-+            stopStreamFollow();
++            // A drag's scroll event can arrive after touchend but before
++            // the frame catching up with deferred output.
++            if (releasedFollow?.reading) dropDeferredStreamFollow();
          }
      };
      chatElementScroll.addEventListener('scroll', chatScrollHandler, { passive: true });
