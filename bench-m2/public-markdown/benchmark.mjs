@@ -31,7 +31,7 @@ export function pageReadiness(acceptOnboarding) {
 }
 
 // Only generated text and default app assets. No chat import or network requests.
-async function measure(optimized, update, phase=0, modern=false) {
+async function measure(optimized, update, phase=0, modern=false, lastShift=0) {
     const asset = p => new URL('/' + p, location.href).href;
     const app = await import(asset('script.js'));
     const {createBlockContent} = await import(asset('scripts/tauri/message/block-content.js'));
@@ -176,6 +176,34 @@ async function measure(optimized, update, phase=0, modern=false) {
     const geometry=stats.geometry=[],undo=[];
     stats.fieldSizing=CSS.supports('field-sizing','content');
     let editing=-1;
+    // Record numeric spans only. Keep the original input handler, timer IDs,
+    // storage operation and debug call; never store their arguments.
+    const spans=stats.draft=[];
+    stats.lastShift=lastShift;
+    const originalTimer=window.setTimeout, originalStorage=Storage.prototype.setItem, originalDebug=console.debug;
+    const mark=(kind,when,t,fn,receiver,args)=>{
+        const a=clock()-begin;
+        try{return Reflect.apply(fn,receiver,args)}
+        finally{spans.push([kind,when,t,a,clock()-begin])}
+    };
+    window.setTimeout=function(fn,ms,...args){
+        if(editing===-1 || (ms!==200 && ms!==300) || typeof fn!=='function'){
+            return Reflect.apply(originalTimer,this,arguments);
+        }
+        const when=editing,t=clock()-begin;
+        return originalTimer.call(window,function(...values){
+            return mark(ms,when,t,fn,this,values);
+        },ms,...args);
+    };
+    Storage.prototype.setItem=function(key){
+        if(typeof key==='string' && key.endsWith('_userInput'))return mark(1,-1,-1,originalStorage,this,arguments);
+        return Reflect.apply(originalStorage,this,arguments);
+    };
+    console.debug=function(label){
+        if(label==='User Input -- ')return mark(2,-1,-1,originalDebug,this,arguments);
+        return Reflect.apply(originalDebug,this,arguments);
+    };
+    undo.push(()=>{window.setTimeout=originalTimer;Storage.prototype.setItem=originalStorage;console.debug=originalDebug});
     for(const [idx,el] of [editor,chat].entries()){
         for(const [field,name] of ['scrollHeight','offsetHeight','clientWidth','offsetWidth'].entries()){
             if(Object.hasOwn(el,name))continue;
@@ -229,7 +257,7 @@ async function measure(optimized, update, phase=0, modern=false) {
     };
     const times=[850,2500,4250,6000].map(x=>x+phase);
     stats.phase=phase;
-    const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185)),...times.map(move)];
+    const actions=[...Array.from({length:36},(_,i)=>edit(320+i*185+(i===35?lastShift:0))),...times.map(move)];
     for(let j=0;j<78;j++){
         await later(100*j);
         await write(6320+80*j,false);
@@ -461,7 +489,7 @@ async function runBlock(variant, stateFile) {
             globalThis.__vtRead=null;
             const task=globalThis.__vtXProbe={};
             const update=(${updater.toString()})();
-            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')}).then(
+            (${measure.toString()})(${optimized},update,${phase},${process.env.VT_IOS_SIM_DEVICE.endsWith('.iPhone-17')},${pair.length?65:0}).then(
                 result=>{task.result=result;task.done=true},
                 e=>{task.error=String(e).slice(0,160);task.done=true});
             return true;
