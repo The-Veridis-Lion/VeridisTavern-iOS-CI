@@ -45,10 +45,10 @@ jobs:
           path: ${{ runner.temp }}/base
       - if: inputs.simulator == 'iphone-x'
         run: bash bench-m2/public-ci/install-ios16.sh
-      - name: Shift first input wrap in a fixed G3 stream and observe display callbacks
+      - name: Measure main run loop, native display and WebKit during a synthetic G3 stream
         run: |
           cd "$RUNNER_TEMP/base"
-          echo "aa6228d822353f14f22b3ad97b89bc6f22962018e0462435b100b65127d23114  After-iOS-Simulator.zip" | shasum -a 256 -c -
+          echo "32b6b4764e78d6cf8d50466d368ff95bba7a6c6955245b0dd533a7007549af13  After-iOS-Simulator.zip" | shasum -a 256 -c -
           ditto -x -k After-iOS-Simulator.zip .
           cd "$GITHUB_WORKSPACE"
           export PACKAGE_READS="$RUNNER_TEMP/x-webkit.json"
