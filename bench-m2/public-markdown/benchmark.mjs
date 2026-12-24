@@ -503,16 +503,17 @@ function pilot(socketPath, method, params, record) {
 
 // The diagnostic build writes wall, monotonic and display timestamps only.
 // Read the immutable portion of the recorder after each replay has finished.
-function displayTimes(container, start, end) {
-    const raw=fs.readFileSync(container+'/tmp/vt-frames.bin');
+function recordedTimes(container, file, columns, start, end) {
+    const raw=fs.readFileSync(container+'/tmp/'+file);
+    const stride=8*columns;
     const count=raw.readDoubleLE(0);
-    assert.ok(Number.isInteger(count) && count>0 && 8+72*count<=raw.length);
+    assert.ok(Number.isInteger(count) && count>0 && 8+stride*count<=raw.length);
     const rows=[];
     for(let i=0; i<count; ++i) {
-        const offset=8+72*i;
+        const offset=8+stride*i;
         const wall=raw.readDoubleLE(offset);
         if(wall<start-350 || wall>end+350)continue;
-        rows.push(Array.from({length:9},(_,k)=>raw.readDoubleLE(offset+8*k)));
+        rows.push(Array.from({length:columns},(_,k)=>raw.readDoubleLE(offset+8*k)));
     }
     return rows;
 }
@@ -672,10 +673,13 @@ async function runBlock(variant, stateFile) {
             console.error('Reads in window, longest frame',reads.length,Math.max(...job.result.frames));
             const counters=fs.readFileSync(countFile,'utf8').split('\n').slice(0,-1).map(s=>JSON.parse(s))
                 .filter(([t])=>t>=job.result.wall-180 && t<=job.result.endWall+180);
-            const native=displayTimes(state.container,job.result.calibration[0][0],job.result.endWall);
+            const native=recordedTimes(state.container,'vt-frames.bin',9,job.result.calibration[0][0],job.result.endWall);
+            const mainPulse=recordedTimes(state.container,'vt-main.bin',4,job.result.wall,job.result.endWall);
+            assert.ok(mainPulse.some(row=>row[2]===1),'Main timer missing');
+            for(const row of mainPulse)row[0]-=job.result.wall;
             console.error('Native display samples',native.length);
             job.result.recorded=false;
-            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length,native});
+            pair.push({...job.result,pass:pair.length,quiet,mode,queries,anchors,reads:reads.length,outside,rpcTimes,counters,web:web.length,native,mainPulse});
             // Keep just the verified numeric measurements, even if a subsequent install cannot launch.
             const file=process.env.PACKAGE_READS;
             const verified=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):[];
