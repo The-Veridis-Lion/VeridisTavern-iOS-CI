@@ -26,6 +26,7 @@ cleanup() {
         rmdir "${socket%/*}" 2>/dev/null || true
     fi
     rm -f "$state/generated.json" "$state/udid" "$state/simulator.json" "$state"/block-{1,2,3,4}.json
+    rm -f "$state"/trace-{1,2,3,4}.{stop,ready,json}
     rmdir "$state" 2>/dev/null || true
 }
 trap cleanup EXIT

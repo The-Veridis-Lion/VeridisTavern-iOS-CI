@@ -1,7 +1,8 @@
 import {station,exercise} from './long-chat.mjs';
 import {mockStation} from './station-mock.mjs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -110,6 +111,16 @@ async function runBlock(variant, stateFile, bootstrap) {
     }
 
     if(bootstrap)return;
+    const profile=process.env.VT_TRACE_MODE==='trace';
+    const file=stateFile.replace('simulator.json','trace-'+process.argv[5]);
+    let inspector;
+    if(profile){
+        const child=spawn('python3',[fileURLToPath(new URL('./profile.py',import.meta.url)),file+'.json'],
+            {stdio:['ignore','ignore','inherit']});
+        inspector=new Promise(resolve=>child.once('exit',resolve));
+        for(let i=0;i<1200&&child.exitCode===null&&!fs.existsSync(file+'.ready');i++)await delay(100);
+    }
+    try {
     const ready=await evalMain(`(()=>{
         const state=window.__vtLongChat={stage:0,report:{steps:[],opens:[]}};
         (${exercise.toString()})(${JSON.stringify(service.url)},(${station.toString()})(),state).then(
@@ -138,6 +149,14 @@ async function runBlock(variant, stateFile, bootstrap) {
             write(data);
         }
         if(data.done){
+            if(profile){
+                fs.writeFileSync(file+'.stop','1');
+                await inspector;
+                const trace=fs.existsSync(file+'.json')?JSON.parse(fs.readFileSync(file+'.json')):{status:'absent'};
+                const lo=data.report.generate,hi=lo+data.report.duration;
+                data.trace={status:trace.status,skew:trace.skew,events:(trace.events||[]).filter(([a,b])=>b>=lo&&a<=hi)};
+                console.error('Numeric timeline',variant,data.trace.status,data.trace.events.length);
+            }
             const sample=station(),folder=path.join(nativeRoot,'data','default-user','chats');
             const files=fs.readdirSync(folder,{recursive:true}).filter(p=>p.endsWith('.jsonl'));
             function read(name){
@@ -173,6 +192,12 @@ async function runBlock(variant, stateFile, bootstrap) {
         await delay(3500);
     }
     throw Error('incomplete long-chat exercise');
+    } finally {
+        if(profile){
+            fs.writeFileSync(file+'.stop','1');
+            await inspector;
+        }
+    }
 }
 
 const service=await mockStation();
