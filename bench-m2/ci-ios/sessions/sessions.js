@@ -23,6 +23,19 @@ async function sessions(side, settings) {
         window.runState.result = out;
     };
     check(!out.thirdParty && document.visibilityState==='visible','expected a clean visible app');
+    check(window.testReadyEvent===true,'APP_READY missing');
+    let visibilityChecks=0;
+    function checkInteractive(){
+        check(document.visibilityState==='visible'&&!document.querySelector('#loader, dialog[open]'),'foreground or modal');
+        const rect=box.getBoundingClientRect();
+        check(rect.width>80&&rect.height>60,'no visible chat area');
+        const visible=[0.28,0.5,0.72].some(y=>[0.3,0.5,0.7].some(x=>{
+            const hit=document.elementFromPoint(rect.left+rect.width*x,rect.top+rect.height*y);
+            return hit && box.contains(hit);
+        }));
+        check(visible,'chat is covered');
+        visibilityChecks++;
+    }
     step('setup');
     Object.assign(prefs,{chat_truncation:12,cold_swipes_enabled:false,streaming_fps:60,stream_fade_in:false,tokenizer:0});
     if (main.main_api !== 'openai') main.changeMainAPI('openai');
@@ -77,7 +90,7 @@ async function sessions(side, settings) {
         main.characters[id].chat='seed';
         await main.selectCharacterById(id,vt?{chatFile:'seed'}:{});
     }
-    await settle();verify('seed');
+    await settle();verify('seed');checkInteractive();
     const trials=settings.trials, streams=settings.streams;
     const timed=async op=>{
         const start=now();
@@ -107,7 +120,7 @@ async function sessions(side, settings) {
     }
     async function history(file,i){
         step('switch-'+file+'-'+i);
-        await open('seed');await settle();verify('seed');
+        await open('seed');await settle();verify('seed');checkInteractive();
         saveRound('switch-'+file,i,await navigate(file,()=>open(file)));
         step('reload-'+file+'-'+i);
         saveRound('reload-'+file,i,await navigate(file,()=>main.reloadCurrentChat()));
@@ -147,6 +160,7 @@ async function sessions(side, settings) {
         step('prepare-'+file+'-'+i);
         await open('seed');await settle();
         await seed(file);await open(file);await settle();verify(file);
+        checkInteractive();
         main.setOnlineStatus('Connected');
         const prompt=big?Array.from({length:96},(_,k)=>'第'+(k+1)+'段：'+plain.repeat(2)).join('\n\n'):'从石桥旁边的书店继续往前走。';
         const chunks=Array.from({length:big?72:24},(_,k)=>(k?'\n\n':'')+'第'+(k+1)+'站，'+(big?'**走进书店**，*轻轻翻开书页*。'+plain:plain));
@@ -210,6 +224,7 @@ async function sessions(side, settings) {
     async function panel(i) {
         step('panels-'+i);
         await open('plain');await settle();verify('plain');
+        checkInteractive();
         const messages=[...rows()];
         const insert=(row,k)=>{
             const frame=document.createElement('iframe');
@@ -298,22 +313,9 @@ async function sessions(side, settings) {
         const cfg=await getTauriTavernSettings();
         out.host={profile:cfg.embedded_runtime_profile,chatVirtualization:cfg.chat_virtualization_enabled,
             stored:localStorage.getItem('tt:embeddedRuntimeProfile'),runtime:host?.profile??null};
-        // Isolate a missing startup listener only after all stock comparisons are finished.
-        // These diagnostics never enter the measured panel rows.
-        if(host && out.measures.panels?.every(row=>row.registered===0)){
-            step('diagnose-host-only');
-            try {
-                const {installChatEmbeddedRuntimeAdapters}=await load('tauri/main/adapters/embedded-runtime/chat-embedded-runtime-adapter.js');
-                const before=out.measures.panels;
-                const adapter=installChatEmbeddedRuntimeAdapters({manager:host});
-                out.measures.panels=[];
-                try{
-                    await panel(0);
-                    const {active,registered}=out.measures.panels[0];
-                    out.host.diagnosticRebind={active,registered};
-                }finally{out.measures.panels=before;adapter?.dispose?.();}
-            } catch(e) {out.host.diagnosticError=String(e).slice(0,90);}
-        }
     }
+    await settle();checkInteractive();
+    out.tests.appReady=true;
+    out.tests.visibilityChecks=visibilityChecks;
     return out;
 }

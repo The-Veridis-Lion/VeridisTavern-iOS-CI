@@ -5,6 +5,17 @@ import {callPilot} from '../icon-check/pilot.mjs';
 const [mode,target] = process.argv.slice(2);
 const code=fs.readFileSync('sessions.js','utf8');
 const counts={trials:7,streams:5,extras:5};
+// Both apps emit APP_READY only after onboarding and extension bootstrap.
+// The event emitter also replays it to a late subscriber.
+function readyForTest() {
+    const ctx=window.SillyTavern?.getContext?.();
+    if(!ctx?.eventSource||!ctx.event_types?.APP_READY)return false;
+    if(!window.testReadyListener){
+        window.testReadyListener=true;
+        ctx.eventSource.on(ctx.event_types.APP_READY,()=>{window.testReadyEvent=true;});
+    }
+    return window.testReadyEvent===true && !document.querySelector('#loader,dialog[open]') && document.visibilityState==='visible';
+}
 const driver=side=>'(()=>{'+code+'\n'+
     'window.runState={step:"ready"};sessions("'+side+'",'+JSON.stringify(counts)+').then(r=>{runState.result=r;runState.step="done";},e=>{runState.error=String(e).slice(0,220)+" "+String(e?.stack).split("\\n")[0].slice(0,160)});return true;})()';
 
@@ -28,7 +39,8 @@ if(mode==='prepare'){
         'window.runState={step:"app-start"};',
         'const send=()=>webkit.messageHandlers.progress.postMessage(JSON.stringify(runState));',
         'send();let prev;setInterval(()=>{if(prev!==runState.step||runState.error){send();prev=runState.step;}},420);',
-        'const ready=setInterval(()=>{if(!window.SillyTavern?.getContext?.()||document.getElementById("loader"))return;',
+        readyForTest.toString(),
+        'const ready=setInterval(()=>{if(!readyForTest())return;',
         'clearInterval(ready);setTimeout(()=>{'+driver('st')+'},1800);},300);})();'
     ].join('\n'));
     process.exit(0);
@@ -39,12 +51,12 @@ if(mode==='vt'){
     let ready=false;
     for(let i=0;i<220;i++){
         try{
-            ready=await js('('+function(){
+            ready=await js('(()=>{'+readyForTest.toString()+';return ('+function(){
                 localStorage.setItem('tt:notification-permission-rejection-count','3');
                 const wizard=document.querySelector('dialog[open] .onboarding');
                 if(wizard){wizard.closest('dialog').querySelector('.popup-button-ok')?.click();return false;}
-                return !!window.SillyTavern?.getContext?.() && !document.getElementById('loader');
-            }.toString()+')()');
+                return readyForTest();
+            }.toString()+')()})()');
             if(ready)break;
         }catch{}
         await wait(500);

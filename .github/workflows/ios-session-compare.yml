@@ -42,8 +42,15 @@ jobs:
           gh run download 51829628862 -n VT-1.0.0-Simulator -D "$RUNNER_TEMP/build"
           mkdir -p "$RUNNER_TEMP/client"
           ditto -x -k "$RUNNER_TEMP/build/VT-1.0.0-Simulator.zip" "$RUNNER_TEMP/client"
-      - name: Replay identical synthetic sessions in foreground on one iPhone
-        run: bash bench-m2/ci-ios/sessions/run.sh
+      - name: Prepare one iPhone with a matched viewport
+        run: bash bench-m2/ci-ios/sessions/run.sh prepare
+      - name: Verify APP_READY and replay the VT sessions
+        run: bash bench-m2/ci-ios/sessions/run.sh vt
+      - name: Verify APP_READY and replay the official sessions
+        run: bash bench-m2/ci-ios/sessions/run.sh stock
+      - name: Close the temporary iPhone
+        if: always() && env.SESSION_DEVICE != ''
+        run: bash bench-m2/ci-ios/sessions/run.sh finish
       - uses: actions/upload-artifact@v7
         if: always()
         with:
