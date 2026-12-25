@@ -1,0 +1,98 @@
+{
+  "engine": "Windows WebKit 27.2",
+  "method": "showdown.Converter.makeHtml with each built-in patch and standard options, underscore extension enabled, empty exclusion list, content-visibility forced unsupported, counters in memory, no third-party extensions",
+  "inputs": {
+    "plain": "走过石桥，镇上的灯刚刚亮起来。 × 120",
+    "inline": "街角有一间<span>书店</span>。 × 80",
+    "mixed": "**粗体** 和 *斜体*。\n\n<div>\n段落\n</div>\n\n[链接](https://example.org) 与 ~~删节~~",
+    "nested": "<span><i>嵌套</i></span>\n\n<a href=\"https://example.org/$1\">内容</a>",
+    "code": "~~~\n<section>z</section>\n~~~\n\n1. 有序列表\n2. 第二项"
+  },
+  "outputs": {
+    "SillyTavern 1.19.1": [
+      {
+        "name": "plain",
+        "searches": 68,
+        "replacements": 0,
+        "joins": 0,
+        "htmlSha256": "b89563779345dbae29caa9bc938cb79b7896684fa3a5edac8576bb8640b8012a"
+      },
+      {
+        "name": "inline",
+        "searches": 68,
+        "replacements": 80,
+        "joins": 0,
+        "htmlSha256": "363961cdbd2517f39ab091950b81acc7a84d4df2e761e7ab08fc9fdb741e338e"
+      },
+      {
+        "name": "mixed",
+        "searches": 69,
+        "replacements": 4,
+        "joins": 0,
+        "htmlSha256": "e8209085463cacb25abfc04a6118cad20ba5c712336f6cc1fb9309fbb6c2c5d5"
+      },
+      {
+        "name": "nested",
+        "searches": 68,
+        "replacements": 2,
+        "joins": 0,
+        "htmlSha256": "bdeec89699869db7059ffd47edfadffc9356b7e262189f71cdf9ca9a434d417f"
+      },
+      {
+        "name": "code",
+        "searches": 137,
+        "replacements": 0,
+        "joins": 0,
+        "htmlSha256": "70f5b4a97c9ff9ec38823c342e5128b91cfb7f0c80352e8315fe59ec9bc35ec9"
+      }
+    ],
+    "VeridisTavern 1.0.0": [
+      {
+        "name": "plain",
+        "searches": 0,
+        "replacements": 0,
+        "joins": 0,
+        "htmlSha256": "b89563779345dbae29caa9bc938cb79b7896684fa3a5edac8576bb8640b8012a"
+      },
+      {
+        "name": "inline",
+        "searches": 6,
+        "replacements": 0,
+        "joins": 1,
+        "htmlSha256": "363961cdbd2517f39ab091950b81acc7a84d4df2e761e7ab08fc9fdb741e338e"
+      },
+      {
+        "name": "mixed",
+        "searches": 34,
+        "replacements": 0,
+        "joins": 1,
+        "htmlSha256": "e8209085463cacb25abfc04a6118cad20ba5c712336f6cc1fb9309fbb6c2c5d5"
+      },
+      {
+        "name": "nested",
+        "searches": 16,
+        "replacements": 0,
+        "joins": 1,
+        "htmlSha256": "bdeec89699869db7059ffd47edfadffc9356b7e262189f71cdf9ca9a434d417f"
+      },
+      {
+        "name": "code",
+        "searches": 24,
+        "replacements": 0,
+        "joins": 0,
+        "htmlSha256": "70f5b4a97c9ff9ec38823c342e5128b91cfb7f0c80352e8315fe59ec9bc35ec9"
+      }
+    ]
+  },
+  "sources": {
+    "SillyTavern 1.19.1": {
+      "showdown": "bc97235c81dd34b4c2d6b1b14e71eb54ce57144c4e55e7b2694e473947a7ac0b",
+      "patch": "d6406f16f8b8ea521d93b3963dee88db736882b9fe67918d48ef32d7f789c5c1"
+    },
+    "VeridisTavern 1.0.0": {
+      "showdown": "8f3331f3e3a2625c2a547c3af76c28ddb38c8805445846f969aec5830ebc2d10",
+      "patch": "cee2a07fd46d9134b0675b68aac4d38c252adc6398768f9a19330b023ebdc7c1"
+    }
+  },
+  "checked": "Equal HTML across both builds, including uninstrumented renderings with both capability flags."
+}
