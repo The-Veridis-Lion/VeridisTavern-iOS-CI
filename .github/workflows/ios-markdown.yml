@@ -4,14 +4,42 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: VT simulator build run
+        description: VT simulator build run or "settings" to run the picker test
         type: string
         required: true
 permissions:
   actions: read
   contents: read
 jobs:
+  settings:
+    if: inputs.build == 'settings'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: Darkatse/TauriTavern
+          ref: 039a278448df37ac18f23d7015c06213bc6fcb36
+          path: tt
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the icon picker and failure handling in WebKit
+        run: |
+          git -C tt apply "$GITHUB_WORKSPACE/patches/After.patch"
+          git -C tt apply "$GITHUB_WORKSPACE/patches/VTIcons.patch"
+          cd tt
+          npm install -g pnpm@11.22.0
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps webkit
+          node --run web:build
+          pnpm exec rstest run --browser.name webkit src/scripts/tauri/setting/settings-app/SettingsApp.test.tsx
   check:
+    if: inputs.build != 'settings'
     runs-on: xcode-27
     timeout-minutes: 45
     env:
