@@ -43,10 +43,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/client"
           ditto -x -k "$RUNNER_TEMP/build/VT-1.0.0-Simulator.zip" "$RUNNER_TEMP/client"
       - name: Prepare one iPhone with a matched viewport
+        id: prepare
         run: bash bench-m2/ci-ios/sessions/run.sh prepare
       - name: Verify APP_READY and replay the VT sessions
         run: bash bench-m2/ci-ios/sessions/run.sh vt
       - name: Verify APP_READY and replay the official sessions
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: bash bench-m2/ci-ios/sessions/run.sh stock
       - name: Close the temporary iPhone
         if: always() && env.SESSION_DEVICE != ''

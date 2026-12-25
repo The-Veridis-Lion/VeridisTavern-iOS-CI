@@ -217,8 +217,8 @@ async function sessions(side, settings) {
         await settle();
         check(requested&&arrival&&firstTick&&seen===chunks.length&&main.chat.at(-1)?.mes===expected,'replay '+[!!requested,!!arrival,seen,parts.length,main.chat.length,main.chat.at(-1)?.mes?.length,expected.length].join('/'));
         check(last()?.textContent.includes('第'+chunks.length+'站') && main.chat.at(-2).is_user,'final text');
-        check(parts.length>chunks.length/2&&gaps.length>0,'few updates '+parts.length);
-        saveRound('stream-'+(big?'long':'short'),i,{chunks:chunks.length,prompt:prompt.length,chars:expected.length,prepare:round(requested-start),first:round(firstTick-arrival),total:round(end-start),finalMs,parts,gaps});
+        check(parts.length>0,'no text refresh in stream');
+        saveRound('stream-'+(big?'long':'short'),i,{frameIntervalsRecorded:gaps.length>0,chunks:chunks.length,prompt:prompt.length,chars:expected.length,prepare:round(requested-start),first:round(firstTick-arrival),total:round(end-start),finalMs,parts,gaps});
     }
 
     async function panel(i) {

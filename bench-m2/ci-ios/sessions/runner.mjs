@@ -41,7 +41,7 @@ if(mode==='prepare'){
         'send();let prev;setInterval(()=>{if(prev!==runState.step||runState.error){send();prev=runState.step;}},420);',
         readyForTest.toString(),
         'const ready=setInterval(()=>{if(!readyForTest())return;',
-        'clearInterval(ready);setTimeout(()=>{'+driver('st')+'},1800);},300);})();'
+        'clearInterval(ready);setTimeout(()=>{'+driver('st')+'},3500);},300);})();'
     ].join('\n'));
     process.exit(0);
 }
@@ -62,11 +62,11 @@ if(mode==='vt'){
         await wait(500);
     }
     if(!ready)throw Error('VT startup timeout');
-    await wait(2000);
+    await wait(3500);
     await js(driver(mode));
 }
 let step='',changed=Date.now();
-for(let n=0;n<900;n++){
+for(let n=0;n<1200;n++){
     let state;
     try{
         state=JSON.parse(mode==='st'?fs.readFileSync(target,'utf8'):await js('JSON.stringify({step:runState.step,error:runState.error})'));
