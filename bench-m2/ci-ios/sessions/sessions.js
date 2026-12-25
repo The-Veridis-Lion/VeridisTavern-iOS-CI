@@ -292,5 +292,28 @@ async function sessions(side, settings) {
     await optional('panels',panel,settings.extras);
     await optional('swipe',candidates,settings.extras);
     try{await characters();}catch(e){out.tests.charactersError=String(e).slice(0,135);delete out.measures.characters;}
+    if(vt){
+        const host=window.__TAURITAVERN_EMBEDDED_RUNTIME__;
+        const {getTauriTavernSettings}=await load('tauri-bridge.js');
+        const cfg=await getTauriTavernSettings();
+        out.host={profile:cfg.embedded_runtime_profile,chatVirtualization:cfg.chat_virtualization_enabled,
+            stored:localStorage.getItem('tt:embeddedRuntimeProfile'),runtime:host?.profile??null};
+        // Isolate a missing startup listener only after all stock comparisons are finished.
+        // These diagnostics never enter the measured panel rows.
+        if(host && out.measures.panels?.every(row=>row.registered===0)){
+            step('diagnose-host-only');
+            try {
+                const {installChatEmbeddedRuntimeAdapters}=await load('tauri/main/adapters/embedded-runtime/chat-embedded-runtime-adapter.js');
+                const before=out.measures.panels;
+                const adapter=installChatEmbeddedRuntimeAdapters({manager:host});
+                out.measures.panels=[];
+                try{
+                    await panel(0);
+                    const {active,registered}=out.measures.panels[0];
+                    out.host.diagnosticRebind={active,registered};
+                }finally{out.measures.panels=before;adapter?.dispose?.();}
+            } catch(e) {out.host.diagnosticError=String(e).slice(0,90);}
+        }
+    }
     return out;
 }

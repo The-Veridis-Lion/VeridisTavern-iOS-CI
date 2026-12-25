@@ -49,6 +49,12 @@ xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b
 xcrun simctl install "$id" "$RUNNER_TEMP/client/TauriTavern.app"
 xcrun simctl install "$id" "$app"
+status=0
+socket=$(mktemp -d /tmp/vtbench.XXXXXX)
+SIMCTL_CHILD_XDG_RUNTIME_DIR="$socket" xcrun simctl launch "$id" com.veridistavern.client
+node runner.mjs vt "$socket" || status=1
+xcrun simctl io "$id" screenshot "$VT_PROOF/vt.png" || true
+xcrun simctl terminate "$id" com.veridistavern.client || true
 (
     cd "$ST_DIR"
     exec node server.js --listen=false --dataRoot "$RUNNER_TEMP/synthetic" --port 18791 --browserLaunchEnabled=false --requestProxyEnabled=false
@@ -62,14 +68,9 @@ done
 curl -fsS http://127.0.0.1:18791/csrf-token >/dev/null
 xcrun simctl launch "$id" org.example.StockChatLab
 doc=$(xcrun simctl get_app_container "$id" org.example.StockChatLab data)
-status=0
 node runner.mjs st "$doc/Documents/stock.json" || status=1
 xcrun simctl io "$id" screenshot "$VT_PROOF/stock.png" || true
 xcrun simctl terminate "$id" org.example.StockChatLab || true
 kill "$pid" 2>/dev/null || true
 unset pid
-socket=$(mktemp -d /tmp/vtbench.XXXXXX)
-SIMCTL_CHILD_XDG_RUNTIME_DIR="$socket" xcrun simctl launch "$id" com.veridistavern.client
-node runner.mjs vt "$socket" || status=1
-xcrun simctl io "$id" screenshot "$VT_PROOF/vt.png" || true
 exit "$status"

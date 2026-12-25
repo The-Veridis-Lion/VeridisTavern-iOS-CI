@@ -19,7 +19,16 @@ final class App: UIResponder, UIApplicationDelegate, WKScriptMessageHandler, WKN
         let web = WKWebView(frame: UIScreen.main.bounds, configuration: config)
         web.navigationDelegate = self
         let controller = UIViewController()
-        controller.view = web
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.translatesAutoresizingMaskIntoConstraints = false
+        controller.view.addSubview(web)
+        let area = controller.view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: area.topAnchor),
+            web.bottomAnchor.constraint(equalTo: area.bottomAnchor),
+            web.leftAnchor.constraint(equalTo: area.leftAnchor),
+            web.rightAnchor.constraint(equalTo: area.rightAnchor)
+        ])
         let w = UIWindow(frame: UIScreen.main.bounds)
         w.rootViewController = controller
         window = w
