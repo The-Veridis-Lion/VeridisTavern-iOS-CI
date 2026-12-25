@@ -2304,7 +2304,7 @@ index 56f782049e8733a81de4be2c29057f7f747f3170..73982074a34669982f7943d1082b2af9
 +    ]
 +}
 diff --git a/src/script.js b/src/script.js
-index b57a9ee02407622a9c7179835b22e496dffa5ec7..4855999f8b7a61092c8245b9cdca8eb8dd024979 100644
+index b57a9ee02407622a9c7179835b22e496dffa5ec7..6cbbe8b13128e0e482a6338be3e341d28a226ec6 100644
 --- a/src/script.js
 +++ b/src/script.js
 @@ -11,7 +11,7 @@ import {
@@ -2437,7 +2437,48 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..4855999f8b7a61092c8245b9cdca8eb8
      }
  
      if (previousAvatar) {
-@@ -3511,7 +3563,7 @@ function handleToolInvocationError(ownerMessage, error) {
+@@ -2795,22 +2847,33 @@ export function createStreamingMessageFormatter() {
+ /**
+  * Creates the writer of one streaming message's preview. Each write formats a version of the message text with
+  * {@link createStreamingMessageFormatter} and writes the blocks that changed into the message's `.mes_text` as
+- * transient content. A message that is not mounted is not written.
+- * @returns {(messageId: number, text: string) => void}
++ * transient content. A message that is not mounted is not written. A display transform that previously
++ * called messageFormatting on the whole preview can use writeWhole without changing Markdown boundaries.
+  */
+ export function createStreamingMesTextWriter() {
+     const format = createStreamingMessageFormatter();
+     const content = createBlockContent();
+-    return (messageId, text) => {
++    /**
++     * @param {number} messageId
++     * @param {string} text
++     * @param {boolean} whole
++     */
++    function render(messageId, text, whole) {
+         const element = chatSurface.getMessageElement(messageId);
+         if (!element) {
+             return;
+         }
+         const { name, is_system, is_user } = chat[messageId];
+-        writeStreamingMesText(element, content, format(text, name, is_system, is_user, messageId), {
+-            fadeIn: power_user.stream_fade_in,
+-        });
+-    };
++        const blocks = whole
++            ? [messageFormatting(text, name, is_system, is_user, messageId)]
++            : format(text, name, is_system, is_user, messageId);
++        writeStreamingMesText(element, content, blocks, { fadeIn: power_user.stream_fade_in });
++    }
++    /** @type {(messageId: number, text: string) => void} */
++    const write = (messageId, text) => render(messageId, text, false);
++    /** @type {(messageId: number, text: string) => void} */
++    const writeWhole = (messageId, text) => render(messageId, text, true);
++    return Object.assign(write, { writeWhole });
+ }
+ 
+ /**
+@@ -3511,7 +3574,7 @@ function handleToolInvocationError(ownerMessage, error) {
      clearPendingToolCalls(ownerMessage);
      if (error instanceof LegacyMcpOutcomeUnknownError) {
          toastr.warning(
@@ -2446,7 +2487,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..4855999f8b7a61092c8245b9cdca8eb8
              'MCP tool result unknown',
              { timeOut: 0, extendedTimeOut: 0, closeButton: true },
          );
-@@ -4388,6 +4440,109 @@ export function parseMesExamples(examplesStr, isInstruct, { settings = power_use
+@@ -4388,6 +4451,109 @@ export function parseMesExamples(examplesStr, isInstruct, { settings = power_use
      return splitExamples;
  }
  
@@ -2556,7 +2597,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..4855999f8b7a61092c8245b9cdca8eb8
  export function isStreamingEnabled() {
      return (
          (main_api == 'openai' &&
-@@ -4759,6 +4914,8 @@ class StreamingProcessor {
+@@ -4759,6 +4925,8 @@ class StreamingProcessor {
          const isContinue = this.type == 'continue';
          this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
  
@@ -2565,7 +2606,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..4855999f8b7a61092c8245b9cdca8eb8
          try {
              const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
              const sw = new Stopwatch(getStreamingRenderInterval({
-@@ -4791,6 +4948,12 @@ class StreamingProcessor {
+@@ -4791,6 +4959,12 @@ class StreamingProcessor {
                  this.requestContext = state?.requestContext ?? null;
                  this.promptCache = getPromptCacheUsage(state?.usage);
                  await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
@@ -2578,7 +2619,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..4855999f8b7a61092c8245b9cdca8eb8
                  sw.interval = getStreamingRenderInterval({
                      configuredFps: streamingFps,
                      hidden: document.hidden,
-@@ -4802,10 +4965,15 @@ class StreamingProcessor {
+@@ -4802,10 +4976,15 @@ class StreamingProcessor {
          } catch (err) {
              // in the case of a self-inflicted abort, we have already cleaned up
              if (!this.isFinished) {
