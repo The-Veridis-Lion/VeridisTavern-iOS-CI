@@ -1,13 +1,33 @@
-# VeridisTavern for iOS
+<p align="center">
+  <img src="guide/rose.png" width="82" height="82" alt="VeridisTavern 玫瑰星途">
+</p>
+<h1 align="center">VeridisTavern</h1>
+<p align="center">把酒馆装进 iPhone，接着聊上次的故事。</p>
+<p align="center"><a href="https://github.com/The-Veridis-Lion/VeridisTavern-iOS-CI/actions/workflows/ios-build.yml?query=branch%3Arelease%2Fvt-ios-1.0.0"><b>获取 iPhone 安装包</b></a>　·　<a href="https://faq.altstore.io/altstore-classic/installation-guide">安装 AltStore</a>　·　<a href="guide/TESTS.md">查看实测</a></p>
 
-This fork packages iOS Simulator builds of [TauriTavern at commit `039a2784`](https://github.com/Darkatse/TauriTavern/tree/039a278448df37ac18f23d7015c06213bc6fcb36). The source for each build is that public commit plus the corresponding patch below. The upstream [GNU AGPL v3 license](LICENSE) applies.
+## 第一次打开
 
-| Variant | Changes | Patch SHA-256 |
-| --- | --- | --- |
-| [M1](patches/M1.patch) | Chat targeting, settings persistence, and request handling | `7b4b882dd47e5441b7171e82cee051f573e86d3b4d917db3c95d997dadd605a9` |
-| [M2](patches/M2.patch) | M1 plus native persistence of the selected character chat | `b86beb0840dbb77561ae38309942daf55d303f8634beab380f09ea8e01e35af0` |
-| [After](patches/After.patch) | iOS comparison build plus measured offscreen paragraph sizing on long user turns during normal streams with explicit indicator shadow colors. Only prime System speech when the provider is active and TTS is enabled. Let Prompt Manager wait for generation to finish before starting a preview. Retire outgoing character script frames before switching cards. Hint opacity for the active iOS reply until a card, dialog or editor appears. Also hints the message editor while streaming on iOS. Ignores late event registrations from retired iOS card windows. Flattens script control selectors for the iOS 16.4 composer. | `6469c0ad23f6f253eba2a4443aececeb96fbbbdc88c423b38e7f840627550170` |
+你需要一台 **iOS 15 或更新版本**的 iPhone，以及自己的模型服务。聊天保存在手机上，平时不用开着电脑。
 
-In GitHub Actions, run **iOS Simulator build** and choose a variant. **M2** is the default. **After** is the iOS comparison build and retains M2's streaming and Markdown behavior. The workflow uses GitHub's standard `xcode-27` arm64 runner with Xcode 27.2. The artifact `<variant>-iOS-Simulator` contains an unsigned arm64 Simulator application with the frontend bundled. It can be installed on an iOS Simulator on Apple silicon.
+1. **装好酒馆**　登录 GitHub，在上方下载页打开成功的构建，滑到底部下载 **VeridisTavern-1.0.0-iPhone**。解压一次，把 `.ipa` 存到手机「文件」。打开 [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore)，点 **My Apps → ＋**，选中它来签名安装。
+2. **接上模型**　首次打开选好语言和昵称，点「保存」。在「API 连接」里选择模型服务，按提示填写密钥，点「连接」。
+3. **开始聊天**　在「角色管理」里导入角色卡，选中角色，发出第一条消息。
 
-**iOS public Markdown benchmark** compares two builds using generated text. For that historical experiment, use the [archived Showdown patch](https://github.com/The-Veridis-Lion/VeridisTavern-iOS-CI/blob/610569a50d7343b292ba4544f29da65648712f48/patches/After.patch) from revision `610569a`. The separate replay workflows load private regression inputs into a temporary simulator and return encrypted measurement reports.
+<details>
+<summary><b>电脑里已经有聊天，怎么搬过来？</b></summary>
+
+在电脑酒馆的「用户设置 → 帐户」下载备份，把 ZIP 原样传到手机。在手机上点「扩展 → 数据迁移 → 导入数据归档包」，选择这个 ZIP。手机上已有聊天时，请先导出备份，同名文件可能被覆盖。导入后可能需要重新填写模型密钥。
+
+</details>
+
+## 聊到一千楼，会等多久？
+
+历史里有很多人物状态、背包物品时，酒馆会先展开最近需要的部分。往前翻时，再取出那一楼保存的状态。
+
+![合成的 1001 楼聊天，原版 SillyTavern 前端解析并读取最近 12 楼变量用时 52.5 毫秒，VeridisTavern 用时 45 毫秒。普通样本均为 2 毫秒。](guide/history.png)
+
+*同一台电脑的 WebKit 测试，取 12 轮中位数。这里计时的是前端处理聊天数据这一步，不含传输、画面显示或模型回复。[测试方法与原始记录](guide/TESTS.md)*
+
+---
+
+感谢 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 和 [TauriTavern](https://github.com/Darkatse/TauriTavern) 社区。VeridisTavern 是独立维护的 iPhone 版本。

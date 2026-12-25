@@ -1,0 +1,1934 @@
+diff --git a/default/skills/tt-docs/references/CurrentState/EmbeddedRuntime.md b/default/skills/tt-docs/references/CurrentState/EmbeddedRuntime.md
+index cb6c0f83ec4ed4c9e1626650669e7c86f8a08bfb..d644479eea5f21ffa30278ec1d32412a62e40b57 100644
+--- a/default/skills/tt-docs/references/CurrentState/EmbeddedRuntime.md
++++ b/default/skills/tt-docs/references/CurrentState/EmbeddedRuntime.md
+@@ -11,7 +11,7 @@ Embedded Runtime（ER）按可见性和资源预算管理静态聊天中的 ifra
+ | `off` | 关闭 ER，由扩展管理 iframe |
+ | `auto` | 桌面宿主使用 `compat`，移动宿主使用 `mobile-safe` |
+ | `compat` | 使用较宽松的驻留预算 |
+-| `mobile-safe` | 使用较小的驻留预算，并扩大视口附近的预加载范围 |
++| `mobile-safe` | 扩大视口附近的预加载范围。屏外或超预算页面可恢复时直接断开，保留来源和元素，不在隐藏容器中再次启动 |
+ 
+ 预算参数定义在 [embedded-runtime-profiles.js](../../src/tauri/main/services/embedded-runtime/embedded-runtime-profiles.js)，包括 slot 数量、iframe 数量、权重上限，以及软停车的容量和保留时间。
+ 
+@@ -27,8 +27,14 @@ Embedded Runtime（ER）按可见性和资源预算管理静态聊天中的 ifra
+ 
+ 用户点击暂停占位时，`manager.touch(id)` 提高该 slot 的交互优先级。普通来源更新只同步资源，不改变优先级。
+ 
++移除消息内的容器时一并注销其子树的登记。若同一位置在移除通知到达前已重新创建，注册时先释放已离开文档的旧容器。旧容器的移除通知和旧句柄都不能注销新容器。仍连接在页面上的两个容器使用同一 ID 时继续报错。
++
+ ### 调度与占位
+ 
++注册时只开始观察。首次调度时，对尚未收到观察结果的目标，按聊天初次滚动后的视口统一测量，再决定驻留与回收。手动可见性仍由调用方指定。
++
++移动端的 `auto` 使用 `mobile-safe`。屏外面板可能要等滚动接近才执行脚本，重新连接时只保留已持久化的状态。需要软停车时可使用原有的 `compat` 配置。
++
+ manager 根据可见性、优先级和预算选择驻留页面。`isResident()` 返回实际驻留情况，`canHydrate()` 表示当前是否可以恢复。`appliedState` 记录上次应用的调度结果，其中 `cold` 表示首次应用或需要重新应用。
+ 
+ 源码未就绪或读取失败时，现有页面继续驻留并计入预算。已经移除的页面在具备恢复条件后参与名额竞争。manager 先回收落选页面，再按实际驻留量分配剩余容量。
+diff --git a/docs/CurrentState/ChatPayload.md b/docs/CurrentState/ChatPayload.md
+index d0ae6595e5ca89aa1af4eb03bad415bc89b10d6d..9e9008ae397671925016da3381f35e29eb8eb983 100644
+--- a/docs/CurrentState/ChatPayload.md
++++ b/docs/CurrentState/ChatPayload.md
+@@ -57,6 +57,8 @@ transport 解析完整 JSONL 后直接把同一对象数组交给核心调用方
+ 
+ 第一方默认加载经 `open_chat_payload_jsonl` 取得宿主字节资源，经 `read_bytes` 读取原样 JSONL。读取以同一已打开文件及其初始大小为界，提前 EOF 视为失败；完成、取消或失败时关闭资源。
+ 
++iOS 完整打开单聊和群聊时，包括开启候选回复按需加载的情况，在交付每块非空数据前先发出下一次读取。每个资源同时最多一个原生读取，最多预取一块。只以空块结束，不假设短块就是末尾。取消会释放资源并丢弃迟到的结果，继续读取则传播预读错误。单条候选回复、导出和其他字节流沿用默认策略。
++
+ `power_user.chat_truncation` 只限制首次挂载的 DOM 数量，不裁剪 `chat[]`。`Show more messages` 从完整数组中补挂更早楼层，不发起历史 I/O，也不改变数组索引。后续 DOM virtualization 若实施，也只能替换渲染层，不能改变 canonical data contract。
+ 
+ ### 2.1 历史滑动按需加载
+@@ -69,8 +71,26 @@ transport 解析完整 JSONL 后直接把同一对象数组交给核心调用方
+ 
+ 投影与合并位于 storage-core 的 `cold_swipes.rs`，前端通过 `chat-payload-transport.js` 接入，Tauri 资源寿命由 host 管理。
+ 
++### 2.2 大型楼层变量按需展开
++
++仅 iOS 宿主在角色和群聊的完整加载中开启 `deferVariables`，包括启用历史滑动按需加载的情形。其他宿主继续用原生 JSON 解析。所有平台在加载时校验每一行。
++
++对顶层唯一、紧凑且字段密集的较大 `variables` 数组或对象，消息暂存已校验的原始 JSON 片段。首次读取该属性会同步解析所有候选回复的变量，后续读写同一对象。原始片段属于消息本身，重排、删除其他楼层或回退不需要根据楼号查找。未保存或已被扩展清除的数值不会凭空恢复。
++
++完整提交可复用仍未访问的原始片段。覆盖、清空和删除属性按当前值保存，展开后的嵌套修改同样生效。兼容接口、文件头、分页和单条冷滑动读回沿用原生解析。小字段、格式不明确或超过快速校验范围的输入交给原生 JSON 解析器，坏记录仍会中止整个加载。
++
++提示词预览和生成通过 `copyMessageForPrompt()` 创建浅拷贝。改写提示词正文不会连带展开变量。原消息和副本首次读取时共享同一份嵌套值，给任一方重新赋整个属性不影响另一方。
++
++该机制减少建对象和重复序列化的工作量。历史字节仍全部读入内存，遍历读取每层变量的扩展也仍会触发完整解析。
++
++角色编辑页和新建页共用表单容器。打开已有角色时直接填入当前角色，保留创建草稿，并在字段就绪后发送 `CHARACTER_EDITOR_OPENED`。候选回复按钮在计数器和楼层刷新时使用同一显示规则。历史楼层仍可查看已有候选，只有当前可切换的楼层显示切换箭头。
++
+ ## 3. 统一聊天提交
+ 
++按文件名打开单聊或群聊、新建聊天或关闭当前聊天时，先在原聊天上提交尚未触发的正文编辑或元数据保存。完整保存已包含元数据。只有保存队列仍然忙碌时才用原有超时等待。删除当前聊天仍遵守删除入口对未保存编辑的处理约定。
++
++提示词检查器的索引与聊天正文分开保存。只有成功读取空索引（含缺失）或成功写入空索引后，当前聊天仍为空且无待写入记录和索引时，才省去重复的空索引写入。删除最后一条记录、跨聊天快照和分支复制仍会持久化必要的变化。保存事件及聊天正文、变量的提交流程保持不变。
++
+ 第一方聊天保存经由 `chat-payload-transport.js`；当前聊天由 `enqueueChatSave()` 串行调度，transport 不重复入队。兼容路由与事件契约见 [FrontendHostContract §4.3](../FrontendHostContract.md#43-路由表public)。
+ 
+ 提交在首次异步让出前捕获 JSON 文本快照，当前聊天在队列任务开始时捕获；后续修改不混入本次保存。分帧限制传输开销，快照仍随内容规模增长。
+diff --git a/docs/CurrentState/EmbeddedRuntime.md b/docs/CurrentState/EmbeddedRuntime.md
+index cb6c0f83ec4ed4c9e1626650669e7c86f8a08bfb..d644479eea5f21ffa30278ec1d32412a62e40b57 100644
+--- a/docs/CurrentState/EmbeddedRuntime.md
++++ b/docs/CurrentState/EmbeddedRuntime.md
+@@ -11,7 +11,7 @@ Embedded Runtime（ER）按可见性和资源预算管理静态聊天中的 ifra
+ | `off` | 关闭 ER，由扩展管理 iframe |
+ | `auto` | 桌面宿主使用 `compat`，移动宿主使用 `mobile-safe` |
+ | `compat` | 使用较宽松的驻留预算 |
+-| `mobile-safe` | 使用较小的驻留预算，并扩大视口附近的预加载范围 |
++| `mobile-safe` | 扩大视口附近的预加载范围。屏外或超预算页面可恢复时直接断开，保留来源和元素，不在隐藏容器中再次启动 |
+ 
+ 预算参数定义在 [embedded-runtime-profiles.js](../../src/tauri/main/services/embedded-runtime/embedded-runtime-profiles.js)，包括 slot 数量、iframe 数量、权重上限，以及软停车的容量和保留时间。
+ 
+@@ -27,8 +27,14 @@ Embedded Runtime（ER）按可见性和资源预算管理静态聊天中的 ifra
+ 
+ 用户点击暂停占位时，`manager.touch(id)` 提高该 slot 的交互优先级。普通来源更新只同步资源，不改变优先级。
+ 
++移除消息内的容器时一并注销其子树的登记。若同一位置在移除通知到达前已重新创建，注册时先释放已离开文档的旧容器。旧容器的移除通知和旧句柄都不能注销新容器。仍连接在页面上的两个容器使用同一 ID 时继续报错。
++
+ ### 调度与占位
+ 
++注册时只开始观察。首次调度时，对尚未收到观察结果的目标，按聊天初次滚动后的视口统一测量，再决定驻留与回收。手动可见性仍由调用方指定。
++
++移动端的 `auto` 使用 `mobile-safe`。屏外面板可能要等滚动接近才执行脚本，重新连接时只保留已持久化的状态。需要软停车时可使用原有的 `compat` 配置。
++
+ manager 根据可见性、优先级和预算选择驻留页面。`isResident()` 返回实际驻留情况，`canHydrate()` 表示当前是否可以恢复。`appliedState` 记录上次应用的调度结果，其中 `cold` 表示首次应用或需要重新应用。
+ 
+ 源码未就绪或读取失败时，现有页面继续驻留并计入预算。已经移除的页面在具备恢复条件后参与名额竞争。manager 先回收落选页面，再按实际驻留量分配剩余容量。
+diff --git a/nix/package.nix b/nix/package.nix
+index 0a3db22b90a6c6b2ef23b35950b5be5b8c78586a..2bcef3cc18ef2930f52f75bfe966ceb60378e30d 100644
+--- a/nix/package.nix
++++ b/nix/package.nix
+@@ -24,7 +24,7 @@
+ 
+ rustPlatform.buildRustPackage (finalAttrs: {
+   pname = "tauritavern";
+-  version = "2.4.0";
++  version = "1.0.0";
+ 
+   inherit src;
+ 
+diff --git a/package.json b/package.json
+index 3a4db0420819928a311e7b6e0460782770271516..d82a4cf56c59efa0a0beff302add2172b35dddee 100644
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "tauritavern",
+   "private": true,
+-  "version": "2.4.0",
++  "version": "1.0.0",
+   "type": "module",
+   "packageManager": "pnpm@11.22.0",
+   "scripts": {
+diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
+index 8e54f1ad828d318155cbac94f6e54ebcc68e4232..0157277073f23b714b677d1a74f2837626363bd7 100644
+--- a/src-tauri/Cargo.lock
++++ b/src-tauri/Cargo.lock
+@@ -8605,7 +8605,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "tauritavern"
+-version = "2.4.0"
++version = "1.0.0"
+ dependencies = [
+  "async-trait",
+  "base64 0.23.1",
+diff --git a/src-tauri/crates/tauritavern/Cargo.toml b/src-tauri/crates/tauritavern/Cargo.toml
+index aee34762b1b10af2c0c144c78c42ede141d6f447..334c073d8f16eac157d0f4fe8e70d7b02d23f52a 100644
+--- a/src-tauri/crates/tauritavern/Cargo.toml
++++ b/src-tauri/crates/tauritavern/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "tauritavern"
+-version = "2.4.0"
++version = "1.0.0"
+ description = "SillyTavern backend rebuilt with Tauri and Rust"
+ authors = ["TauriTavern Team"]
+ edition = "2024"
+diff --git a/src-tauri/crates/tauritavern/gen/apple/tauritavern_iOS/Info.plist b/src-tauri/crates/tauritavern/gen/apple/tauritavern_iOS/Info.plist
+index b546d92233339c4cf3cd9ad4bb20aa6308f1d3fe..e157cfe6538588b8f3263b26605ca63e7930c66f 100644
+--- a/src-tauri/crates/tauritavern/gen/apple/tauritavern_iOS/Info.plist
++++ b/src-tauri/crates/tauritavern/gen/apple/tauritavern_iOS/Info.plist
+@@ -15,9 +15,9 @@
+ 	<key>CFBundlePackageType</key>
+ 	<string>APPL</string>
+ 	<key>CFBundleShortVersionString</key>
+-	<string>2.4.0</string>
++	<string>1.0.0</string>
+ 	<key>CFBundleVersion</key>
+-	<string>2.4.0</string>
++	<string>1.0.0</string>
+ 	<key>UIApplicationSceneManifest</key>
+ 	<dict>
+ 		<key>UIApplicationSupportsMultipleScenes</key>
+diff --git a/src-tauri/crates/tauritavern/tauri.conf.json b/src-tauri/crates/tauritavern/tauri.conf.json
+index 8ecfa19270945fc820a35c649e455cb569bf5c85..36510baedaa460bd79deef30590b9a53679939a8 100644
+--- a/src-tauri/crates/tauritavern/tauri.conf.json
++++ b/src-tauri/crates/tauritavern/tauri.conf.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://schema.tauri.app/config/2",
+   "productName": "TauriTavern",
+-  "version": "2.4.0",
++  "version": "1.0.0",
+   "identifier": "com.tauritavern.client",
+   "build": {
+     "beforeBuildCommand": {
+diff --git a/src/script.js b/src/script.js
+index 6cbbe8b13128e0e482a6338be3e341d28a226ec6..17b0aea272cbb61f204920e9c95ab4a25bf4468b 100644
+--- a/src/script.js
++++ b/src/script.js
+@@ -51,6 +51,7 @@ import {
+     saveCharacterChatPayload,
+     saveCharacterChatMetadata,
+ } from './scripts/chat-payload-transport.js';
++import { copyMessageForPrompt } from './scripts/tauri/chat/message-variables.js';
+ import { getActiveChatSnapshot } from './tauri/main/adapters/st/active-chat-ref.js';
+ import { composeAuthorsNote, extension_prompt_roles, extension_prompt_types, isWorldInfoInjection } from './scripts/extension-prompts.js';
+ import {
+@@ -290,7 +291,7 @@ import {
+ } from './scripts/utils.js';
+ import { debounce_timeout, GENERATION_TYPE_TRIGGERS, IGNORE_SYMBOL, inject_ids, MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, OVERSWIPE_BEHAVIOR, SCROLL_BEHAVIOR, SWIPE_DIRECTION, SWIPE_SOURCE, SWIPE_STATE } from './scripts/constants.js';
+ 
+-import { activateDeferredThirdPartyExtensions, activateRequiredChatSurfaceExtensions, activateStartupSystemExtensions, applyExtensionSettings, cancelDebouncedMetadataSave, ChatSurfaceRendererConflictError, doDailyExtensionUpdatesCheck, extension_settings, initExtensions, isCodeRenderDelegatedToThirdPartyRenderer, runGenerationInterceptors, startOfflineExtensionsDiscovery } from './scripts/extensions.js';
++import { activateDeferredThirdPartyExtensions, activateRequiredChatSurfaceExtensions, activateStartupSystemExtensions, applyExtensionSettings, cancelDebouncedMetadataSave, flushDebouncedMetadataSave, ChatSurfaceRendererConflictError, doDailyExtensionUpdatesCheck, extension_settings, initExtensions, isCodeRenderDelegatedToThirdPartyRenderer, runGenerationInterceptors, startOfflineExtensionsDiscovery } from './scripts/extensions.js';
+ import { CONNECT_API_MAP, executeSlashCommandsOnChatInput, initDefaultSlashCommands, initSlashCommandAutoComplete, isExecutingCommandsFromChatInput, pauseScriptExecution, stopScriptExecution, UNIQUE_APIS } from './scripts/slash-commands.js';
+ import { initMacroAutoComplete } from './scripts/autocomplete/MacroAutoComplete.js';
+ import {
+@@ -5748,7 +5749,9 @@ async function GenerateInternal(type, { automatic_trigger, force_name2, quiet_pr
+ 
+     coreChat = await Promise.all(coreChat.map(async (/** @type {ChatMessage} */ chatItem, index) => {
+         if (chatItem.role === 'tool') {
+-            return { ...chatItem, index };
++            const promptMessage = copyMessageForPrompt(chatItem);
++            promptMessage.index = index;
++            return promptMessage;
+         }
+         let regexedMessage = coreChatRegexedMessages[index];
+         regexedMessage = await appendFileContent(chatItem, regexedMessage);
+@@ -5768,11 +5771,10 @@ async function GenerateInternal(type, { automatic_trigger, force_name2, quiet_pr
+             regexedMessage = `${regexedMessage}\n\n${titles.join('\n\n')}`;
+         }
+ 
+-        return {
+-            ...chatItem,
+-            mes: regexedMessage,
+-            index,
+-        };
++        const promptMessage = copyMessageForPrompt(chatItem);
++        promptMessage.mes = regexedMessage;
++        promptMessage.index = index;
++        return promptMessage;
+     }));
+ 
+     const promptReasoning = new PromptReasoning();
+@@ -5791,17 +5793,15 @@ async function GenerateInternal(type, { automatic_trigger, force_name2, quiet_pr
+         // In group chats, only include reasoning from the currently generating character
+         const isOtherGroupMember = selected_group && coreChat[i].name !== name2;
+ 
+-        coreChat[i] = {
+-            ...coreChat[i],
+-            mes: isOtherGroupMember
+-                ? coreChat[i].mes
+-                : promptReasoning.addToMessage(
+-                    coreChat[i].mes,
+-                    regexedReasoning[i],
+-                    isPrefix,
+-                    coreChat[i].extra?.reasoning_duration,
+-                ),
+-        };
++        // Each entry above is already a private prompt copy.
++        if (!isOtherGroupMember) {
++            coreChat[i].mes = promptReasoning.addToMessage(
++                coreChat[i].mes,
++                regexedReasoning[i],
++                isPrefix,
++                coreChat[i].extra?.reasoning_duration,
++            );
++        }
+         if (promptReasoning.isLimitReached()) {
+             break;
+         }
+@@ -9091,6 +9091,16 @@ export function flushDebouncedChatSave() {
+     return task();
+ }
+ 
++/** Drain edits on their original owner. An idle queue needs no polling timer. */
++export async function waitForChatSavesBeforeNavigation() {
++    // A full save already includes the metadata and cancels its timer.
++    const edits = flushDebouncedChatSave() ?? flushDebouncedMetadataSave();
++    if (edits) await edits;
++    if (isChatSaving) {
++        await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
++    }
++}
++
+ /**
+  * Saves the chat to the server.
+  * @param {object} [options] - Additional options.
+@@ -9503,7 +9513,7 @@ function getFirstMessage() {
+  * @param {string} [avatar] Avatar file name, defaults to the character selected at invocation
+  */
+ export async function openCharacterChat(fileName, avatar = characters[this_chid]?.avatar) {
+-    await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
++    await waitForChatSavesBeforeNavigation();
+     const characterId = characters.findIndex(character => character.avatar === avatar);
+     if (characterId === -1) throw new Error(`Character not found: ${avatar}`);
+     await selectCharacterById(characterId, { chatFile: fileName });
+@@ -10616,30 +10626,43 @@ export function select_rm_info(type, charId, previousCharId = null) {
+     }
+ }
+ 
++// These controls use inline display for visibility. Avoid jQuery's layout
++// read when a repeated show would leave the control unchanged.
++function setControlVisibility(controls, visible) {
++    controls.each((_, control) => {
++        const shown = control.style.display !== 'none';
++        if (shown !== visible) $(control).toggle(visible);
++    });
++}
++
++/** Prepare the shared form without filling it with the other mode's data. */
++function prepareCharacterForm(mode, switchMenu) {
++    // Switching files for an already open character still updates the form
++    // and emits CHARACTER_EDITOR_OPENED, without restarting the panel fade.
++    if (switchMenu && (menu_type !== mode || document.getElementById('rm_ch_create_block')?.style.display !== 'block')) {
++        setMenuType(mode);
++        selectRightMenuWithAnimation('rm_ch_create_block');
++    }
++    $('#delete_button_div').css('display', 'none');
++    $('#character_import_button').css('display', '');
++    $('#avatar_div').css('display', 'flex');
++    const editing = mode === 'character_edit';
++    $('#create_button').attr('value', editing ? 'Save' : 'Create');
++    $('#create_button_label, #rm_button_back').css('display', editing ? 'none' : '');
++    $('#delete_button, #export_button').css('display', editing ? 'flex' : 'none');
++    setControlVisibility($('#dupe_button, #char_connections_button, .form_create_bottom_buttons_block .chat_lorebook_button'), editing);
++    // Peeking at a group member must not expose chat-specific settings.
++    setControlVisibility($('#set_chat_character_settings, #character_open_media_overrides'), editing && !selected_group);
++}
++
+ /**
+  * Selects the right menu for displaying the character editor.
+- * @param {string} chid Character array index
++ * @param {number|string} chid Character array index
+  * @param {object} [param1] Options for the switch
+  * @param {boolean} [param1.switchMenu=true] Whether to switch the menu
+  */
+ export function select_selected_character(chid, { switchMenu = true } = {}) {
+-    //character select
+-    //console.log('select_selected_character() -- starting with input of -- ' + chid + ' (name:' + characters[chid].name + ')');
+-    select_rm_create({ switchMenu });
+-    switchMenu && setMenuType('character_edit');
+-    $('#delete_button').css('display', 'flex');
+-    $('#export_button').css('display', 'flex');
+-
+-    //create text poles
+-    $('#rm_button_back').css('display', 'none');
+-    //$("#character_import_button").css("display", "none");
+-    $('#create_button').attr('value', 'Save');              // what is the use case for this?
+-    $('#dupe_button').show();
+-    $('#create_button_label').css('display', 'none');
+-    $('#char_connections_button').show();
+-
+-    // Hide the chat scenario button if we're peeking the group member defs
+-    $('#set_chat_character_settings').toggle(!selected_group);
++    prepareCharacterForm('character_edit', switchMenu);
+ 
+     // Don't update the navbar name if we're peeking the group member defs
+     if (!selected_group) {
+@@ -10659,7 +10682,6 @@ export function select_selected_character(chid, { switchMenu = true } = {}) {
+     $('#post_history_instructions_textarea').val(characters[chid].data?.post_history_instructions || '');
+     $('#tags_textarea').val(Array.isArray(characters[chid].data?.tags) ? characters[chid].data.tags.join(', ') : '');
+     $('#creator_textarea').val(characters[chid].data?.creator);
+-    $('#character_version_textarea').val(characters[chid].data?.character_version || '');
+     $('#personality_textarea').val(characters[chid].personality);
+     $('#firstmessage_textarea').val(characters[chid].first_mes);
+     $('#scenario_pole').val(characters[chid].scenario);
+@@ -10675,7 +10697,7 @@ export function select_selected_character(chid, { switchMenu = true } = {}) {
+     $('#chat_import_character_name').val(characters[chid].name);
+     $('#character_json_data').val(characters[chid].json_data);
+ 
+-    updateFavButtonState(characters[chid].fav || characters[chid].fav == 'true');
++    updateFavButtonState(characters[chid].fav === true || characters[chid].fav === 'true');
+ 
+     const avatarUrl = characters[chid].avatar != 'none' ? getThumbnailUrl('avatar', characters[chid].avatar) : default_avatar;
+     $('#avatar_load_preview').attr('src', avatarUrl);
+@@ -10689,12 +10711,10 @@ export function select_selected_character(chid, { switchMenu = true } = {}) {
+     $('#renameCharButton').css('display', '');
+ 
+     $('#form_create').attr('actiontype', 'editcharacter');
+-    $('.form_create_bottom_buttons_block .chat_lorebook_button').show();
+ 
+     const externalMediaState = isExternalMediaAllowed();
+-    $('#character_open_media_overrides').toggle(!selected_group);
+-    $('#character_media_allowed_icon').toggle(externalMediaState);
+-    $('#character_media_forbidden_icon').toggle(!externalMediaState);
++    setControlVisibility($('#character_media_allowed_icon'), externalMediaState);
++    setControlVisibility($('#character_media_forbidden_icon'), !externalMediaState);
+ 
+     // Update some stuff about the char management dropdown
+     $('#character_source').attr('disabled', !getCharacterSource(chid) ? '' : null);
+@@ -10704,35 +10724,15 @@ export function select_selected_character(chid, { switchMenu = true } = {}) {
+     saveSettingsDebounced();
+ }
+ 
+-/**
+- * Selects the right menu for creating a new character.
+- * @param {object} [options] Options for the switch
+- * @param {boolean} [options.switchMenu=true] Whether to switch the menu
+- */
+-function select_rm_create({ switchMenu = true } = {}) {
+-    switchMenu && setMenuType('create');
+-
+-    //console.log('select_rm_Create() -- selected button: '+selected_button);
+-    if (selected_button == 'create' && create_save.avatar) {
++/** Selects the right menu for creating a new character. */
++function select_rm_create() {
++    prepareCharacterForm('create', true);
++    if (create_save.avatar) {
+         const addAvatarInput = /** @type {HTMLInputElement} */ ($('#add_avatar_button').get(0));
+         addAvatarInput.files = create_save.avatar;
+         read_avatar_load(addAvatarInput);
+     }
+ 
+-    switchMenu && selectRightMenuWithAnimation('rm_ch_create_block');
+-
+-    $('#set_chat_character_settings').hide();
+-    $('#delete_button_div').css('display', 'none');
+-    $('#delete_button').css('display', 'none');
+-    $('#export_button').css('display', 'none');
+-    $('#create_button_label').css('display', '');
+-    $('#create_button').attr('value', 'Create');
+-    $('#dupe_button').hide();
+-    $('#char_connections_button').hide();
+-
+-    //create text poles
+-    $('#rm_button_back').css('display', '');
+-    $('#character_import_button').css('display', '');
+     $('#character_popup-button-h3').text('Create character');
+     $('#character_name_pole').val(create_save.name).removeAttr('aria-invalid');
+     $('#description_textarea').val(create_save.description);
+@@ -10753,7 +10753,6 @@ function select_rm_create({ switchMenu = true } = {}) {
+     $('#depth_prompt_role').val(create_save.depth_prompt_role);
+     $('#mes_example_textarea').val(create_save.mes_example);
+     $('#character_json_data').val('');
+-    $('#avatar_div').css('display', 'flex');
+     $('#avatar_load_preview').attr('src', default_avatar);
+     $('#renameCharButton').css('display', 'none');
+     $('#name_div').removeClass('displayNone');
+@@ -10765,8 +10764,6 @@ function select_rm_create({ switchMenu = true } = {}) {
+     checkEmbeddedWorld();
+ 
+     $('#form_create').attr('actiontype', 'createcharacter');
+-    $('.form_create_bottom_buttons_block .chat_lorebook_button').hide();
+-    $('#character_open_media_overrides').hide();
+ }
+ 
+ function select_rm_characters() {
+@@ -11001,7 +10998,6 @@ export async function updateSwipeCounter(mesId, { message = undefined, messageEl
+ 
+     const swipeCounterText = formatSwipeCounter((message?.swipe_id + 1), message?.swipes?.length);
+     const swipeCounter = messageElement.find('.swipes-counter');
+-    const swipePickerButton = messageElement.find('.mes_swipe_picker');
+     const canOpenSwipePicker = canOpenSwipePickerForMessage(mesId);
+     const canJumpToSwipe = canJumpToSwipeForMessage(mesId);
+     const swipeAction = canJumpToSwipe ? t`Click to jump to a swipe` : canOpenSwipePicker ? t`Click to view swipe history` : null;
+@@ -11015,7 +11011,7 @@ export async function updateSwipeCounter(mesId, { message = undefined, messageEl
+         .attr('aria-label', swipeAction)
+         .attr('aria-description', canOpenSwipePicker ? swipeCounterText : null)
+         .attr('title', swipeAction);
+-    swipePickerButton.toggle(canOpenSwipePicker);
++    setControlVisibility(messageElement.find('.mes_swipe_picker'), canOpenSwipePicker);
+ 
+     if (!canOpenSwipePicker) {
+         swipeCounter.removeAttr('tabindex');
+@@ -11155,8 +11151,6 @@ function refreshSwipeButtonElements(messageElements, updateCounters, fade) {
+             const isLastSwipe = (message?.swipes?.length ?? 1) - 1 <= (message?.swipe_id ?? 0);
+             const hasSwipes = (message?.swipes?.length > 1);
+             const overswipe = getOverswipeBehavior(messageId, message);
+-            const swipePickerButton = $(div).find('.mes_swipe_picker');
+-            const canOpenSwipePicker = canOpenSwipePickerForMessage(messageId);
+ 
+             // Chevrons should always be shown on pristine greetings: https://github.com/SillyTavern/SillyTavern/pull/4712#issuecomment-3557893373
+             const pristineGreeting = overswipe == OVERSWIPE_BEHAVIOR.PRISTINE_GREETING;
+@@ -11170,17 +11164,17 @@ function refreshSwipeButtonElements(messageElements, updateCounters, fade) {
+ 
+             //If there's only one swipe, the left arrow should not be shown.
+             div.classList.toggle('swipes_visible', hasSwipes || pristineGreeting);
+-            swipePickerButton.toggle(canOpenSwipePicker);
+-
+-            //updateSwipeCounter does not need to be awaited, It can run a bit later.
+-            if (updateCounters) updateSwipeCounter(messageId, { message, messageElement: $(div) });
++            if (updateCounters) {
++                updateSwipeCounter(messageId, { message, messageElement: $(div) });
++                return;
++            }
+         } else {
+             if (swipeableMessageId === messageId) swipeableMessageId = null;
+-
+-            //Hide all messages that are not swipeable.
+-            div.classList.remove('swipes_visible', 'last_swipe');
+-            $(div).find('.mes_swipe_picker').toggle(canOpenSwipePickerForMessage(messageId));
++            div.classList.toggle('swipes_visible', false);
++            div.classList.toggle('last_swipe', false);
+         }
++        // Historical assistant messages can still open the picker for branching.
++        setControlVisibility($(div).find('.mes_swipe_picker'), canOpenSwipePickerForMessage(messageId));
+     });
+ }
+ 
+@@ -12689,7 +12683,7 @@ export async function doNewChat({ deleteCurrentChat = false } = {}) {
+     }
+ 
+     if (!deleteCurrentChat) {
+-        await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
++        await waitForChatSavesBeforeNavigation();
+     }
+     const oldChat = getCurrentChatDetails()?.sessionName;
+     const groupId = selected_group;
+@@ -12847,7 +12841,7 @@ export async function renameChat(oldFileName, newName) {
+  */
+ export async function closeCurrentChat() {
+     if (is_send_press == false) {
+-        await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
++        await waitForChatSavesBeforeNavigation();
+         await clearChat({ clearData: true });
+         resetSelectedGroup();
+         setCharacterId(undefined);
+diff --git a/src/scripts/extensions.js b/src/scripts/extensions.js
+index b48c8e4eac76a49c9eb1c792ffe253e6e5ecf36e..e3c179c2d58f9f9388771b4259a84121216ddc33 100644
+--- a/src/scripts/extensions.js
++++ b/src/scripts/extensions.js
+@@ -96,39 +96,34 @@ export const isOfficialExtension = (url) => {
+ 
+ let requiresReload = false;
+ let stateChanged = false;
+-let saveMetadataTimeout = null;
++let pendingMetadataSave = null;
+ 
+ export function cancelDebouncedMetadataSave() {
+-    if (saveMetadataTimeout) {
+-        console.debug('Debounced metadata save cancelled');
+-        clearTimeout(saveMetadataTimeout);
+-        saveMetadataTimeout = null;
++    if (pendingMetadataSave) {
++        clearTimeout(pendingMetadataSave.timeout);
++        pendingMetadataSave = null;
+     }
+ }
+ 
+ export function saveMetadataDebounced() {
+-    const groupId = selected_group;
+-    const characterId = this_chid;
+-
+-    clearTimeout(saveMetadataTimeout);
+-
+-    saveMetadataTimeout = setTimeout(async () => {
+-        const newContext = getContext();
+-
+-        if (groupId !== newContext.groupId) {
+-            console.warn('Group changed, not saving metadata');
+-            return;
+-        }
+-
+-        if (characterId !== newContext.characterId) {
+-            console.warn('Character changed, not saving metadata');
+-            return;
+-        }
++    cancelDebouncedMetadataSave();
++    pendingMetadataSave = {
++        groupId: selected_group,
++        characterId: this_chid,
++        timeout: setTimeout(flushDebouncedMetadataSave, debounce_timeout.relaxed),
++    };
++}
+ 
+-        console.debug('Saving metadata...');
+-        await newContext.saveMetadata();
+-        console.debug('Saved metadata...');
+-    }, debounce_timeout.relaxed);
++export function flushDebouncedMetadataSave() {
++    if (!pendingMetadataSave) return null;
++    const { groupId, characterId } = pendingMetadataSave;
++    cancelDebouncedMetadataSave();
++    const context = getContext();
++    if (groupId !== context.groupId || characterId !== context.characterId) {
++        console.warn('Chat owner changed, not saving metadata');
++        return null;
++    }
++    return context.saveMetadata();
+ }
+ 
+ /**
+diff --git a/src/scripts/group-chats.js b/src/scripts/group-chats.js
+index 933e4eedb915c4e9339d72ad6caa0e7c3801f84b..79283749f6cc7022da6fd2ca3e522d386e97afd6 100644
+--- a/src/scripts/group-chats.js
++++ b/src/scripts/group-chats.js
+@@ -16,7 +16,6 @@ import {
+     getBase64Async,
+     resetScrollHeight,
+     initScrollHeight,
+-    waitUntilCondition,
+     uuidv4,
+ } from './utils.js';
+ import { RA_CountCharTokens, humanizedDateTime, dragElement, favsToHotswap, getMessageTimeStamp } from './RossAscends-mods.js';
+@@ -64,6 +63,7 @@ import {
+     getBiasStrings,
+     saveChatConditional,
+     prepareCurrentChatFileChange,
++    waitForChatSavesBeforeNavigation,
+     isChatOpen,
+     enqueueChatSave,
+     runChatSave,
+@@ -2293,7 +2293,7 @@ export async function getGroupPastChats(groupId) {
+  * @returns {Promise<void>}
+  */
+ export async function openGroupChat(groupId, chatId) {
+-    await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
++    await waitForChatSavesBeforeNavigation();
+     await openGroupById(groupId, { chatId });
+ }
+ 
+diff --git a/src/scripts/itemized-prompts.js b/src/scripts/itemized-prompts.js
+index 62a55e8872625824f3d9d67b999eadc22cba35b5..cb78ff72e2da3f3cd3113ba7fd9f2d8bf10ba6bb 100644
+--- a/src/scripts/itemized-prompts.js
++++ b/src/scripts/itemized-prompts.js
+@@ -31,6 +31,9 @@ export let itemizedPrompts = /** @type {ItemizedPromptIndexEntry[]} */ ([]);
+ 
+ /** @type {string|null} */
+ let activeChatId = null;
++// An absent index and [] both load as empty. Never infer persistence just
++// from the exported array: extensions may edit it in place.
++let activeIndexKnownEmpty = false;
+ /** @type {Map<number, string>} */
+ let recordIdByMesId = new Map();
+ /** @type {Promise<unknown>} */
+@@ -102,6 +105,7 @@ async function waitForActiveFlush() {
+ 
+ async function flushPendingWritesDurable() {
+     await waitForActiveFlush();
++    if (!pendingRecordWrites.size && !pendingIndexWrites.size) return;
+     flushScheduled = false;
+     await runPendingWritesFlush(null, { drainAll: true });
+ }
+@@ -144,6 +148,13 @@ async function flushPendingWritesImpl(deadline, { drainAll = false } = {}) {
+ }
+ 
+ function requestIndexWrite(chatId, entries) {
++    if (chatId === activeChatId) {
++        if (activeIndexKnownEmpty && entries.length === 0 && itemizedPrompts.length === 0
++            && !flushRunning && !pendingIndexWrites.size && !pendingRecordWrites.size) {
++            return;
++        }
++        activeIndexKnownEmpty = false;
++    }
+     const snapshot = entries.map((entry) => ({ mesId: entry.mesId, recordId: entry.recordId }));
+     pendingIndexWrites.set(chatId, { chatId, entriesSnapshot: snapshot });
+     scheduleFlush();
+@@ -181,8 +192,10 @@ function rebuildRecordIdMap(entries) {
+     recordIdByMesId = new Map(entries.map((entry) => [Number(entry.mesId), entry.recordId]));
+ }
+ 
+-function setActiveIndex(chatId, entries) {
++function setActiveIndex(chatId, entries, writesAtRead) {
+     activeChatId = chatId;
++    activeIndexKnownEmpty = entries.length === 0 && writesAtRead === indexWriteChain
++        && !flushRunning && !pendingIndexWrites.has(chatId);
+     itemizedPrompts = entries;
+     itemizedPrompts.sort((a, b) => a.mesId - b.mesId);
+     rebuildRecordIdMap(itemizedPrompts);
+@@ -190,6 +203,7 @@ function setActiveIndex(chatId, entries) {
+ 
+ function clearActiveIndex() {
+     activeChatId = null;
++    activeIndexKnownEmpty = false;
+     itemizedPrompts = [];
+     recordIdByMesId = new Map();
+ }
+@@ -197,7 +211,11 @@ function clearActiveIndex() {
+ function enqueueIndexWrite(chatId, entriesSnapshot) {
+     const snapshot = entriesSnapshot.map((entry) => ({ mesId: entry.mesId, recordId: entry.recordId }));
+     const key = getIndexKey(chatId);
+-    const write = indexWriteChain.then(() => promptStorage.setItem(key, snapshot));
++    const write = indexWriteChain.then(async () => {
++        if (activeChatId === chatId) activeIndexKnownEmpty = false;
++        await promptStorage.setItem(key, snapshot);
++        if (activeChatId === chatId) activeIndexKnownEmpty = snapshot.length === 0;
++    });
+     indexWriteChain = write.catch(() => undefined);
+     return write;
+ }
+@@ -273,7 +291,7 @@ async function clonePromptStore(sourceChatId, targetChatId) {
+         }
+     }
+ 
+-    await promptStorage.setItem(getIndexKey(targetChatId), entriesSnapshot);
++    await enqueueIndexWrite(targetChatId, entriesSnapshot);
+ }
+ 
+ export function captureItemizedPromptsSaveSnapshot(chatId) {
+@@ -296,22 +314,15 @@ export async function loadItemizedPrompts(chatId) {
+     }
+ 
+     try {
++        // Legacy records are not migrated on the chat opening path.
++        const writesAtRead = indexWriteChain;
+         const index = await loadPromptIndex(chatId);
+-        if (index) {
+-            setActiveIndex(chatId, index);
+-            await eventSource.emit(event_types.ITEMIZED_PROMPTS_LOADED, { chatId: chatId });
+-            return;
+-        }
++        setActiveIndex(chatId, index ?? [], writesAtRead);
++        await eventSource.emit(event_types.ITEMIZED_PROMPTS_LOADED, { chatId });
+     } catch (error) {
+         clearActiveIndex();
+         console.warn(`Failed to load Prompt Inspector data for chat '${chatId}':`, error);
+-        return;
+     }
+-
+-    // Prompt Inspector is a low priority feature. We avoid per-chat legacy migration on chat open
+-    // to keep IndexedDB work off the hot path. Existing legacy data can be dropped.
+-    setActiveIndex(chatId, []);
+-    await eventSource.emit(event_types.ITEMIZED_PROMPTS_LOADED, { chatId: chatId });
+ }
+ 
+ /**
+diff --git a/src/scripts/tauri/chat/cold-swipes.js b/src/scripts/tauri/chat/cold-swipes.js
+index f985867fe193540c6c60c7affb5bbbb4c503d975..75df52b821f791f9928e43ebefa6827f5cc8267d 100644
+--- a/src/scripts/tauri/chat/cold-swipes.js
++++ b/src/scripts/tauri/chat/cold-swipes.js
+@@ -43,11 +43,11 @@ export function discardColdChatPayload(payload) {
+     closeSource(source);
+ }
+ 
+-export async function loadColdChatPayload(target, allowNotFound) {
++export async function loadColdChatPayload(target, allowNotFound, options) {
+     const opened = await invoke('open_cold_chat', { target, allowNotFound });
+     if (!opened) return [];
+     try {
+-        const payload = await jsonlStreamToPayload(createByteStream(opened.readerId));
++        const payload = await jsonlStreamToPayload(createByteStream(opened.readerId, options), options);
+         if (payload.some((record, index) => index > 0 && record.tt_swipe_cold)) {
+             pendingSources.set(payload, opened.sourceId);
+         } else {
+diff --git a/src/scripts/tauri/chat/jsonl.js b/src/scripts/tauri/chat/jsonl.js
+index ab6eacf0cb359e2ee4e00fc6e6e4d9d0dca69514..8dbf55f696e39a7aad8284d31259953cbb54a438 100644
+--- a/src/scripts/tauri/chat/jsonl.js
++++ b/src/scripts/tauri/chat/jsonl.js
+@@ -1,4 +1,5 @@
+ import { textFragmentsToByteChunks } from '../../../tauri/main/kernel/utf8.js';
++import { parseChatMessage, serializeChatMessage } from './message-variables.js';
+ 
+ function isJsonWhitespace(code) {
+     return code === 0x20 || code === 0x09 || code === 0x0A || code === 0x0D;
+@@ -22,9 +23,9 @@ function assertHeader(header) {
+ }
+ 
+ /** Parses one record; message slices have no header or BOM preamble of their own. */
+-export function parseJsonlRecord(text, lineNumber) {
++export function parseJsonlRecord(text, lineNumber, parse = JSON.parse) {
+     try {
+-        const record = JSON.parse(text);
++        const record = parse(text);
+         if (!record || typeof record !== 'object' || Array.isArray(record)) {
+             throw new Error('Chat record must be an object');
+         }
+@@ -34,7 +35,7 @@ export function parseJsonlRecord(text, lineNumber) {
+     }
+ }
+ 
+-function createJsonlParser(hasHeader = true) {
++function createJsonlParser(hasHeader = true, parseMessage = JSON.parse) {
+     let headerPending = hasHeader;
+     let bomConsumed = false;
+     let lineNumber = 0;
+@@ -48,7 +49,7 @@ function createJsonlParser(hasHeader = true) {
+         }
+         if (start === end) return undefined;
+ 
+-        const record = parseJsonlRecord(line.slice(start, end), lineNumber);
++        const record = parseJsonlRecord(line.slice(start, end), lineNumber, headerPending ? JSON.parse : parseMessage);
+         if (headerPending) {
+             try {
+                 assertHeader(record);
+@@ -70,7 +71,7 @@ export function serializeChatPayload(payload) {
+     const records = [];
+ 
+     for (let index = 0; index < payload.length; index += 1) {
+-        const record = JSON.stringify(payload[index]);
++        const record = index === 0 ? JSON.stringify(payload[index]) : serializeChatMessage(payload[index]);
+         if (record?.[0] !== '{') throw new Error(`Chat payload entry at index ${index} must serialize to an object`);
+         records.push(record);
+     }
+@@ -109,12 +110,12 @@ export function jsonlToPayload(text) {
+     return payload;
+ }
+ 
+-export async function visitJsonlStream(stream, visit, { hasHeader = true } = {}) {
++export async function visitJsonlStream(stream, visit, { hasHeader = true, deferVariables = false } = {}) {
+     const reader = stream.getReader();
+     // Preserve the BOM for the document parser; decoding must never repair invalid UTF-8.
+     const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+     const lineFragments = [];
+-    const parseLine = createJsonlParser(hasHeader);
++    const parseLine = createJsonlParser(hasHeader, hasHeader && deferVariables ? parseChatMessage : JSON.parse);
+ 
+     function visitLine(rawLine) {
+         const parsed = parseLine(rawLine);
+diff --git a/src/scripts/tauri/chat/message-variables.js b/src/scripts/tauri/chat/message-variables.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..788536255cb83d338334b9b8026a1a3a73ebb336
+--- /dev/null
++++ b/src/scripts/tauri/chat/message-variables.js
+@@ -0,0 +1,187 @@
++// Only large, compact snapshots with many fields justify keeping a separate
++// source slice. Sizes below are UTF-16 code units, not bytes.
++const MIN_CHARS = 8192;
++const SAMPLE_CHARS = 1024;
++const MIN_FIELDS = 8;
++const FIELD = '"variables":';
++const unread = new WeakMap();
++
++// Check the complete grammar of the skipped value before accepting the chat.
++// This recognizes a subset of JSON (compact data, bounded nesting). Anything
++// outside it is handled by the native parser, including error reporting.
++// ASCII codes used below are the structural punctuation in compact JSON.
++const QUOTE = 34, COMMA = 44, COLON = 58, BACKSLASH = 92;
++const ARRAY = 91, ARRAY_END = 93, OBJECT = 123, OBJECT_END = 125;
++const escape = /["\\/bfnrt]|u[\da-fA-F]{4}/y;
++const fraction = /\.\d+(?:[eE][+-]?\d+)?|[eE][+-]?\d+/y;
++
++function stringEnd(text, start) {
++    for (let pos = start + 1; pos < text.length; pos++) {
++        const code = text.charCodeAt(pos);
++        if (code === QUOTE) return pos + 1;
++        if (code < 32) return -1;
++        if (code === BACKSLASH) {
++            escape.lastIndex = pos + 1;
++            if (!escape.test(text)) return -1;
++            pos = escape.lastIndex - 1;
++        }
++    }
++    return -1;
++}
++
++function numberEnd(text, pos) {
++    if (text.charCodeAt(pos) === 45) pos++;
++    const first = text.charCodeAt(pos) - 48;
++    if (!(first >= 0 && first <= 9)) return -1;
++    pos++;
++    if (first > 0) {
++        while (pos < text.length) {
++            const digit = text.charCodeAt(pos) - 48;
++            if (digit < 0 || digit > 9) break;
++            pos++;
++        }
++    }
++    const suffix = text.charCodeAt(pos);
++    if (suffix !== 46 && suffix !== 69 && suffix !== 101) return pos;
++    fraction.lastIndex = pos;
++    return fraction.test(text) ? fraction.lastIndex : -1;
++}
++
++function valueEnd(text, start, depth) {
++    const first = text.charCodeAt(start);
++    if (first === QUOTE) return stringEnd(text, start);
++    if (first === 116) return text.startsWith('true', start) ? start + 4 : -1;
++    if (first === 110) return text.startsWith('null', start) ? start + 4 : -1;
++    if (first === 102) return text.startsWith('false', start) ? start + 5 : -1;
++    if (first !== ARRAY && first !== OBJECT) return numberEnd(text, start);
++    if (depth >= 64) return -1;
++    const close = first === ARRAY ? ARRAY_END : OBJECT_END;
++    let pos = start + 1;
++    if (text.charCodeAt(pos) === close) return pos + 1;
++    while (pos < text.length) {
++        if (first === OBJECT) {
++            if (text.charCodeAt(pos) !== QUOTE) return -1;
++            pos = stringEnd(text, pos);
++            if (pos < 0 || text.charCodeAt(pos++) !== COLON) return -1;
++        }
++        pos = valueEnd(text, pos, depth + 1);
++        if (pos < 0) return -1;
++        const token = text.charCodeAt(pos++);
++        if (token === close) return pos;
++        if (token !== COMMA) return -1;
++    }
++    return -1;
++}
++
++// A message owns its snapshot even if it moves or becomes the last message.
++// The first synchronous read returns the real object, including every swipe.
++// An explicit write supersedes the old value without loading it.
++function deferVariables(message, snapshot) {
++    let resolved;
++    function publish(value) {
++        const descriptor = Object.getOwnPropertyDescriptor(message, 'variables');
++        if (descriptor?.get === read && descriptor.configurable) {
++            Object.defineProperty(message, 'variables', {
++                value, writable: true, configurable: true, enumerable: descriptor.enumerable,
++            });
++        }
++        resolved = value;
++        unread.delete(read);
++    }
++    function read() {
++        const shared = unread.get(read);
++        if (shared) {
++            if (shared.raw !== undefined) {
++                shared.value = JSON.parse(shared.raw);
++                shared.raw = undefined;
++            }
++            publish(shared.value);
++        }
++        return resolved;
++    }
++    Object.defineProperty(message, 'variables', {
++        configurable: true, enumerable: true, get: read,
++        set(value) {
++            if (Object.isFrozen(message)) throw new TypeError('Cannot overwrite frozen message variables');
++            publish(value);
++        },
++    });
++    unread.set(read, snapshot);
++    return message;
++}
++
++export function parseChatMessage(text) {
++    if (text.length < MIN_CHARS) return JSON.parse(text);
++    const key = text.indexOf(FIELD);
++    if (key < 0) return JSON.parse(text);
++    const start = key + FIELD.length;
++    if (text.length - start < MIN_CHARS || (text[start] !== '[' && text[start] !== '{')) return JSON.parse(text);
++    // Dense snapshots create many objects. For a handful of long strings the
++    // native parser is cheaper than scanning and retaining a second slice.
++    const sample = text.slice(start, start + SAMPLE_CHARS);
++    let pos = 0;
++    for (let i = 0; i < MIN_FIELDS; i++) {
++        const colon = sample.indexOf('":', pos);
++        if (colon < 0) return JSON.parse(text);
++        pos = colon + 2;
++    }
++    const end = valueEnd(text, start, 0);
++    if (end - start < MIN_CHARS) return JSON.parse(text);
++
++    // Only substitute a unique, literal, top-level field. Ambiguous spellings
++    // (including escaped and duplicate keys) retain native last-key semantics.
++    const before = text.slice(0, key);
++    const after = text.slice(end);
++    if (before.includes('"variables"') || after.includes('"variables"') ||
++        before.includes('\\u') || after.includes('\\u')) return JSON.parse(text);
++    const message = JSON.parse(before + FIELD + 'null' + after);
++    if (!message || !Object.hasOwn(message, 'variables') || message.variables !== null) return JSON.parse(text);
++    return deferVariables(message, { raw: text.slice(start, end) });
++}
++
++// Keep the key order and any enumerable symbols. Accessors supplied by an
++// extension must keep their usual evaluation order, so use native operations.
++function copyPlainFields(message) {
++    const shell = Object.create(null);
++    for (const key of Reflect.ownKeys(message)) {
++        const own = Object.getOwnPropertyDescriptor(message, key);
++        if (!own?.enumerable) continue;
++        if (key === 'variables') {
++            shell[key] = null;
++            continue;
++        }
++        if (!('value' in own)) return null;
++        shell[key] = own.value;
++    }
++    return shell;
++}
++
++// Prompt assembly makes a shallow copy. Both messages must see the same
++// nested data, but replacing either property must leave the other one intact.
++export function copyMessageForPrompt(message) {
++    const field = Object.getOwnPropertyDescriptor(message, 'variables');
++    const snapshot = field?.get && unread.get(field.get);
++    if (!snapshot || !field.enumerable) return { ...message };
++    const shell = copyPlainFields(message);
++    return shell ? deferVariables({ ...shell }, snapshot) : { ...message };
++}
++
++export function serializeChatMessage(message) {
++    if (!message || typeof message !== 'object') return JSON.stringify(message);
++    const field = Object.getOwnPropertyDescriptor(message, 'variables');
++    const raw = field?.get && unread.get(field.get)?.raw;
++    if (raw === undefined || !field.enumerable || 'toJSON' in message) return JSON.stringify(message);
++
++    const shell = copyPlainFields(message);
++    if (!shell) return JSON.stringify(message);
++    const text = JSON.stringify(shell);
++    // Custom serialization of a sibling can access or replace this field.
++    // Never reinsert a snapshot if ownership changed during serialization.
++    if (unread.get(field.get)?.raw !== raw || Object.getOwnPropertyDescriptor(message, 'variables')?.get !== field.get) {
++        return JSON.stringify(message);
++    }
++    const marker = '"variables":null';
++    const pos = text.indexOf(marker);
++    if (pos < 0 || text.indexOf(marker, pos + 1) >= 0) return JSON.stringify(message);
++    return text.slice(0, pos + FIELD.length) + raw + text.slice(pos + marker.length);
++}
+diff --git a/src/scripts/tauri/chat/transport.js b/src/scripts/tauri/chat/transport.js
+index 37402a7ca7e398fd3d0512e1988089b7a38955c9..ba944d17ae3ad1a61bc8d4162b120456053a74ed 100644
+--- a/src/scripts/tauri/chat/transport.js
++++ b/src/scripts/tauri/chat/transport.js
+@@ -1,4 +1,5 @@
+ import { invoke } from '../../../tauri-bridge.js';
++import { hostPlatform } from '../../util/host-identity.js';
+ import { stripJsonl } from '../../../tauri/main/kernel/chat-utils.js';
+ import {
+     characterStemFromAvatarFileName,
+@@ -51,14 +52,19 @@ function groupTarget(id) {
+     return { kind: 'group', chatId };
+ }
+ 
+-async function loadChatPayload(target, allowNotFound) {
++async function loadChatPayload(target, allowNotFound, coldSwipes) {
++    // The compact snapshot scan pays off in iOS WebKit. Other engines keep
++    // the original eager path, including when loading histories with cold swipes.
++    const ios = hostPlatform() === 'ios';
++    const options = { deferVariables: ios, readAhead: ios };
++    if (coldSwipes) return loadColdChatPayload(target, allowNotFound, options);
+     const rid = await invoke('open_chat_payload_jsonl', { target, allowNotFound });
+-    return rid === null ? [] : jsonlStreamToPayload(createByteStream(rid));
++    return rid === null ? [] : jsonlStreamToPayload(createByteStream(rid, options), options);
+ }
+ 
+ export async function loadCharacterChatPayload({ characterName, avatarUrl, fileName, allowNotFound = false, coldSwipes = false }) {
+     const target = characterTarget({ characterName, avatarUrl, fileName });
+-    return coldSwipes ? loadColdChatPayload(target, allowNotFound) : loadChatPayload(target, allowNotFound);
++    return loadChatPayload(target, allowNotFound, coldSwipes);
+ }
+ 
+ export async function saveCharacterChatPayload({ characterName, avatarUrl, fileName, payload, force = false, commitReason = CHAT_COMMIT_REASON.MUTATION }) {
+@@ -71,7 +77,7 @@ export async function saveCharacterChatMetadata({ characterName, avatarUrl, file
+ 
+ export async function loadGroupChatPayload({ id, allowNotFound = false, coldSwipes = false }) {
+     const target = groupTarget(id);
+-    return coldSwipes ? loadColdChatPayload(target, allowNotFound) : loadChatPayload(target, allowNotFound);
++    return loadChatPayload(target, allowNotFound, coldSwipes);
+ }
+ 
+ export async function saveGroupChatPayload({ id, payload, force = false, commitReason = CHAT_COMMIT_REASON.MUTATION }) {
+diff --git a/src/tauri/main/adapters/embedded-runtime/chat-embedded-runtime-adapter.js b/src/tauri/main/adapters/embedded-runtime/chat-embedded-runtime-adapter.js
+index 4fb65f1991b1592ec00aa5072c58893244901f23..5183d47e5ea14262e00b824f921c66645ad80ddf 100644
+--- a/src/tauri/main/adapters/embedded-runtime/chat-embedded-runtime-adapter.js
++++ b/src/tauri/main/adapters/embedded-runtime/chat-embedded-runtime-adapter.js
+@@ -160,7 +160,7 @@ export function installChatEmbeddedRuntimeAdapters({ manager }) {
+         for (const record of records) {
+             const target = record.target;
+             if (record.type === 'attributes' && target instanceof HTMLIFrameElement) {
+-                scanForHosts(manager, target, adapters);
++                if (chat.contains(target)) scanForHosts(manager, target, adapters);
+                 continue;
+             }
+             const slotHost = target instanceof Element ? target.closest(SLOT_ID_SELECTOR) : null;
+@@ -224,7 +224,9 @@ export function installChatEmbeddedRuntimeAdapters({ manager }) {
+                 if (removedNode.dataset.ttRuntimeMoving === '1') {
+                     continue;
+                 }
+-                if (removedNode.matches(SLOT_ID_SELECTOR) || removedNode.classList.contains('mes')) {
++                // A renderer can replace an inner container without removing
++                // the .mes element. Ignore subtrees moved within this chat.
++                if (!chat.contains(removedNode) && (removedNode.childElementCount || removedNode.matches(SLOT_ID_SELECTOR))) {
+                     unregisterSlotsInSubtree(manager, removedNode);
+                 }
+             }
+@@ -232,7 +234,7 @@ export function installChatEmbeddedRuntimeAdapters({ manager }) {
+ 
+         for (const record of records) {
+             for (const addedNode of record.addedNodes) {
+-                if (!(addedNode instanceof Element)) {
++                if (!(addedNode instanceof Element) || !chat.contains(addedNode)) {
+                     continue;
+                 }
+                 if (addedNode instanceof HTMLElement && addedNode.dataset.ttRuntimeMoving === '1') {
+diff --git a/src/tauri/main/adapters/embedded-runtime/dom-runtime-adapter.js b/src/tauri/main/adapters/embedded-runtime/dom-runtime-adapter.js
+index 8493b24af8f3da3dc0399298ab4c3a6542f3b6eb..43735f0a8a936f0c5f59dbe9a2d0e5821dfaf858 100644
+--- a/src/tauri/main/adapters/embedded-runtime/dom-runtime-adapter.js
++++ b/src/tauri/main/adapters/embedded-runtime/dom-runtime-adapter.js
+@@ -58,7 +58,7 @@ export function unregisterSlotsInSubtree(manager, root) {
+         if (!id) {
+             return;
+         }
+-        manager.unregister(id);
++        manager.unregister(id, el);
+         delete el.dataset.ttRuntimeSlotId;
+     };
+ 
+diff --git a/src/tauri/main/services/embedded-runtime/embedded-runtime-manager.js b/src/tauri/main/services/embedded-runtime/embedded-runtime-manager.js
+index 0b15c33ce1d2e081fe74545411ec2d548cb8b738..5807ac839daeb048bf85dc0a0eaafa01f4e2c363 100644
+--- a/src/tauri/main/services/embedded-runtime/embedded-runtime-manager.js
++++ b/src/tauri/main/services/embedded-runtime/embedded-runtime-manager.js
+@@ -6,7 +6,7 @@ import { compareEmbeddedRuntimeSlotRank, normalizeEmbeddedRuntimeProfile, normal
+  * @typedef {import('./types.js').EmbeddedRuntimeAppliedState} EmbeddedRuntimeAppliedState
+  * @typedef {import('./types.js').EmbeddedRuntimeSlot} EmbeddedRuntimeSlot
+  * @typedef {import('./types.js').EmbeddedRuntimeProfile} EmbeddedRuntimeProfile
+- * @typedef {{ slot: ReturnType<typeof normalizeEmbeddedRuntimeSlot>; appliedState: EmbeddedRuntimeAppliedState; parkReason: string; visible: boolean; inViewport: boolean; lastVisibleAt: number; lastTouchedAt: number }} SlotRecord
++ * @typedef {{ slot: ReturnType<typeof normalizeEmbeddedRuntimeSlot>; appliedState: EmbeddedRuntimeAppliedState; parkReason: string; visible: boolean | null; inViewport: boolean; lastVisibleAt: number; lastTouchedAt: number }} SlotRecord
+  */
+ 
+ /**
+@@ -48,13 +48,20 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+         parkReasonChange: 0,
+     };
+ 
++    function getViewport() {
++        return rootElement?.getBoundingClientRect() ?? {
++            top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight,
++        };
++    }
++
++    /** @param {DOMRectReadOnly} rect @param {ReturnType<typeof getViewport>} bounds */
++    function inViewport(rect, bounds) {
++        return rect.bottom > bounds.top && rect.top < bounds.bottom && rect.right > bounds.left && rect.left < bounds.right;
++    }
++
+     const observer = new IntersectionObserver((entries) => {
+         const ts = now();
+-        const rootBounds = rootElement ? rootElement.getBoundingClientRect() : null;
+-        const rootTop = Number(rootBounds?.top) || 0;
+-        const rootRight = Number(rootBounds?.right) || (Number(globalThis.innerWidth) || 0);
+-        const rootBottom = Number(rootBounds?.bottom) || (Number(globalThis.innerHeight) || 0);
+-        const rootLeft = Number(rootBounds?.left) || 0;
++        const viewport = getViewport();
+         let changed = false;
+         for (const entry of entries) {
+             const target = entry.target;
+@@ -71,13 +78,12 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+             if (!record) {
+                 continue;
+             }
+-            if (record.slot.visibilityMode !== 'intersection') {
++            if (record.slot.visibilityMode !== 'intersection' || record.slot.visibilityTarget !== target) {
+                 continue;
+             }
+ 
+             const isVisible = Boolean(entry.isIntersecting) && entry.intersectionRatio >= normalizedProfile.threshold;
+-            const rect = entry.boundingClientRect;
+-            const isInViewport = rect.bottom > rootTop && rect.top < rootBottom && rect.right > rootLeft && rect.left < rootRight;
++            const isInViewport = inViewport(entry.boundingClientRect, viewport);
+ 
+             if (record.visible !== isVisible) {
+                 record.visible = isVisible;
+@@ -163,6 +169,7 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+ 
+         /** @type {Array<{ id: string; inViewport: boolean; visible: boolean; priority: number; lastVisibleAt: number; lastTouchedAt: number }>} */
+         const desired = [];
++        let viewport;
+ 
+         for (const [id, record] of slots.entries()) {
+             if (record.appliedState === 'disposed') {
+@@ -173,6 +180,22 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+                 continue;
+             }
+ 
++            // Opening a chat schedules its initial scroll before this frame.
++            // Read any targets the observer has not reported yet in one batch,
++            // before changing the DOM. Registration-time positions may be stale.
++            if (record.visible === null) {
++                viewport ??= getViewport();
++                const rect = record.slot.visibilityTarget.getBoundingClientRect();
++                record.inViewport = inViewport(rect, viewport);
++                record.visible = inViewport(rect, {
++                    top: viewport.top - rootMarginPx.top,
++                    right: viewport.right + rootMarginPx.right,
++                    bottom: viewport.bottom + rootMarginPx.bottom,
++                    left: viewport.left - rootMarginPx.left,
++                });
++                if (record.visible) record.lastVisibleAt = startedAt;
++            }
++
+             const keepAliveWhenHidden = !normalizedProfile.parkWhenHiddenKinds.has(record.slot.kind);
+             const wantsActive = record.visible || keepAliveWhenHidden;
+             if (!wantsActive) {
+@@ -276,18 +299,23 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+ 
+     /**
+      * @param {string} id
++     * @param {HTMLElement} [owner] Target of a possibly delayed removal.
+      */
+-    function unregister(id) {
++    function unregister(id, owner) {
+         const record = slots.get(id);
+-        if (!record) {
++        if (!record || record.appliedState === 'disposed') {
+             return;
+         }
++        const { element, visibilityTarget } = record.slot;
++        if (owner && owner !== element && owner !== visibilityTarget) return;
+ 
+         if (record.slot.visibilityMode === 'intersection') {
+             observer.unobserve(record.slot.visibilityTarget);
+         }
+ 
+         record.appliedState = 'disposed';
++        if (element.dataset.ttRuntimeSlotId === id) delete element.dataset.ttRuntimeSlotId;
++        if (visibilityTarget.dataset.ttRuntimeSlotId === id) delete visibilityTarget.dataset.ttRuntimeSlotId;
+         if (record.slot.dispose) {
+             record.slot.dispose();
+         }
+@@ -364,8 +392,15 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+      */
+     function register(slot) {
+         const normalizedSlot = normalizeEmbeddedRuntimeSlot(slot);
+-        if (slots.has(normalizedSlot.id)) {
+-            throw new Error(`EmbeddedRuntimeManager.register(${normalizedSlot.id}): id already registered`);
++        const previous = slots.get(normalizedSlot.id);
++        if (previous) {
++            // A chat can be replaced and rendered again before removal
++            // observers run. Only a detached, distinct host may yield its id.
++            if (previous.slot.element.isConnected || previous.slot.element === normalizedSlot.element
++                || previous.appliedState === 'disposed') {
++                throw new Error(`EmbeddedRuntimeManager.register(${normalizedSlot.id}): id already registered`);
++            }
++            unregister(normalizedSlot.id);
+         }
+ 
+         normalizedSlot.element.dataset.ttRuntimeSlotId = normalizedSlot.id;
+@@ -373,34 +408,14 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+             normalizedSlot.visibilityTarget.dataset.ttRuntimeSlotId = normalizedSlot.id;
+         }
+ 
+-        let visible = false;
+-        let inViewport = false;
+-        if (normalizedSlot.visibilityMode === 'manual') {
+-            visible = normalizedSlot.initialVisible;
+-            inViewport = normalizedSlot.initialVisible;
+-        } else {
+-            const rect = normalizedSlot.visibilityTarget.getBoundingClientRect();
+-            const rootBounds = rootElement ? rootElement.getBoundingClientRect() : null;
+-            const rootTop = Number(rootBounds?.top) || 0;
+-            const rootRight = Number(rootBounds?.right) || (Number(globalThis.innerWidth) || 0);
+-            const rootBottom = Number(rootBounds?.bottom) || (Number(globalThis.innerHeight) || 0);
+-            const rootLeft = Number(rootBounds?.left) || 0;
+-            inViewport = rect.bottom > rootTop && rect.top < rootBottom && rect.right > rootLeft && rect.left < rootRight;
+-            const bounds = {
+-                top: rootTop - rootMarginPx.top,
+-                right: rootRight + rootMarginPx.right,
+-                bottom: rootBottom + rootMarginPx.bottom,
+-                left: rootLeft - rootMarginPx.left,
+-            };
+-            visible = rect.bottom > bounds.top && rect.top < bounds.bottom && rect.right > bounds.left && rect.left < bounds.right;
+-        }
++        const visible = normalizedSlot.visibilityMode === 'manual' ? normalizedSlot.initialVisible : null;
+ 
+         slots.set(normalizedSlot.id, {
+             slot: normalizedSlot,
+             appliedState: 'cold',
+             parkReason: '',
+             visible,
+-            inViewport,
++            inViewport: visible ?? false,
+             lastVisibleAt: visible ? now() : 0,
+             lastTouchedAt: 0,
+         });
+@@ -412,7 +427,9 @@ export function createEmbeddedRuntimeManager({ profile, now = () => Date.now(),
+ 
+         return {
+             id: normalizedSlot.id,
+-            unregister: () => unregister(normalizedSlot.id),
++            unregister: () => {
++                if (slots.get(normalizedSlot.id)?.slot === normalizedSlot) unregister(normalizedSlot.id);
++            },
+         };
+     }
+ 
+diff --git a/src/tauri/main/services/embedded-runtime/embedded-runtime-profiles.js b/src/tauri/main/services/embedded-runtime/embedded-runtime-profiles.js
+index 22fb52e83e84a49aa206ed0d6ca6ba07405b4806..bad17f286898d35222b607a3919764c5d25bc197 100644
+--- a/src/tauri/main/services/embedded-runtime/embedded-runtime-profiles.js
++++ b/src/tauri/main/services/embedded-runtime/embedded-runtime-profiles.js
+@@ -37,8 +37,10 @@ const MOBILE_SAFE_PROFILE = Object.freeze({
+     maxActiveWeight: 80,
+     maxActiveIframes: 8,
+     maxActiveSlots: 30,
+-    maxSoftParkedIframes: 16,
+-    softParkTtlMs: 45_000,
++    // Reparenting an iframe into a hidden container starts the page again.
++    // Keep only its detached renderer element and source until it is needed.
++    maxSoftParkedIframes: 0,
++    softParkTtlMs: 0,
+     parkWhenHiddenKinds: Object.freeze([
+         EmbeddedRuntimeKind.JsrHtmlRender,
+         EmbeddedRuntimeKind.LittleWhiteBoxHtmlRender,
+diff --git a/src/tauri/main/services/files/byte-stream-service.js b/src/tauri/main/services/files/byte-stream-service.js
+index e266e91a5994bb80e4acc9301accd14ec8a0aa42..8f772324f9e278899f969f23a0ce98abb07baf13 100644
+--- a/src/tauri/main/services/files/byte-stream-service.js
++++ b/src/tauri/main/services/files/byte-stream-service.js
+@@ -9,9 +9,18 @@ export function createByteStreamService({ invoke }) {
+         throw new Error('Tauri invoke API is unavailable');
+     }
+ 
+-    /** @param {number} rid A host byte resource, drained with `read_bytes`. */
+-    function createByteStream(rid) {
++    /**
++     * @param {number} rid A host byte resource, drained with `read_bytes`.
++     * @param {{ readAhead?: boolean }} [options]
++     */
++    function createByteStream(rid, { readAhead = false } = {}) {
+         let closed = false;
++        /** @type {Promise<Uint8Array> | undefined} */
++        let pending;
++
++        async function readChunk() {
++            return readByteResponse(await invoke('read_bytes', { rid }));
++        }
+ 
+         async function closeOnce() {
+             if (closed) {
+@@ -19,6 +28,7 @@ export function createByteStreamService({ invoke }) {
+             }
+ 
+             closed = true;
++            pending = undefined;
+             await invoke('plugin:resources|close', { rid });
+         }
+ 
+@@ -29,7 +39,8 @@ export function createByteStreamService({ invoke }) {
+                 }
+ 
+                 try {
+-                    const bytes = readByteResponse(await invoke('read_bytes', { rid }));
++                    const bytes = await (pending ?? readChunk());
++                    pending = undefined;
+                     if (closed) return;
+                     if (bytes.byteLength === 0) {
+                         await closeOnce();
+@@ -37,6 +48,14 @@ export function createByteStreamService({ invoke }) {
+                         return;
+                     }
+ 
++                    if (readAhead) {
++                        // Start the next native read before the consumer decodes
++                        // this block. Disable the stream's own queue in this mode.
++                        pending = readChunk();
++                        // A cancelled consumer may never pull again. Keep the
++                        // original rejection for the next pull's error path.
++                        void pending.catch(() => {});
++                    }
+                     controller.enqueue(bytes);
+                 } catch (error) {
+                     try {
+@@ -50,6 +69,8 @@ export function createByteStreamService({ invoke }) {
+             async cancel() {
+                 await closeOnce();
+             },
++        }, {
++            highWaterMark: readAhead ? 0 : 1,
+         });
+     }
+ 
+diff --git a/tests/byte-stream-service.test.mjs b/tests/byte-stream-service.test.mjs
+index 57f6e6d56996a763ff0a64c354f6f7670237114f..5429e8de627bc344722c2bca49201b6fb8c4d223 100644
+--- a/tests/byte-stream-service.test.mjs
++++ b/tests/byte-stream-service.test.mjs
+@@ -25,6 +25,70 @@ function mockByteService(overrides = {}) {
+ 
+ const closes = calls => calls.filter(call => call.command === 'plugin:resources|close');
+ 
++test('read-ahead overlaps consumption with exactly one host read, including short blocks', async () => {
++    const blocks = Array.from({ length: 3 }, () => Promise.withResolvers());
++    const entered = Promise.withResolvers();
++    let started = 0;
++    const { service, calls } = mockByteService({
++        read_bytes() {
++            entered.resolve();
++            return blocks[started++].promise;
++        },
++    });
++    const reader = service.createByteStream(7, { readAhead: true }).getReader();
++    const first = reader.read();
++    await entered.promise;
++    assert.equal(started, 1);
++    blocks[0].resolve(Uint8Array.of(1).buffer);
++    assert.deepEqual((await first).value, Uint8Array.of(1));
++    assert.equal(started, 2);
++    blocks[1].resolve(Uint8Array.of(2));
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal(started, 2);
++    assert.deepEqual((await reader.read()).value, Uint8Array.of(2));
++    assert.equal(started, 3);
++    blocks[2].resolve(new ArrayBuffer(0));
++    assert.equal((await reader.read()).done, true);
++    assert.equal(started, 3);
++    assert.equal(closes(calls).length, 1);
++});
++
++test('read-ahead reports the next failure in sequence and preserves a close failure', async () => {
++    const failure = new Error('second block');
++    const cleanup = new Error('cleanup');
++    let first = true;
++    const { service, calls } = mockByteService({
++        read_bytes() {
++            if (!first) throw failure;
++            first = false;
++            return Uint8Array.of(9);
++        },
++        'plugin:resources|close'() { throw cleanup; },
++    });
++    const reader = service.createByteStream(8, { readAhead: true }).getReader();
++    assert.deepEqual((await reader.read()).value, Uint8Array.of(9));
++    await new Promise(resolve => setImmediate(resolve));
++    await assert.rejects(reader.read(), error => {
++        assert.deepEqual(error.errors, [failure, cleanup]);
++        return true;
++    });
++    assert.equal(closes(calls).length, 1);
++});
++
++test('cancelling between blocks closes once even when the outstanding read fails later', async () => {
++    const late = Promise.withResolvers();
++    let reads = 0;
++    const { service, calls } = mockByteService({ read_bytes: () => ++reads === 1 ? Uint8Array.of(1) : late.promise });
++    const reader = service.createByteStream(9, { readAhead: true }).getReader();
++    await reader.read();
++    assert.equal(reads, 2);
++    await reader.cancel();
++    late.reject(new Error('resource closed'));
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal((await reader.read()).done, true);
++    assert.equal(closes(calls).length, 1);
++});
++
+ test('byte stream delivers host chunks until an empty read, then closes once', async () => {
+     const chunks = [Uint8Array.of(1, 2).buffer, Uint8Array.of(3), new Uint8Array(0)];
+     const { service, calls } = mockByteService({ read_bytes: () => chunks.shift() });
+diff --git a/tests/chat-payload-jsonl.test.mjs b/tests/chat-payload-jsonl.test.mjs
+index 760178ba1f90477ba604376a5ff9452f0d622863..2ec44003b894d71f1296e29781092d6d8f194fb3 100644
+--- a/tests/chat-payload-jsonl.test.mjs
++++ b/tests/chat-payload-jsonl.test.mjs
+@@ -4,6 +4,7 @@ import {
+     jsonlToPayload, jsonlStreamToPayload, payloadToJsonl,
+     visitJsonlStream,
+ } from '../src/scripts/tauri/chat/jsonl.js';
++import { copyMessageForPrompt } from '../src/scripts/tauri/chat/message-variables.js';
+ 
+ function byteStream(bytes, chunkSize = 1) {
+     let offset = 0;
+@@ -77,3 +78,91 @@ test('jsonl: parse failure cancels an unfinished stream', async () => {
+     await assert.rejects(jsonlStreamToPayload(stream), /line 2/);
+     assert.equal(canceled, true);
+ });
++
++test('jsonl: large variable snapshots survive untouched saves, edits, explicit clears and branching', async () => {
++    const pad = '带有括号 ] }、引号 "、换行\n和表情 🌙'.repeat(600);
++    const slots = Array.from({ length: 32 }, (_, i) => ({ i, active: true }));
++    const snapshot = [{ stat_data: { score: 500, slots, pad }, mixed: [true, false, null, -1.5e-8, { a: [] }] }];
++    const rows = [{ chat_metadata: { integrity: 'vars' } }, ...Array.from({ length: 9 }, (_, i) => ({
++        mes: 'turn ' + i, variables: snapshot, extra: { turn: i },
++    }))];
++    const load = text => jsonlStreamToPayload(byteStream(new TextEncoder().encode(text), 4079), { deferVariables: true });
++    const loaded = await load(payloadToJsonl(rows));
++    const original = payloadToJsonl(loaded);
++    assert.deepEqual(jsonlToPayload(original), rows);
++    loaded[1].mes = 'edited separately';
++    loaded[2].variables[0].stat_data.score += 1;
++    assert.equal(loaded[2].variables[0].stat_data.score, 501);
++    assert.equal(loaded[3].variables[0].stat_data.score, 500);
++    loaded[4].variables = [{ stat_data: { score: 0 } }];
++    loaded[5].variables = null;
++    delete loaded[6].variables;
++    loaded[7].variables = [];
++    loaded[8].variables = undefined;
++    const branch = [loaded[0], loaded[9], loaded[2]];
++    assert.deepEqual(JSON.parse(payloadToJsonl(branch).split('\n')[1]), rows[9]);
++    const saved = payloadToJsonl(loaded);
++    loaded[2].variables[0].stat_data.score += 10;
++    const reopened = await load(saved);
++    assert.equal(reopened[1].mes, 'edited separately');
++    assert.deepEqual(reopened[1].variables, snapshot);
++    assert.equal(reopened[2].variables[0].stat_data.score, 501);
++    assert.equal(reopened[4].variables[0].stat_data.score, 0);
++    assert.equal(reopened[5].variables, null);
++    assert.equal(Object.hasOwn(reopened[6], 'variables'), false);
++    assert.deepEqual(reopened[7].variables, []);
++    assert.equal(Object.hasOwn(reopened[8], 'variables'), false);
++    assert.deepEqual(structuredClone(reopened[9]), rows[9]);
++    assert.deepEqual(JSON.parse(JSON.stringify(reopened[3])), rows[3]);
++});
++
++test('prompt copies share nested variables but replacing a property only affects its owner', async () => {
++    const variables = [{ score: 500, items: Array.from({ length: 500 }, (_, i) => ({ i, present: true })) }];
++    const line = { mes: 'original', variables, extra: { title: 'sample' } };
++    const bytes = new TextEncoder().encode(payloadToJsonl([{}, line, line, line]));
++    const [header, first, second, third] = await jsonlStreamToPayload(byteStream(bytes, 8192), { deferVariables: true });
++
++    const marker = Symbol('extension');
++    first[marker] = true;
++    const preview = copyMessageForPrompt(first);
++    assert.equal(preview[marker], true);
++    assert.equal(preview.extra, first.extra);
++    preview.mes = 'prompt';
++    preview.variables[0].score++;
++    const committed = jsonlToPayload(payloadToJsonl([header, first]));
++    assert.equal(committed[1].mes, 'original');
++    assert.equal(committed[1].variables[0].score, 501);
++    assert.equal(first.variables, preview.variables);
++
++    const beforeEdit = copyMessageForPrompt(second);
++    second.variables = [{ score: 0 }];
++    assert.deepEqual(beforeEdit.variables, variables);
++    assert.equal(second.variables[0].score, 0);
++    const fork = copyMessageForPrompt(third);
++    fork.variables = [];
++    assert.deepEqual(third.variables, variables);
++    assert.deepEqual(fork.variables, []);
++});
++
++test('jsonl: large message fields keep native JSON validation and top-level key semantics', async () => {
++    const pad = 'v'.repeat(9000);
++    const fields = JSON.stringify(Array.from({ length: 24 }, (_, i) => ({ i, value: i * 2 })));
++    const raw = '[{"fields":' + fields + ',"score":500,"pad":"' + pad + '"}]';
++    const load = line => jsonlStreamToPayload(byteStream(new TextEncoder().encode('{}\n' + line), 333), { deferVariables: true });
++    for (const line of [
++        '{"variables":' + raw + ',"variables":null}',
++        '{"variables":' + raw + ',"\\u0076ariables":[]}',
++        '{"nested":{"variables":' + raw + '},"variables":null}',
++        '{"variables":{"0":{"pad":"' + pad + '","score":500}},"nested":{"variables":null}}',
++        '{"variables":' + raw + ',"text":"\\"variables\\":[]"}',
++        '{"variables":' + raw + ',"__proto__":{"future":true}}',
++        '{"variables":' + '['.repeat(100) + raw + ']'.repeat(100) + '}',
++    ]) {
++        const loaded = await load(line);
++        assert.deepEqual(JSON.parse(payloadToJsonl(loaded).split('\n')[1]), JSON.parse(line));
++        assert.deepEqual(loaded[1], JSON.parse(line));
++    }
++    for (const bad of ['01', '.4', '1e', 'true,', 'null false', '"\\x13"', '"\\u123g"', '[1,]', '{"a":}', '{"a":1,}', '"\t"']) {
++        await assert.rejects(load('{"variables":[' + fields + ',"' + pad + '",' + bad + ']}'), /Invalid JSONL at line 2/);
++    }
++});
+diff --git a/tests/webview/chat-embedded-runtime-adapter.test.mjs b/tests/webview/chat-embedded-runtime-adapter.test.mjs
+index 34b4899e804741f60fa0e9e3d2461afd361cd550..d36b16a1e4f1de005d507edf42722fc78bdf3df3 100644
+--- a/tests/webview/chat-embedded-runtime-adapter.test.mjs
++++ b/tests/webview/chat-embedded-runtime-adapter.test.mjs
+@@ -179,6 +179,31 @@ test('chat embedded-runtime adapter ignores iframe removals initiated by a manag
+     }
+ });
+ 
++test('chat adapter releases nested panels when just their content container is replaced', async () => {
++    const chat = createChat();
++    const { message, wrapper } = createJsrMessage({ mesid: '12' });
++    const content = document.createElement('section');
++    content.append(wrapper);
++    message.append(content);
++    chat.append(message);
++    const manager = createManagerStub();
++    const handle = installChatEmbeddedRuntimeAdapters({ manager });
++    try {
++        const id = wrapper.dataset.ttRuntimeSlotId;
++        expect(id).toBeTruthy();
++        content.remove();
++        message.append(content);
++        await nextTask();
++        expect(manager.calls.unregister).toEqual([]);
++        content.replaceWith(document.createElement('section'));
++        await nextTask();
++        expect(manager.calls.unregister).toEqual([id]);
++        expect(wrapper.dataset.ttRuntimeSlotId).toBeUndefined();
++    } finally {
++        handle.dispose();
++    }
++});
++
+ test('chat embedded-runtime adapter unregisters slots when an iframe is removed and wrapper is not orphaned', async () => {
+     const chat = createChat();
+     const { message, wrapper, iframe } = createJsrMessage({ mesid: '12' });
+diff --git a/tests/webview/chat-navigation.test.mjs b/tests/webview/chat-navigation.test.mjs
+index 1feec54d3ed51d3ca1ed150d8a4c86ea264e4887..ead2a295d881c5c67258e0469558732ac1611df1 100644
+--- a/tests/webview/chat-navigation.test.mjs
++++ b/tests/webview/chat-navigation.test.mjs
+@@ -302,6 +302,66 @@ async function clickRecent() {
+     expect(handles.size, 'Chat reads must close their file handles').toBe(0);
+ }
+ 
++test('opening an editor preserves the create draft, menu choice and final editor event', async () => {
++    await reset('character');
++    const draft = main.create_save.name;
++    const doc = window.document;
++    const field = id => doc.getElementById(id);
++    const seen = [];
++    function onOpen(id) {
++        seen.push([Number(id), field('form_create').getAttribute('actiontype'), field('character_name_pole').value]);
++    }
++    main.eventSource.on(main.event_types.CHARACTER_EDITOR_OPENED, onOpen);
++    try {
++        main.create_save.name = 'Unfinished draft';
++        main.characters[0].fav = true;
++        main.characters[0].data.character_version = 'v2';
++        await openExplicit('target-chat');
++        expect(field('right-nav-panel').dataset.menuType).toBe('character_edit');
++        expect(field('selected_chat_pole').value).toBe('target-chat');
++        expect(field('character_version_textarea').value).toBe('v2');
++        expect(field('fav_checkbox').checked).toBe(true);
++        expect(field('favorite_button').getAttribute('aria-pressed')).toBe('true');
++        await openExplicit('later-chat');
++        expect(field('selected_chat_pole').value).toBe('later-chat');
++        expect(field('rm_ch_create_block').style.display).toBe('block');
++        main.setMenuType('characters');
++        main.characters[0].name = 'Updated';
++        main.characters[0].fav = false;
++        main.select_selected_character(0, { switchMenu: false });
++        expect(field('right-nav-panel').dataset.menuType).toBe('characters');
++        expect(field('fav_checkbox').checked).toBe(false);
++        expect(field('favorite_button').getAttribute('aria-pressed')).toBe('false');
++        expect(main.create_save.name).toBe('Unfinished draft');
++        expect(seen).toEqual([[0, 'editcharacter', 'Review'], [0, 'editcharacter', 'Review'], [0, 'editcharacter', 'Updated']]);
++    } finally {
++        main.create_save.name = draft;
++        main.eventSource.removeListener(main.event_types.CHARACTER_EDITOR_OPENED, onOpen);
++    }
++});
++
++test('swipe refresh keeps historical choices, latest arrows and user exclusions separate', async () => {
++    await reset('character');
++    const row = { name: 'Review', mes: 'b', swipe_id: 1, swipes: ['a', 'b'], swipe_info: [{ extra: {} }, { extra: {} }], extra: {} };
++    payloads.set('target-chat', [readHeader('target-chat'), row, { ...row, is_user: true }, row].map(x => JSON.stringify(x)).join('\n'));
++    await openExplicit('target-chat');
++    const [history, user, latest] = window.document.querySelectorAll('#chat > .mes');
++    const picker = el => el.querySelector('.mes_swipe_picker').style.display !== 'none';
++    main.refreshSwipeButtons(true, false);
++    expect([history, user, latest].map(picker)).toEqual([true, false, true]);
++    expect(history.classList.contains('swipes_visible')).toBe(false);
++    expect(latest.classList.contains('swipes_visible')).toBe(true);
++    expect(latest.querySelector('.swipes-counter').getAttribute('role')).toBe('button');
++    main.chat[0].extra.swipeable = false;
++    main.chat[2].extra.swipeable = false;
++    main.refreshActiveSwipeButtons([0], false);
++    expect([history, user, latest].map(picker)).toEqual([false, false, false]);
++    expect(latest.classList.contains('swipes_visible')).toBe(false);
++    main.chat[2].extra.swipeable = true;
++    main.refreshActiveSwipeButtons([], false);
++    expect(picker(latest)).toBe(true);
++});
++
+ test('debounced group failures report once while immediate saves reject', async () => {
+     await reset('group');
+     const fetch = window.fetch;
+@@ -472,6 +532,49 @@ test('recovering a missing current chat does not reclaim a chat opened meanwhile
+ });
+ 
+ for (const kind of ['character', 'group']) {
++    const openFromManager = name => kind === 'character'
++        ? main.openCharacterChat(name, 'Review.png')
++        : groupChats.openGroupChat('review-group', name);
++
++    test(`${kind}: manager opens only after both queued saves finish on the outgoing chat`, async () => {
++        await reset(kind);
++        await openExplicit('target-chat');
++        const entered = Promise.withResolvers();
++        const gate = Promise.withResolvers();
++        const first = main.enqueueChatSave(() => gate.promise);
++        const second = main.enqueueChatSave(() => {
++            entered.resolve(main.getCurrentChatId());
++        });
++        const opening = openFromManager('later-chat');
++        gate.resolve();
++        await Promise.all([first, second, opening]);
++        expect(await entered.promise).toBe('target-chat');
++        expect(main.getCurrentChatId()).toBe('later-chat');
++        expect(loads.map(x => x.fileName)).toEqual(['target-chat', 'later-chat']);
++        expect(errors).toEqual([]);
++    });
++
++    test(`${kind}: switching immediately preserves pending metadata and full edits on the old chat`, async () => {
++        const extensions = await load('scripts/extensions.js');
++        await reset(kind);
++        await openExplicit('target-chat');
++        main.chat_metadata.variables = { score: 500 };
++        extensions.saveMetadataDebounced();
++        await openFromManager('later-chat');
++        expect(readHeader('target-chat').chat_metadata.variables.score).toBe(500);
++        main.chat[0].mes = 'edited just before switching';
++        main.chat_metadata.variables = { score: 501 };
++        extensions.saveMetadataDebounced();
++        main.saveChatDebounced();
++        await openFromManager('target-chat');
++        expect(JSON.parse(payloads.get('later-chat').split('\n')[1]).mes).toBe('edited just before switching');
++        expect(readHeader('later-chat').chat_metadata.variables.score).toBe(501);
++        expect(main.chat_metadata.variables.score).toBe(500);
++        expect(main.flushDebouncedChatSave()).toBeNull();
++        expect(extensions.flushDebouncedMetadataSave()).toBeNull();
++        expect(errors).toEqual([]);
++    });
++
+     test(`${kind}: failed recent deletion reports failure and preserves chat state`, async () => {
+         await reset(kind);
+         await welcome.openWelcomeScreen();
+@@ -508,6 +611,56 @@ for (const kind of ['character', 'group']) {
+         }
+     });
+ 
++    test(`${kind}: deleting back into history restores the selected swipe's score before adding to it`, async () => {
++        await reset(kind);
++        const { power_user } = await load('scripts/power-user.js');
++        const previous = power_user.chat_truncation;
++        try {
++            power_user.chat_truncation = 2;
++            const rows = Array.from({ length: 9 }, (_, i) => ({
++                name: 'Review', mes: 'turn ' + i, is_user: false, extra: {},
++                variables: [{ stat_data: { score: 500 + i } }],
++            }));
++            const padding = Array.from({ length: 320 }, (_, id) => ({ id, title: 'entry ' + id }));
++            rows[0].variables = [{ stat_data: { score: 0, padding } }];
++            rows[2].swipes = ['alternative', rows[2].mes];
++            rows[2].swipe_id = 1;
++            rows[2].swipe_info = [{ extra: {} }, { extra: {} }];
++            rows[2].variables = [{ stat_data: { score: 73 } }, { stat_data: { score: 500, padding } }];
++            rows[2].variables_initialized = [true, true];
++            const header = { chat_metadata: { integrity: 'rollback', variables: { chatScore: 42 } } };
++            payloads.set('target-chat', [header, ...rows].map(row => JSON.stringify(row)).join('\n'));
++            await openExplicit('target-chat');
++            expect(window.document.querySelector('#chat > .mes[mesid="2"]')).toBeNull();
++
++            // Renumber while the old turn is offscreen, save without reading it,
++            // and delete the tail until it is the current turn again.
++            await main.deleteMessage(1);
++            await main.saveChatConditional();
++            const saved = () => payloads.get('target-chat').split('\n').map(line => JSON.parse(line));
++            expect(saved()[2].variables).toEqual(rows[2].variables);
++            for (let i = 0; i < 6; i++) await main.deleteLastMessage();
++            expect(main.chat.length).toBe(2);
++            const current = main.chat.at(-1);
++            expect(current.mes).toBe('turn 2');
++            const state = current.variables[current.swipe_id].stat_data;
++            expect(state.score).toBe(500);
++            state.score += 1;
++            expect(current.variables[1].stat_data.score).toBe(501);
++            await main.saveChatConditional();
++            expect(saved().length).toBe(3);
++            await main.reloadCurrentChat();
++            expect(main.chat.at(-1).variables).toEqual([
++                { stat_data: { score: 73 } }, { stat_data: { score: 501, padding } },
++            ]);
++            expect(main.chat[0].variables[0].stat_data.score).toBe(0);
++            expect(main.chat_metadata.variables.chatScore).toBe(42);
++            expect(errors).toEqual([]);
++        } finally {
++            power_user.chat_truncation = previous;
++        }
++    });
++
+     test(`${kind}: recent opens only its target and supports a subsequent same-entity switch`, async () => {
+         await reset(kind);
+         await clickRecent();
+diff --git a/tests/webview/embedded-runtime-manager.test.mjs b/tests/webview/embedded-runtime-manager.test.mjs
+index a82170b7f87b6b49156a6bf24dfeb31c15695515..b3244fc1f450f9329172c0178d5603d2281906d6 100644
+--- a/tests/webview/embedded-runtime-manager.test.mjs
++++ b/tests/webview/embedded-runtime-manager.test.mjs
+@@ -82,6 +82,65 @@ test('EmbeddedRuntimeManager enforces budgets and chooses a stable active set',
+     expect(snap.activeIframes).toBe(1);
+ });
+ 
++test('an immediate reopen retires only the detached host and ignores stale removals', () => {
++    const manager = createEmbeddedRuntimeManager({ profile: {
++        name: 'test', maxActiveWeight: 10, maxActiveIframes: 1, maxActiveSlots: 1,
++        maxSoftParkedIframes: 0, softParkTtlMs: 0, parkWhenHiddenKinds: [], rootMargin: '0px', threshold: 0,
++    } });
++    const make = () => createRecordingSlot({ id: 'panel', kind: 'k', element: document.createElement('div'), initialVisible: true });
++    const first = make();
++    const next = make();
++    document.body.append(first.slot.element, next.slot.element);
++    const oldHandle = manager.register(first.slot);
++    expect(() => manager.register(next.slot)).toThrow(/already registered/);
++    expect(first.calls).toEqual([]);
++
++    first.slot.element.remove();
++    const current = manager.register(next.slot);
++    cleanups.push(() => current.unregister());
++    expect(first.calls.map(x => x.type)).toEqual(['dispose']);
++    expect(first.slot.element.dataset.ttRuntimeSlotId).toBeUndefined();
++    oldHandle.unregister();
++    manager.unregister('panel', first.slot.element);
++    manager.reconcile();
++    expect(next.calls.map(x => x.type)).toEqual(['hydrate']);
++    expect(manager.getPerfSnapshot().active).toBe(1);
++    current.unregister();
++    expect(next.calls.map(x => x.type)).toEqual(['hydrate', 'dispose']);
++});
++
++test('the first visibility decision uses the scroll position after opening the chat', () => {
++    const root = document.createElement('div');
++    root.style.cssText = 'width: 200px; height: 100px; overflow: auto; scroll-behavior: auto;';
++    const content = document.createElement('div');
++    content.style.height = '600px';
++    const latest = document.createElement('div');
++    latest.style.height = '50px';
++    const iframe = document.createElement('iframe');
++    iframe.style.cssText = 'display: block; width: 100%; height: 50px; border: 0';
++    latest.append(iframe);
++    root.append(content, latest);
++    document.body.append(root);
++    const manager = createEmbeddedRuntimeManager({ root, profile: {
++        name: 'test', maxActiveWeight: 10, maxActiveIframes: 1, maxActiveSlots: 1,
++        maxSoftParkedIframes: 0, softParkTtlMs: 0,
++        parkWhenHiddenKinds: ['k'], rootMargin: '0px', threshold: 0,
++    } });
++    const panel = createManagedIframeSlot({
++        id: 'latest', kind: 'k', host: latest, maxSoftParkedIframes: 0, softParkTtlMs: 0,
++        onSourceSettled: () => manager.invalidate('latest'),
++    });
++    const original = iframe.contentDocument;
++    const handle = manager.register(panel);
++    cleanups.push(() => handle.unregister());
++    root.scrollTop = root.scrollHeight;
++    manager.reconcile();
++
++    expect(latest.querySelector('iframe')).toBe(iframe);
++    expect(iframe.contentDocument).toBe(original);
++    expect(manager.getPerfSnapshot().inViewport).toBe(1);
++});
++
+ test('EmbeddedRuntimeManager invalidate() forces a re-hydrate for active candidates', async () => {
+     let ts = 0;
+     const now = () => (ts += 1);
+diff --git a/tests/webview/itemized-prompts.test.mjs b/tests/webview/itemized-prompts.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6797dbd47256ab9fae3b879d3009272a7136d0e5
+--- /dev/null
++++ b/tests/webview/itemized-prompts.test.mjs
+@@ -0,0 +1,96 @@
++import { afterAll, beforeEach, expect, test } from '@rstest/core';
++import { createFrontend } from '../helpers/frontend.mjs';
++
++const { window, load, startHost, initializeChatRendering, close } = await createFrontend();
++const { localforage } = await load('lib.js');
++const createStore = localforage.createInstance.bind(localforage);
++const data = new Map();
++const writes = [];
++const saved = [];
++const index = id => 'tt_prompts_index:' + id;
++let beforeWrite;
++localforage.createInstance = options => options.name !== 'SillyTavern_Prompts' ? createStore(options) : {
++    getItem: async key => structuredClone(data.get(key) ?? null),
++    keys: async () => [...data.keys()],
++    removeItem: async key => data.delete(key),
++    setItem: async (key, value) => {
++        writes.push(key);
++        await beforeWrite?.(key);
++        data.set(key, structuredClone(value));
++    },
++};
++await startHost();
++const main = await initializeChatRendering();
++const prompts = await load('scripts/itemized-prompts.js');
++main.eventSource.on(main.event_types.ITEMIZED_PROMPTS_SAVED, ({ chatId }) => saved.push(chatId));
++beforeEach(() => {
++    prompts.unloadItemizedPrompts();
++    beforeWrite = undefined;
++    data.clear();
++    writes.length = saved.length = 0;
++});
++afterAll(close);
++
++test('absent and persisted empty indices send the save event without a write', async () => {
++    data.set(index('empty'), []);
++    for (const id of ['absent', 'empty']) {
++        await prompts.loadItemizedPrompts(id);
++        await prompts.saveItemizedPrompts(id);
++        await prompts.saveItemizedPrompts(id, { entriesSnapshot: prompts.captureItemizedPromptsSaveSnapshot(id) });
++    }
++    expect(writes).toEqual([]);
++    expect(saved).toEqual(['absent', 'absent', 'empty', 'empty']);
++});
++
++test('an exported array edit, last deletion and retry have distinct durable states', async () => {
++    await prompts.loadItemizedPrompts('chat');
++    prompts.itemizedPrompts.push({ mesId: 1, recordId: 'test' });
++    await prompts.saveItemizedPrompts('chat');
++    expect(data.get(index('chat'))).toEqual([{ mesId: 1, recordId: 'test' }]);
++    prompts.deleteItemizedPromptForMessage(1);
++    beforeWrite = () => { throw new Error('synthetic failure'); };
++    await prompts.saveItemizedPrompts('chat');
++    expect(saved).toEqual(['chat']);
++    expect(data.get(index('chat'))).toHaveLength(1);
++    beforeWrite = undefined;
++    await prompts.saveItemizedPrompts('chat');
++    expect(data.get(index('chat'))).toEqual([]);
++    await prompts.saveItemizedPrompts('chat');
++    expect(writes).toEqual([index('chat'), index('chat'), index('chat')]);
++    expect(saved).toEqual(['chat', 'chat', 'chat']);
++});
++
++test('a pending write and an empty snapshot cannot overtake one another', async () => {
++    await prompts.loadItemizedPrompts('chat');
++    const entered = Promise.withResolvers();
++    const gate = Promise.withResolvers();
++    beforeWrite = key => {
++        if (key !== index('chat')) return;
++        entered.resolve();
++        return gate.promise;
++    };
++    prompts.upsertItemizedPromptRecord({ mesId: 1, prompt: 'test' });
++    const first = prompts.saveItemizedPrompts('chat');
++    await entered.promise;
++    prompts.deleteItemizedPromptForMessage(1);
++    const last = prompts.saveItemizedPrompts('chat');
++    expect(saved).toEqual([]);
++    gate.resolve();
++    await Promise.all([first, last]);
++    expect(data.get(index('chat'))).toEqual([]);
++    expect(saved).toEqual(['chat', 'chat']);
++});
++
++test('empty branch and inactive snapshots replace old target data', async () => {
++    const previous = [{ mesId: 2, recordId: 'old' }];
++    data.set(index('target'), previous);
++    data.set('tt_prompts_record:target:old', { mesId: 2 });
++    data.set(index('other'), previous);
++    await prompts.loadItemizedPrompts('empty');
++    await prompts.saveItemizedPrompts('target');
++    expect(data.get(index('target'))).toEqual([]);
++    expect(data.has('tt_prompts_record:target:old')).toBe(false);
++    await prompts.saveItemizedPrompts('other', { entriesSnapshot: [], cloneFromActive: false });
++    expect(data.get(index('other'))).toEqual([]);
++    expect(saved).toEqual(['target', 'other']);
++});
+diff --git a/tests/webview/managed-iframe-slot.test.mjs b/tests/webview/managed-iframe-slot.test.mjs
+index c4fe825eebd8a8fade7d72f9d5319a0b63748f1e..a2ad8eb0a67ec5da1c58db71f27e471eea601988 100644
+--- a/tests/webview/managed-iframe-slot.test.mjs
++++ b/tests/webview/managed-iframe-slot.test.mjs
+@@ -1,4 +1,4 @@
+-import { afterEach, expect, test } from '@rstest/core';
++import { afterEach, expect, rs, test } from '@rstest/core';
+ import { importFrontend } from '../helpers/frontend.mjs';
+ 
+ const { createManagedIframeSlot } = await importFrontend('tauri/main/adapters/embedded-runtime/managed-iframe-slot.js');
+@@ -65,6 +65,9 @@ test('managed iframe slot: restores revoked blob source locally and releases its
+     await sourceReady;
+     slot.dehydrate('budget');
+     URL.revokeObjectURL(sourceUrl);
++    // WebKit can still serve a blob after a frame navigates to it, even after
++    // revocation. Observe release at the browser API and keep the real calls.
++    const release = rs.spyOn(URL, 'revokeObjectURL');
+     expect(host.querySelector('iframe')).toBeNull();
+     expect(iframe.isConnected).toBe(false);
+     slot.hydrate();
+@@ -76,9 +79,24 @@ test('managed iframe slot: restores revoked blob source locally and releases its
+     slot.hydrate();
+     const restoredUrl = iframe.src;
+     expect(await read(restoredUrl)).toBe('<p>original source</p>');
+-    if (restoredUrl !== ownedUrl) await expect(fetch(ownedUrl)).rejects.toThrow();
++    if (restoredUrl !== ownedUrl) expect(release).toHaveBeenCalledWith(ownedUrl);
++    expect(release).not.toHaveBeenCalledWith(restoredUrl);
+     slot.dispose();
+-    for (const url of new Set([ownedUrl, restoredUrl])) await expect(fetch(url)).rejects.toThrow();
++    expect(iframe.isConnected).toBe(false);
++    expect(release.mock.calls).toEqual([...new Set([ownedUrl, restoredUrl])].map(url => [url]));
++});
++
++test('managed iframe slot: disposing before navigation revokes the restored URL', async () => {
++    const original = URL.createObjectURL(new Blob(['<p>source</p>'], { type: 'text/html' }));
++    const { iframe, slot, sourceReady } = create({ src: original });
++    await sourceReady;
++    slot.dehydrate('visibility');
++    URL.revokeObjectURL(original);
++    slot.hydrate();
++    const owned = iframe.src;
++    expect(owned).not.toBe(original);
++    slot.dispose();
++    await expect(fetch(owned)).rejects.toThrow();
+ });
+ 
+ test('managed iframe slot: a captured replacement supersedes the parked element even if removed before recovery', () => {

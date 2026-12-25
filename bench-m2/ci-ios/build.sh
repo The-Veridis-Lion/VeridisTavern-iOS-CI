@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build an device IPA for local signing from the prepared TauriTavern checkout.
+# Build an unsigned device IPA or simulator archive for local signing from the prepared TauriTavern checkout.
 set -euo pipefail
 
 if [[ $# != 2 ]]; then
@@ -68,6 +68,8 @@ info="$bundle/Info.plist"
 plutil -replace CFBundleDisplayName -string VeridisTavern "$info"
 plutil -replace CFBundleName -string VeridisTavern "$info"
 test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.veridistavern.client
+test "$(plutil -extract CFBundleShortVersionString raw "$info")" = 1.0.0
+test "$(plutil -extract CFBundleVersion raw "$info")" = 1.0.0
 python3 - "$info" <<'PY'
 import sys,plistlib
 info=plistlib.load(open(sys.argv[1],"rb"))
@@ -80,7 +82,7 @@ for k in ["CFBundleIcons","CFBundleIcons~ipad"]:
 PY
 if [[ "$VT_TARGET" == Simulator ]]; then
     test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneSimulator
-    archive="$output/VT-Icons-Simulator.zip"
+    archive="$output/VT-1.0.0-Simulator.zip"
     ditto -c -k --keepParent "$bundle" "$archive"
     printf 'ipa=%s\n' "$archive" >> "$GITHUB_OUTPUT"
     exit 0
@@ -90,7 +92,7 @@ test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw "$info")" = 'c
 executable="$(plutil -extract CFBundleExecutable raw "$info")"
 test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
 xcrun vtool -show-build "$bundle/$executable"
-ipa="$output/VeridisTavern-G3-VT-Live-Icons-iPhone.ipa"
+ipa="$output/VeridisTavern-1.0.0-iPhone.ipa"
 (cd "$output" && /usr/bin/zip -qry "$ipa" Payload)
 shasum -a 256 "$ipa"
 printf 'ipa=%s\n' "$ipa" >> "$GITHUB_OUTPUT"

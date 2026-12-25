@@ -1,25 +1,28 @@
-name: iPhone IPA build
-run-name: VT icons · ${{ inputs.variant }} build
+name: VeridisTavern iPhone and simulator
+run-name: VeridisTavern 1.0.0 · build and verify
 on:
   workflow_dispatch:
     inputs:
       variant:
-        description: Product patch to build on the pinned upstream checkout
+        description: Build both targets from the same revision
         type: choice
-        options: [After, Simulator]
+        options: [After]
         default: After
 permissions:
   contents: read
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [After, Simulator]
     runs-on: xcode-27
     timeout-minutes: 85
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       CARGO_INCREMENTAL: 0
-      VT_IOS_BUILD_VARIANT: After
-      VT_TARGET: ${{ inputs.variant }}
+      VT_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,40 +34,56 @@ jobs:
           ref: 039a278448df37ac18f23d7015c06213bc6fcb36
           path: tt
           persist-credentials: false
-      - name: Verify and apply the selected product patch
+      - name: Verify source and apply the three public patches
         run: |
+          set -euo pipefail
           test "$(git -C tt rev-parse HEAD)" = 039a278448df37ac18f23d7015c06213bc6fcb36
-          case "$VT_IOS_BUILD_VARIANT" in
-            M1) branch=m1-local; revision=m1-7e7082e01 ;;
-            M2) branch=veridis/m2; revision=m2-b86beb084 ;;
-            After) branch=veridis/g3-vt; revision="${GITHUB_SHA:0:12}" ;;
-            *) echo 'Unexpected iOS build variant' >&2; exit 2 ;;
-          esac
-          patch="patches/$VT_IOS_BUILD_VARIANT.patch"
-          manifest="patches/$VT_IOS_BUILD_VARIANT.sha256"
-          if [[ ! -s "$patch" || ! -s "$manifest" ]]; then
-            echo "The $VT_IOS_BUILD_VARIANT patch and checksum must be pinned before building." >&2
-            exit 2
-          fi
-          read -r sha manifest_path < "$manifest"
-          [[ "$sha" =~ ^[a-f0-9]{64}$ && "$manifest_path" == "$patch" ]]
-          printf '%s  %s\n' "$sha" "$patch" | shasum -a 256 -c -
-          git -C tt apply "$GITHUB_WORKSPACE/$patch"
-          git -C tt apply "$GITHUB_WORKSPACE/patches/VTIcons.patch"
-          printf 'TAURITAVERN_BUILD_BRANCH=%s\nTAURITAVERN_BUILD_REVISION=%s\n' \
-            "$branch" "${revision:-after-${sha:0:9}}" >> "$GITHUB_ENV"
+          shasum -a 256 -c patches/VT-1.0.0.sha256
+          for name in After VTIcons VT-1.0.0; do
+            git -C tt apply --index "$GITHUB_WORKSPACE/patches/$name.patch"
+          done
+          test "$(git -C tt write-tree)" = 06b9b417d73bc44088c31fc7685d0e05b25cd786
+          echo 'TAURITAVERN_BUILD_BRANCH=veridis/ios-1.0.0' >> "$GITHUB_ENV"
+          echo "TAURITAVERN_BUILD_REVISION=${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: node tt/scripts/ci/verify-release-version.mjs v1.0.0
       - run: npm install --global pnpm@11.22.0
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build VT with the icon catalog
+      - name: Build from verified source
         id: app
         run: bash bench-m2/ci-ios/build.sh "$GITHUB_WORKSPACE/tt" "$RUNNER_TEMP/m2-build"
       - uses: actions/upload-artifact@v7
         with:
-          name: VT-Icons-${{ inputs.variant }}
+          name: ${{ matrix.target == 'After' && 'VeridisTavern-1.0.0-iPhone' || 'VT-1.0.0-Simulator' }}
           path: ${{ steps.app.outputs.ipa }}
           if-no-files-found: error
           compression-level: 0
+          retention-days: 14
+  verify:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            bench-m2/ci-ios
+      - uses: actions/download-artifact@v5
+        with:
+          name: VT-1.0.0-Simulator
+          path: sim
+      - name: Launch a clean iPhone simulation, verify content, save and reopen
+        run: |
+          mkdir -p "$RUNNER_TEMP/client" evidence
+          ditto -x -k sim/VT-1.0.0-Simulator.zip "$RUNNER_TEMP/client"
+          bash bench-m2/ci-ios/first-chat/smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: VT-1.0.0-test
+          path: evidence
+          if-no-files-found: warn
           retention-days: 14
