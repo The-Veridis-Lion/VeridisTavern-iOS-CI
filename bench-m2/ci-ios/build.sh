@@ -57,13 +57,14 @@ mkdir -p "$output/Payload"
 ditto "$app" "$bundle"
 info="$bundle/Info.plist"
 plutil -replace CFBundleDisplayName -string VeridisTavern "$info"
+plutil -replace CFBundleName -string VeridisTavern "$info"
 test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.veridistavern.client
 test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneOS
 test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw "$info")" = 'com.veridistavern.client.ai-generation.*'
 executable="$(plutil -extract CFBundleExecutable raw "$info")"
 test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
 xcrun vtool -show-build "$bundle/$executable"
-ipa="$output/VeridisTavern-G3-iPhone.ipa"
+ipa="$output/VeridisTavern-G3-VT-iPhone.ipa"
 (cd "$output" && /usr/bin/zip -qry "$ipa" Payload)
 shasum -a 256 "$ipa"
 printf 'ipa=%s\n' "$ipa" >> "$GITHUB_OUTPUT"

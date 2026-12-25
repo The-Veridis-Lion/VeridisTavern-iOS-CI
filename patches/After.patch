@@ -1,3 +1,182 @@
+diff --git a/patches/showdown@2.1.0.patch b/patches/showdown@2.1.0.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..fea244bcbd4582142c04981eacf457d31c8a7cb3
+--- /dev/null
++++ b/patches/showdown@2.1.0.patch
+@@ -0,0 +1,133 @@
++diff --git a/dist/showdown.js b/dist/showdown.js
++--- a/dist/showdown.js
+++++ b/dist/showdown.js
++@@ -204,4 +204,7 @@
++ 
++ // Private properties
+++// Keep the original parser for desktop and newer iOS WebKit.
+++var plainMarksOnIOS = globalThis.__TAURITAVERN_HOST__?.platform === 'ios' &&
+++    !CSS.supports('content-visibility', 'auto');
++ var showdown = {},
++     parsers = {},
++@@ -2794,4 +2797,9 @@
++ 
++   text = globals.converter._dispatch('anchors.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("[") === -1 && text.indexOf("@") === -1) {
+++    // Extensions can supply getters even when no markup matches.
+++    void options.ghMentions;
+++    return globals.converter._dispatch('anchors.after', text, options, globals);
+++  }
++ 
++   var writeAnchorTag = function (wholeMatch, linkText, linkId, url, m5, m6, title) {
++@@ -3110,4 +3118,5 @@
++ 
++   text = globals.converter._dispatch('codeSpans.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("`") === -1) return globals.converter._dispatch('codeSpans.after', text, options, globals);
++ 
++   if (typeof (text) === 'undefined') {
++@@ -3256,4 +3265,5 @@
++ 
++   text = globals.converter._dispatch('emoji.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf(":") === -1) return globals.converter._dispatch('emoji.after', text, options, globals);
++ 
++   var emojiRgx = /:([\S]+?):/g;
++@@ -3277,4 +3287,5 @@
++   'use strict';
++   text = globals.converter._dispatch('encodeAmpsAndAngles.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("&") === -1 && text.indexOf("<") === -1 && text.indexOf(">") === -1) return globals.converter._dispatch('encodeAmpsAndAngles.after', text, options, globals);
++ 
++   // Ampersand-encoding based entirely on Nat Irons's Amputator MT plugin:
++@@ -3309,4 +3320,10 @@
++   'use strict';
++   text = globals.converter._dispatch('encodeBackslashEscapes.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("\\") === -1) {
+++    // Extensions can supply getters even when no markup matches.
+++    void showdown.helper.escapeCharactersCallback;
+++    void showdown.helper.escapeCharactersCallback;
+++    return globals.converter._dispatch('encodeBackslashEscapes.after', text, options, globals);
+++  }
++ 
++   text = text.replace(/\\(\\)/g, showdown.helper.escapeCharactersCallback);
++@@ -3348,4 +3365,5 @@
++   'use strict';
++   text = globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.after', text, options, globals);
++ 
++   // Build a regex to find HTML tags.
++@@ -3462,4 +3480,23 @@
++   };
++ });
+++
+++var blockTagInitials = (function blockInitials(showdown) {
+++    var desc = Object.getOwnPropertyDescriptor;
+++    var holder = desc(showdown, 'helper')?.value;
+++    var index = holder && desc(holder, 'regexIndexOf')?.value;
+++    var string = holder && desc(holder, 'isString')?.value;
+++    return function (text) {
+++        if (!index || !string || typeof text !== 'string' || desc(showdown, 'helper')?.value !== holder ||
+++            desc(holder, 'regexIndexOf')?.value !== index || desc(holder, 'isString')?.value !== string) return -1;
+++        // /im is ASCII case-insensitive for these tag names. Extra collisions
+++        // only keep searches. No RegExp probe can overwrite legacy captures.
+++        var mask = 0;
+++        for (var p = text.indexOf('<'); p >= 0; p = text.indexOf('<', p + 1)) {
+++            var code = text.charCodeAt(p + 1);
+++            if (code !== 47) mask |= 1 << code;
+++        }
+++        return mask;
+++    };
+++})(showdown);
++ 
++ showdown.subParser('hashHTMLBlocks', function (text, options, globals) {
++@@ -3521,5 +3558,7 @@
++ 
++   // hash HTML Blocks
+++  var initials = plainMarksOnIOS ? blockTagInitials(text) : -1;
++   for (var i = 0; i < blockTags.length; ++i) {
+++    if (!(initials & (1 << blockTags[i].charCodeAt(0)))) continue;
++ 
++     var opTagPos,
++@@ -3529,4 +3568,5 @@
++     // 1. Look for the first position of the first opening HTML tag in the text
++     while ((opTagPos = showdown.helper.regexIndexOf(text, rgx1)) !== -1) {
+++      initials = -1; // A hit may invoke recursive converters or modified helpers.
++ 
++       // if the HTML tag is \ escaped, we need to escape it and break
++@@ -3568,4 +3608,5 @@
++   'use strict';
++   text = globals.converter._dispatch('hashHTMLSpans.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('hashHTMLSpans.after', text, options, globals);
++ 
++   function hashHTMLSpan (html) {
++@@ -3797,4 +3838,5 @@
++ 
++   text = globals.converter._dispatch('images.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("![") === -1) return globals.converter._dispatch('images.after', text, options, globals);
++ 
++   var inlineRegExp      = /!\[([^\]]*?)][ \t]*()\([ \t]?<?([\S]+?(?:\([\S]*?\)[\S]*?)?)>?(?: =([*\d]+[A-Za-z%]{0,4})x([*\d]+[A-Za-z%]{0,4}))?[ \t]*(?:(["'])([^"]*?)\6)?[ \t]?\)/g,
++@@ -3899,4 +3941,10 @@
++ 
++   text = globals.converter._dispatch('italicsAndBold.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("*") === -1 && text.indexOf("_") === -1) {
+++    // Extensions can supply getters even when no markup matches.
+++    void options.literalMidWordUnderscores;
+++    void options.literalMidWordAsterisks;
+++    return globals.converter._dispatch('italicsAndBold.after', text, options, globals);
+++  }
++ 
++   // it's faster to have 3 separate regexes for each case than have just one
++@@ -4392,4 +4440,5 @@
++   if (options.strikethrough) {
++     text = globals.converter._dispatch('strikethrough.before', text, options, globals);
+++    if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("~~") === -1) return globals.converter._dispatch('strikethrough.after', text, options, globals);
++     text = text.replace(/(?:~){2}([\s\S]+?)(?:~){2}/g, function (wm, txt) { return parseInside(txt); });
++     text = globals.converter._dispatch('strikethrough.after', text, options, globals);
++@@ -4609,4 +4658,9 @@
++ 
++   text = globals.converter._dispatch('underline.before', text, options, globals);
+++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("_") === -1) {
+++    // Extensions can supply getters even when no markup matches.
+++    void options.literalMidWordUnderscores;
+++    return globals.converter._dispatch('underline.after', text, options, globals);
+++  }
++ 
++   if (options.literalMidWordUnderscores) {
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 3a02cabcc4c229fe1daec0a1f4a8b30b5a3868ae..866ff449c8a8295279251a778391e7d4851881e9 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -8,6 +8,7 @@ overrides:
+   lodash-es: 4.18.1
+ 
+ patchedDependencies:
++  showdown@2.1.0: 970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f
+   style-mod@4.1.3: d084c85302b981e803483ab3d52c410b7096207c020df42692db46e7d1b70eb7
+ 
+ importers:
+@@ -100,7 +101,7 @@ importers:
+         version: 3.0.5
+       showdown:
+         specifier: ^2.1.0
+-        version: 2.1.0
++        version: 2.1.0(patch_hash=970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f)
+       yaml:
+         specifier: ^2.8.3
+         version: 2.8.3
+@@ -3810,7 +3811,7 @@ snapshots:
+ 
+   shebang-regex@3.0.0: {}
+ 
+-  showdown@2.1.0:
++  showdown@2.1.0(patch_hash=970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f):
+     dependencies:
+       commander: 9.5.0
+ 
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index 2c120dd446069768722c53cc607bf04c18b4939f..5b1acff82eb8c71d9c379e352df57b18929ebce7 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -20,4 +20,5 @@ minimumReleaseAge: 0
+ overrides:
+   lodash-es: 4.18.1
+ patchedDependencies:
++  showdown@2.1.0: patches/showdown@2.1.0.patch
+   style-mod@4.1.3: patches/style-mod@4.1.3.patch
 diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
 index 067cc9418e38091f3b6472d7f9aa81312598a732..8e54f1ad828d318155cbac94f6e54ebcc68e4232 100644
 --- a/src-tauri/Cargo.lock
@@ -104,6 +283,36 @@ index d4ad57145feff096759d9563e6600026df0e52de..5d73cdb248767360f64bd5c36ef4947c
 +            .contains_key("json_data")
 +    );
 +}
+diff --git a/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs b/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs
+index 001e4a48438398f7aa907fe4aff6ba83cacdd358..07c769cb2c30dcc670e2696dc63ca49d8488877b 100644
+--- a/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs
++++ b/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs
+@@ -193,12 +193,22 @@ fn get_notification_permission_state_inner(
+     Ok(normalize_notification_permission_state(current_state))
+ }
+ 
+-#[tauri::command(async)]
+-pub fn get_notification_permission_state(
++#[tauri::command]
++pub async fn get_notification_permission_state(
+     app: tauri::AppHandle,
+ ) -> Result<NotificationPermissionStateDto, CommandError> {
+     log_command("get_notification_permission_state");
+-    get_notification_permission_state_inner(&app)
++    // The iOS notification plugin blocks its caller until the system replies.
++    #[cfg(target_os = "ios")]
++    let result = tauri::async_runtime::spawn_blocking(move || {
++        get_notification_permission_state_inner(&app)
++    })
++    .await
++    .map_err(|error| CommandError::InternalServerError(error.to_string()))?;
++
++    #[cfg(not(target_os = "ios"))]
++    let result = get_notification_permission_state_inner(&app);
++    result
+ }
+ 
+ #[tauri::command(async)]
 diff --git a/src-tauri/crates/tauritavern/src/presentation/commands/character_commands.rs b/src-tauri/crates/tauritavern/src/presentation/commands/character_commands.rs
 index e9ab324a6408a7a7b039d2117c6d58087261aebd..b533becdf3a92dc56d93b9b3a0072ee22ddccd20 100644
 --- a/src-tauri/crates/tauritavern/src/presentation/commands/character_commands.rs
@@ -1425,8 +1634,677 @@ index 283b2a2bd5242e7f76a32671e6ec7ae3b1dffa53..7c6ca24657b3dda64ec6cd660c809beb
  pub(super) fn json_schema_fields(payload: &Map<String, Value>) -> Option<Map<String, Value>> {
      let json_schema = payload.get("json_schema")?.as_object()?;
      let schema = json_schema.get("value").filter(|value| !value.is_null())?;
+diff --git a/src/index.html b/src/index.html
+index 07102ae2b6116243404aa1202578691117de4b1a..dccc71d5f12212ff25470e276423dcfc0047e171 100644
+--- a/src/index.html
++++ b/src/index.html
+@@ -2,7 +2,7 @@
+ <html>
+ 
+ <head>
+-    <title>TauriTavern</title>
++    <title>VeridisTavern</title>
+     <base href="/">
+     <meta charset="utf-8">
+     <meta name="viewport" content="width=device-width, viewport-fit=cover, initial-scale=1, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+@@ -3845,8 +3845,8 @@ Using a draft model is preferred. Speculative ngram is not as effective." id="sp
+                                     <input id="aws_bedrock_use_custom_template" type="checkbox" aria-describedby="aws_bedrock_use_custom_template_description">
+                                     <span data-i18n="Use custom invoke template (advanced)">Use custom invoke template (advanced)</span>
+                                 </label>
+-                                <div data-for="aws_bedrock_use_custom_template" class="neutral_warning" data-i18n="Bypasses TauriTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...)." id="aws_bedrock_use_custom_template_description">
+-                                    Bypasses TauriTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...).
++                                <div data-for="aws_bedrock_use_custom_template" class="neutral_warning" data-i18n="Bypasses VeridisTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...)." id="aws_bedrock_use_custom_template_description">
++                                    Bypasses VeridisTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...).
+                                 </div>
+                             </div>
+                             <div id="aws_bedrock_custom_template_section" class="displayNone">
+@@ -4128,7 +4128,7 @@ Using a draft model is preferred. Speculative ngram is not as effective." id="sp
+                                     <span data-i18n="Apply Claude Prompt Caching Strategy">Apply Claude Prompt Caching Strategy</span>
+                                 </label>
+                                 <div class="toggle-description justifyLeft wide100p" id="custom_claude_prompt_caching_description">
+-                                    <span data-i18n="Apply Claude Prompt Caching Strategy Description">Opt in only if this endpoint supports Anthropic Claude prompt caching. TauriTavern will add Claude cache breakpoints and the required caching headers for Custom Claude Messages requests.</span>
++                                    <span data-i18n="Apply Claude Prompt Caching Strategy Description">Opt in only if this endpoint supports Anthropic Claude prompt caching. VeridisTavern will add Claude cache breakpoints and the required caching headers for Custom Claude Messages requests.</span>
+                                 </div>
+                             </div>
+                             <div id="custom_openai_responses_websocket_section" data-source="custom" data-custom-api-format="openai_responses" style="display: none;">
+@@ -4137,7 +4137,7 @@ Using a draft model is preferred. Speculative ngram is not as effective." id="sp
+                                     <span data-i18n="Enable Responses WebSocket Mode">Enable Responses WebSocket Mode</span>
+                                 </label>
+                                 <div class="toggle-description justifyLeft wide100p" id="custom_openai_responses_websocket_description">
+-                                    <span data-i18n="Enable Responses WebSocket Mode Description">Agent only. Opt in only if this endpoint supports the Responses WebSocket protocol and previous_response_id. TauriTavern will keep a run-scoped connection and send incremental inputs.</span>
++                                    <span data-i18n="Enable Responses WebSocket Mode Description">Agent only. Opt in only if this endpoint supports the Responses WebSocket protocol and previous_response_id. VeridisTavern will keep a run-scoped connection and send incremental inputs.</span>
+                                 </div>
+                             </div>
+                             <h4>
+@@ -5233,10 +5233,10 @@ Using a draft model is preferred. Speculative ngram is not as effective." id="sp
+                     </div>
+                     <div name="UserSettingsRowTwo" class="flex-container flexFlowRow">
+                         <div id="tauritavern_settings" class="flex-container">
+-                            <div id="tauritavern_settings_button" class="margin0 menu_button_icon menu_button" title="TauriTavern Settings" data-i18n="[title]TauriTavern Settings">
++                            <div id="tauritavern_settings_button" class="margin0 menu_button_icon menu_button" title="VeridisTavern Settings" data-i18n="[title]VeridisTavern Settings">
+                                 <i class="fa-fw fa-solid fa-gear"></i>
+                                 <div class="flex-container flexFlowColumn" style="gap: 0; align-items: flex-start;">
+-                                    <span data-i18n="TauriTavern Settings">TauriTavern Settings</span>
++                                    <span data-i18n="VeridisTavern Settings">VeridisTavern Settings</span>
+                                 </div>
+                             </div>
+                         </div>
+@@ -7940,15 +7940,15 @@ Using a draft model is preferred. Speculative ngram is not as effective." id="sp
+ 
+         <div id="onboarding_template" class="template_element">
+             <div class="onboarding">
+-                <h3 data-i18n="Welcome to TauriTavern!">Welcome to TauriTavern!</h3>
++                <h3 data-i18n="Welcome to VeridisTavern!">Welcome to VeridisTavern!</h3>
+                 <div id="onboarding-UI-language-block" class="flex-container alignItemsBaseline">
+                     <span data-i18n="UI Language">Language:</span>
+                     <select id="onboarding_ui_language_select" class="flex1 margin0">
+                         <option value="en">English</option>
+                     </select>
+                 </div>
+-                <b data-i18n="TauriTavern is aimed at advanced users.">
+-                    TauriTavern is aimed at advanced users.
++                <b data-i18n="VeridisTavern is aimed at advanced users.">
++                    VeridisTavern is aimed at advanced users.
+                 </b>
+                 <ul class="justifyLeft marginTopBot5">
+                     <li><span data-i18n="welcome_message_part_1">Read the</span> <a href="https://docs.sillytavern.app/" target="_blank" data-i18n="welcome_message_part_2">Official Documentation</a><span data-i18n="welcome_message_part_3">.</span></li>
+diff --git a/src/locales/en.json b/src/locales/en.json
+index cd26f82828684f258dddd10cc79b58ef629f6f0b..71547052b0a2f295b934a80eb5e535eb57d66543 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -38,7 +38,7 @@
+     "Night Wallpaper": "Night Wallpaper",
+     "Choose Wallpaper": "Choose Wallpaper",
+     "No backgrounds available": "No backgrounds available",
+-    "Dynamic Theme & Wallpaper hint": "Automatically switch TauriTavern themes and global wallpapers with the system light/dark mode.",
++    "Dynamic Theme & Wallpaper hint": "Automatically switch VeridisTavern themes and global wallpapers with the system light/dark mode.",
+     "Dynamic Theme help: mapping": "Day = system light mode. Night = system dark mode.",
+     "Dynamic Theme help: behavior": "Theme switching updates the global fallback and respects themes bound to chats, characters, or groups. Wallpaper switching updates the global SillyTavern background and respects chat-locked backgrounds.",
+     "Last request accepted": "Last request accepted",
+diff --git a/src/locales/zh-cn.json b/src/locales/zh-cn.json
+index 7a4db9e57334735c4c1c6057064704b892baf980..bcebe6305e0db3174e045337926b54a5fb5f54ca 100644
+--- a/src/locales/zh-cn.json
++++ b/src/locales/zh-cn.json
+@@ -1476,8 +1476,8 @@
+     "Collapse all reasoning blocks": "折叠所有推理块",
+     "Copy reasoning": "复制推理内容",
+     "Edit reasoning": "编辑推理内容",
+-    "Welcome to TauriTavern!": "欢迎来到 TauriTavern！",
+-    "TauriTavern is aimed at advanced users.": "TauriTavern 面向高级用户。",
++    "Welcome to VeridisTavern!": "欢迎来到 VeridisTavern！",
++    "VeridisTavern is aimed at advanced users.": "VeridisTavern 面向高级用户。",
+     "welcome_message_part_1": "阅读",
+     "welcome_message_part_2": "官方文档",
+     "welcome_message_part_3": "。",
+@@ -2433,8 +2433,8 @@
+     "Default replace last message": "默认替换最后一条消息",
+     "When enabled, previews in the newest message automatically replace the current last message view.": "启用后，最新消息中的预览会自动替换当前最后一条消息视图。",
+     "Data Migration": "数据迁移",
+-    "Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to TauriTavern.": "导入 SillyTavern 的 data 归档包（zip、tar、tar.gz 或 tgz）并迁移到 TauriTavern。",
+-    "Import a TauriTavern data zip archive from another device and migrate it to this TauriTavern.": "从其他设备导入 TauriTavern 数据压缩包并迁移到当前 TauriTavern。",
++    "Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to VeridisTavern.": "导入 SillyTavern 的 data 归档包（zip、tar、tar.gz 或 tgz）并迁移到 VeridisTavern。",
++    "Import a VeridisTavern data zip archive from another device and migrate it to this VeridisTavern.": "从其他设备导入 VeridisTavern 数据压缩包并迁移到当前 VeridisTavern。",
+     "Imported user handles are normalized to default-user.": "导入的用户标识会统一规范为 default-user。",
+     "Import Data Archive": "导入数据归档包",
+     "Export Current Data": "导出当前数据",
+@@ -2451,9 +2451,9 @@
+     "Data archive exported": "数据压缩包已导出",
+     "Export completed": "导出完成",
+     "tauritavern_ai_notification_success_title": "AI 回复已完成",
+-    "tauritavern_ai_notification_success_body": "点击返回 TauriTavern",
++    "tauritavern_ai_notification_success_body": "点击返回 VeridisTavern",
+     "tauritavern_ai_notification_failure_title": "AI 回复失败",
+-    "tauritavern_ai_notification_failure_body": "生成失败，点击返回 TauriTavern",
++    "tauritavern_ai_notification_failure_body": "生成失败，点击返回 VeridisTavern",
+     "tauritavern_main_api_unavailable": "此 API 当前不可用，已切换为聊天补全。",
+     "tauritavern_notification_permission_rationale_title": "要开启系统通知吗？",
+     "tauritavern_notification_permission_rationale_body": "AI 回复生成完成后，我可以发个通知提醒你回来～",
+@@ -2462,7 +2462,7 @@
+     "tauritavern_image_download_title": "保存这张图片？",
+     "tauritavern_image_download_save": "保存",
+     "tauritavern_image_download_cancel": "取消",
+-    "TauriTavern Settings": "TauriTavern 设置",
++    "VeridisTavern Settings": "VeridisTavern 设置",
+     "Add parameter": "添加参数",
+     "Remove from request": "从请求中移除（保留原值）",
+     "Turn off and hide": "关闭并隐藏",
+@@ -2523,7 +2523,7 @@
+     "Embedded Runtime help: auto": "自动：根据你的设备自动选择配置。",
+     "Embedded Runtime help: balanced": "均衡：保持更多运行时处于活跃状态，以获得更好的兼容性。",
+     "Embedded Runtime help: saver": "省电：更积极地停放运行时，降低内存/CPU 压力。",
+-    "Embedded Runtime help: off": "关闭：禁用 TauriTavern 对运行时的接管，恢复上游 SillyTavern 的行为。",
++    "Embedded Runtime help: off": "关闭：禁用 VeridisTavern 对运行时的接管，恢复上游 SillyTavern 的行为。",
+     "Sync": "同步",
+     "LAN Sync": "LAN 同步",
+     "LAN Sync progress": "LAN 同步进度",
+@@ -3823,7 +3823,7 @@
+     "Prune ${0} tags and ${1} references": "修剪${0}标签和${1}引用",
+     "Show on character card": "显示在角色卡上",
+     "Phase: ${0} / ${1}": "阶段：${0} / ${1}",
+-    "TT-Sync ${0} completed.": "TT-Sync 同步${0}完成。",
++    "VT-Sync ${0} completed.": "VT-Sync 同步${0}完成。",
+     "Search quantizations...": "搜索量化...",
+     "Select quantizations. No selection = all quantizations.": "选择量化。未选择 = 所有量化。",
+     "Banned tokens/strings are being sent in the request.": "请求中包含被禁止的标记/字符串。",
+@@ -3987,7 +3987,7 @@
+     "Render chat code blocks containing &lt;html&gt;, &lt;!DOCTYPE&gt;, or &lt;script&gt; as interactive UI.": "将包含 <html>、<!DOCTYPE> 或 <script> 的聊天代码块渲染为可交互界面。",
+     "sd_minimal_prompt_processing": "减少对 LLM 生成提示词的后处理，以保留 JSON 和其他结构化输出。",
+     "sd_minimal_prompt_processing_txt": "最少化响应提示词处理",
+-    "ttv_version.panel_title": "TauriTavern 版本",
++    "ttv_version.panel_title": "VeridisTavern 版本",
+     "ttv_version.app_version_label": "应用版本",
+     "ttv_version.compat_label": "兼容基线",
+     "ttv_version.git_label": "Git 信息",
+@@ -4040,7 +4040,7 @@
+     "Development": "开发",
+     "Manage Quick Access": "管理快捷入口",
+     "Quick Access Menu": "快捷入口菜单",
+-    "Choose which TauriTavern tools appear in the wand menu beside the message box.": "选择显示在消息输入框旁魔杖菜单中的 TauriTavern 工具。",
++    "Choose which VeridisTavern tools appear in the wand menu beside the message box.": "选择显示在消息输入框旁魔杖菜单中的 VeridisTavern 工具。",
+     "Sync Panel": "同步面板",
+     "Reload Frontend": "刷新前端",
+     "Frontend Logs": "前端日志",
+@@ -4054,14 +4054,14 @@
+     "LLM API logs capture prompt/response bodies.": "LLM API 日志会记录提示词与模型回应（含 Raw JSON/SSE）。",
+     "API recent keep must be a positive number": "API 最近日志保留条数必须为正数",
+     "LLM API keep must be a positive number": "LLM API 日志保留条数必须为正数",
+-    "Frontend logs are only available in TauriTavern.": "前端日志仅在 TauriTavern 中可用。",
+-    "Backend logs are only available in TauriTavern.": "后端日志仅在 TauriTavern 中可用。",
+-    "LLM API logs are only available in TauriTavern.": "LLM API 日志仅在 TauriTavern 中可用。",
++    "Frontend logs are only available in VeridisTavern.": "前端日志仅在 VeridisTavern 中可用。",
++    "Backend logs are only available in VeridisTavern.": "后端日志仅在 VeridisTavern 中可用。",
++    "LLM API logs are only available in VeridisTavern.": "LLM API 日志仅在 VeridisTavern 中可用。",
+     "LAN Sync is disabled by the active iOS policy.": "当前 iOS 策略已禁用 LAN Sync。",
+-    "Open the frontend log viewer (TauriTavern only).": "打开前端日志查看器（仅限 TauriTavern）。",
+-    "Open the backend log viewer (TauriTavern only).": "打开后端日志查看器（仅限 TauriTavern）。",
+-    "Open the LLM API log viewer (TauriTavern only).": "打开 LLM API 日志查看器（仅限 TauriTavern）。",
+-    "Open the LAN Sync panel (TauriTavern only).": "打开 LAN Sync 面板（仅限 TauriTavern）。",
++    "Open the frontend log viewer (VeridisTavern only).": "打开前端日志查看器（仅限 VeridisTavern）。",
++    "Open the backend log viewer (VeridisTavern only).": "打开后端日志查看器（仅限 VeridisTavern）。",
++    "Open the LLM API log viewer (VeridisTavern only).": "打开 LLM API 日志查看器（仅限 VeridisTavern）。",
++    "Open the LAN Sync panel (VeridisTavern only).": "打开 LAN Sync 面板（仅限 VeridisTavern）。",
+     "Pause": "暂停",
+     "Prev": "上一条",
+     "Next": "下一条",
+@@ -4093,8 +4093,8 @@
+     "Night Wallpaper": "夜间壁纸",
+     "Choose Wallpaper": "选择壁纸",
+     "No backgrounds available": "暂无可用背景",
+-    "Dynamic Theme hint": "根据系统浅色/深色模式自动切换 TauriTavern 主题。",
+-    "Dynamic Theme & Wallpaper hint": "根据系统浅色/深色模式自动切换 TauriTavern 主题与全局壁纸。",
++    "Dynamic Theme hint": "根据系统浅色/深色模式自动切换 VeridisTavern 主题。",
++    "Dynamic Theme & Wallpaper hint": "根据系统浅色/深色模式自动切换 VeridisTavern 主题与全局壁纸。",
+     "Dynamic Theme help: mapping": "日间 = 系统浅色模式。夜间 = 系统深色模式。",
+     "Dynamic Theme help: behavior": "主题切换会更新全局回退主题，并尊重聊天、角色或群组绑定的主题。壁纸切换会更新 SillyTavern 全局背景，并尊重聊天锁定的背景。",
+     "Automatic Chat Backups": "自动聊天备份",
+@@ -4104,7 +4104,7 @@
+     "Compressed backups currently use about {ratio}% of their original size and have saved about {saved}.": "当前压缩备份约为原始大小的 {ratio}%，已节省约 {saved}。",
+     "zstd compression applies to all chat backups.": "启用后，所有聊天备份都会使用 zstd 压缩。",
+     "When this setting changes, existing backups are converted in the background.": "更改此设置后，现有备份会在后台转换。",
+-    "TauriTavern can read zstd backups directly. SillyTavern does not support this backup format.": "TauriTavern 可直接读取 zstd 备份；SillyTavern 不支持此备份格式。",
++    "VeridisTavern can read zstd backups directly. SillyTavern does not support this backup format.": "VeridisTavern 可直接读取 zstd 备份；SillyTavern 不支持此备份格式。",
+     "Backups per character or group": "每个角色或群聊的备份数",
+     "Maximum backups sharing the same character or group name.": "同一角色或群聊名称共享的备份数量上限。",
+     "Total backup files": "备份文件总数上限",
+@@ -4124,9 +4124,9 @@
+     "1h (Extended)": "1h（延长）",
+     "Prompt Cache help: scope": "适用于 Claude、Google Vertex AI Claude、OpenRouter（anthropic/claude*）以及已显式启用的自定义 Claude Messages 请求。",
+     "Apply Claude Prompt Caching Strategy": "应用 Claude 提示词缓存策略",
+-    "Apply Claude Prompt Caching Strategy Description": "仅当该端点支持 Anthropic Claude 提示词缓存时才启用。启用后，TauriTavern 会为自定义 Claude Messages 请求自动添加 Claude 缓存断点和所需的 caching 标头。",
++    "Apply Claude Prompt Caching Strategy Description": "仅当该端点支持 Anthropic Claude 提示词缓存时才启用。启用后，VeridisTavern 会为自定义 Claude Messages 请求自动添加 Claude 缓存断点和所需的 caching 标头。",
+     "Enable Responses WebSocket Mode": "启用 Responses WebSocket 模式",
+-    "Enable Responses WebSocket Mode Description": "仅用于 Agent。仅当该端点支持 Responses WebSocket 协议和 previous_response_id 时才启用。TauriTavern 将保持实时连接并发送增量输入。",
++    "Enable Responses WebSocket Mode Description": "仅用于 Agent。仅当该端点支持 Responses WebSocket 协议和 previous_response_id 时才启用。VeridisTavern 将保持实时连接并发送增量输入。",
+     "Prompt Cache help: breakpoint": "启用后缓存断点落在系统提示词、聊天记录开始前、历史稳定前缀与末尾块等位置；对不支持 Anthropic 自动缓存的渠道会使用显式块级断点。",
+     "Storage": "存储",
+     "Data Directory": "数据目录",
+@@ -4155,14 +4155,14 @@
+     "Web storage is nearly used up": "网页存储空间接近用完",
+     "Note for extension authors": "给扩展作者的说明",
+     "Please copy this and send it to the extension or character card author. Once they make the changes, their data no longer uses the limited web storage and moves to other devices with sync.": "请复制后发给扩展或角色卡作者。按说明修改后，数据不再占用有限的网页存储空间，还能随同步迁移到其他设备。",
+-    "Your extension (or character card script) keeps its data in the WebView's localStorage or IndexedDB in TauriTavern. TauriTavern is a native SillyTavern client: all extensions share about 5 MB of localStorage, and once it is full every extension fails to save. This data also stays on the current device only and cannot move with TauriTavern sync or backups.": "您的扩展（或角色卡脚本）在 TauriTavern 中把数据存在 WebView 的 localStorage 或 IndexedDB 里。TauriTavern 是 SillyTavern 的原生客户端：localStorage 由所有扩展共用约 5 MB，写满后各扩展都会保存失败；这些数据也只能留在当前设备，无法随 TauriTavern 的同步与备份迁移。",
+-    "In TauriTavern, please save the data that should be kept with the native extension store, window.__TAURITAVERN__.api.extension.store, instead. It has a much higher capacity limit, keeps data in the user's data directory, and moves to other devices with sync. Keep the current behavior unchanged in upstream SillyTavern.": "请在 TauriTavern 中改用原生提供的扩展存储 window.__TAURITAVERN__.api.extension.store 保存需要保留的数据。它提供高得多的容量上限，并且数据存放在用户的数据目录中，会随同步迁移到其他设备。在原版 SillyTavern 中保持现有行为不变。",
++    "Your extension (or character card script) keeps its data in the WebView's localStorage or IndexedDB in VeridisTavern. VeridisTavern is a native SillyTavern client: all extensions share about 5 MB of localStorage, and once it is full every extension fails to save. This data also stays on the current device only and cannot move with VeridisTavern sync or backups.": "您的扩展（或角色卡脚本）在 VeridisTavern 中把数据存在 WebView 的 localStorage 或 IndexedDB 里。VeridisTavern 是 SillyTavern 的原生客户端：localStorage 由所有扩展共用约 5 MB，写满后各扩展都会保存失败；这些数据也只能留在当前设备，无法随 VeridisTavern 的同步与备份迁移。",
++    "In VeridisTavern, please save the data that should be kept with the native extension store, window.__TAURITAVERN__.api.extension.store, instead. It has a much higher capacity limit, keeps data in the user's data directory, and moves to other devices with sync. Keep the current behavior unchanged in upstream SillyTavern.": "请在 VeridisTavern 中改用原生提供的扩展存储 window.__TAURITAVERN__.api.extension.store 保存需要保留的数据。它提供高得多的容量上限，并且数据存放在用户的数据目录中，会随同步迁移到其他设备。在原版 SillyTavern 中保持现有行为不变。",
+     "Notes:": "要点：",
+     "Detect window.__TAURITAVERN__?.api?.extension?.store first and keep the current storage when it is absent.": "先检测 window.__TAURITAVERN__?.api?.extension?.store，不存在时沿用原来的存储。",
+     "Every method is asynchronous. JSON: getJson, tryGetJson, setJson, updateJson, deleteJson, listKeys. Binary: setBlob, getBlob.": "接口都是异步的。JSON 用 getJson、tryGetJson、setJson、updateJson、deleteJson、listKeys；二进制用 setBlob、getBlob。",
+     "namespace, table and key may only use letters, digits, _, . and -. Each key is a separate file, so split data that keeps growing into several keys and read them when needed.": "namespace、table 和 key 只能使用字母、数字、_、. 和 -。每个 key 是一个独立文件，持续增长的数据请拆成多个 key，按需读取。",
+     "State that only belongs to this device's interface (window positions, per-device toggles) can stay in localStorage. Put caches that can be rebuilt in IndexedDB; keeping them in localStorage is not recommended.": "只属于本机界面的状态（窗口位置、本设备开关）可以继续放在 localStorage；能重新生成的缓存放进 IndexedDB，不建议占用 localStorage。",
+-    "On the first run in TauriTavern, copy the data already in localStorage and IndexedDB into the extension store, and delete the old copies only after the writes succeed.": "第一次在 TauriTavern 中运行时，把 localStorage 和 IndexedDB 里已有的数据写入扩展存储，写入成功后再删除旧数据。",
++    "On the first run in VeridisTavern, copy the data already in localStorage and IndexedDB into the extension store, and delete the old copies only after the writes succeed.": "第一次在 VeridisTavern 中运行时，把 localStorage 和 IndexedDB 里已有的数据写入扩展存储，写入成功后再删除旧数据。",
+     "Full reference: {url}": "完整说明：{url}",
+     "Change Data Directory": "更改数据目录",
+     "The app will migrate data on next startup. Restart is required.": "应用将在下次启动时迁移数据。需要重启。",
+@@ -4522,7 +4522,7 @@
+     "AWS Region": "AWS 区域",
+     "Background image path": "背景图片路径",
+     "Bedrock Model ID": "Bedrock 模型 ID",
+-    "Bypasses TauriTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...).": "绕过 TauriTavern 内置提供方。仅在目标是尚未接入的 Bedrock 托管模型时使用（Titan Text、Writer、Stability 等）。",
++    "Bypasses VeridisTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...).": "绕过 VeridisTavern 内置提供方。仅在目标是尚未接入的 Bedrock 托管模型时使用（Titan Text、Writer、Stability 等）。",
+     "Character avatars path": "角色头像路径",
+     "Character created, but avatar import had a recoverable issue. Check the avatar and re-upload if needed.": "角色已创建，但头像导入出现可恢复的问题。请检查头像，必要时重新上传。",
+     "Character Deleted": "角色已删除",
+@@ -4617,11 +4617,11 @@
+     "the avatar key of the duplicated character": "已复制角色的头像键",
+     "the avatar key of the duplicated persona": "已复制用户设定的头像键",
+     "the current custom API format": "当前自定义 API 格式",
+-    "The key exposure is disabled. Enable Allow Keys Exposure in TauriTavern Settings and restart the app.": "密钥显示功能已禁用。请在 TauriTavern 设置中启用 Allow Keys Exposure 并重启应用。",
++    "The key exposure is disabled. Enable Allow Keys Exposure in VeridisTavern Settings and restart the app.": "密钥显示功能已禁用。请在 VeridisTavern 设置中启用 Allow Keys Exposure 并重启应用。",
+     "The list below is a fallback. After Connect succeeds, the live Bedrock catalog for your region replaces these options.": "下方列表为备用列表。连接成功后，会用你所在区域的实时 Bedrock 目录替换这些选项。",
+     "The lorebook/world info to attach to this persona": "要附加到此用户设定的世界书/世界信息",
+     "The persona description": "用户设定描述",
+-    "To view your API keys here, enable Allow Keys Exposure in TauriTavern Settings and restart the app.": "要在此处查看 API 密钥，请在 TauriTavern 设置中启用 Allow Keys Exposure 并重启应用。",
++    "To view your API keys here, enable Allow Keys Exposure in VeridisTavern Settings and restart the app.": "要在此处查看 API 密钥，请在 VeridisTavern 设置中启用 Allow Keys Exposure 并重启应用。",
+     "Unnamed Agent Profile": "未命名 Agent Profile",
+     "Unsupported file type:": "不支持的文件类型：",
+     "Updates an existing character. Avatar updates use the same edit-avatar route as the character editor.": "更新现有角色。头像更新会使用与角色编辑器相同的 edit-avatar 路由。",
+@@ -4692,18 +4692,18 @@
+     "Starting: connecting to the backend…": "启动中：连接后端…",
+     "Starting: loading core data…": "启动中：加载核心数据…",
+     "Starting: loading extensions and optional modules…": "启动中：加载扩展与可选模块…",
+-    "TauriTavern could not start": "TauriTavern 无法启动",
++    "VeridisTavern could not start": "VeridisTavern 无法启动",
+     "Try reloading first. If it still won't start, enter safe mode, or copy the details below to report the problem.": "请先重新加载试试。如果一直无法启动，可以进入安全模式，或复制下面的详情反馈问题。",
+-    "If next time even this message doesn't appear, fully quit and reopen TauriTavern 5 times within 3 minutes to enter safe mode.": "下次启动如果连这个提示都无法看到，请在 3 分钟内彻底退出并重新打开 TauriTavern 5 次，即可进入安全模式。",
++    "If next time even this message doesn't appear, fully quit and reopen VeridisTavern 5 times within 3 minutes to enter safe mode.": "下次启动如果连这个提示都无法看到，请在 3 分钟内彻底退出并重新打开 VeridisTavern 5 次，即可进入安全模式。",
+     "Start in safe mode?": "要进入安全模式吗？",
+-    "TauriTavern doesn't seem to be starting properly.": "TauriTavern 似乎一直没能正常启动。",
++    "VeridisTavern doesn't seem to be starting properly.": "VeridisTavern 似乎一直没能正常启动。",
+     "Safe mode turns off third-party extensions and restores default settings. Your previous settings are backed up, and characters and chats are not affected.": "安全模式会停用第三方扩展并恢复默认设置。原先的设置会被备份，角色和聊天不受影响。",
+     "Start normally": "正常启动",
+     "Enter safe mode": "进入安全模式",
+     "Enter safe mode (${0})": "进入安全模式（${0}）",
+     "Couldn't enter safe mode: ${0}": "没能进入安全模式：${0}",
+-    "Reopen TauriTavern": "请重新打开 TauriTavern",
+-    "Fully quit TauriTavern and open it again. It will start in safe mode automatically.": "彻底退出 TauriTavern 后再次打开，就会自动进入安全模式。",
++    "Reopen VeridisTavern": "请重新打开 VeridisTavern",
++    "Fully quit VeridisTavern and open it again. It will start in safe mode automatically.": "彻底退出 VeridisTavern 后再次打开，就会自动进入安全模式。",
+     "Started in safe mode": "已进入安全模式",
+     "Third-party extensions are off and settings are back to their defaults. Characters and chats are not affected.": "第三方扩展已停用，设置已恢复默认，角色和聊天不受影响。",
+     "Your previous settings were backed up. You can restore them in User Settings → Miscellaneous → Settings Snapshots.": "原先的设置已备份，可以在 用户设置 → 杂项 → 设置快照 中恢复。",
+diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
+index 2980255796742bfb3058a12c70d81f35ad3bc3b0..105836b6350ce7f3103b994256d9257dd0cc857c 100644
+--- a/src/locales/zh-tw.json
++++ b/src/locales/zh-tw.json
+@@ -723,7 +723,7 @@
+     "MUI Preset": "MovingUI 預設設定檔",
+     "Save movingUI changes to a new file": "另存 MovingUI 變更為新檔案",
+     "Reset MovingUI panel sizes/locations.": "重設 MovingUI 面板大小／位置",
+-    "Apply a custom CSS style to all of the ST GUI": "將自訂 CSS 樣式應用於所有 TauriTavern 介面",
++    "Apply a custom CSS style to all of the ST GUI": "將自訂 CSS 樣式應用於所有 VeridisTavern 介面",
+     "Custom CSS": "自訂 CSS 樣式",
+     "Expand the editor": "展開編輯器",
+     "Chat/Message Handling": "聊天／訊息處理",
+@@ -1129,7 +1129,7 @@
+     "Move message up": "上移訊息",
+     "Move message down": "下移訊息",
+     "Enlarge": "放大",
+-    "Welcome to TauriTavern!": "歡迎來到 TauriTavern!",
++    "Welcome to VeridisTavern!": "歡迎來到 VeridisTavern!",
+     "welcome_message_part_1": "閱讀",
+     "welcome_message_part_2": "官方文件",
+     "welcome_message_part_3": "。",
+@@ -1138,7 +1138,7 @@
+     "welcome_message_part_6": "加入",
+     "Discord server": "Discord 伺服器",
+     "welcome_message_part_7": "取得公告和資訊。",
+-    "TauriTavern is aimed at advanced users.": "TauriTavern 專為進階使用者設計",
++    "VeridisTavern is aimed at advanced users.": "VeridisTavern 專為進階使用者設計",
+     "If you're new to this, enable the simplified UI mode below.": "如果您是新手，請啟用下方的簡易 UI 模式",
+     "Change it later in the 'User Settings' panel.": "稍後可在「使用者設定」面板中變更",
+     "Enable simple UI mode": "啟用簡易 UI 模式",
+@@ -1383,11 +1383,11 @@
+     "Example: username:password": "範例：帳號:密碼",
+     "Important:": "重要：",
+     "sd_auto_auth_warning_1": "使用",
+-    "sd_auto_auth_warning_2": "旗標執行 SD Web UI！伺服器必須能夠被 TauriTavern 主機存取。",
++    "sd_auto_auth_warning_2": "旗標執行 SD Web UI！伺服器必須能夠被 VeridisTavern 主機存取。",
+     "sd_drawthings_url": "範例：{{drawthings_url}}",
+-    "sd_drawthings_auth_txt": "執行 DrawThings 應用程式並在介面中啟用 HTTP API 開關！伺服器必須能夠被 TauriTavern 主機存取。",
++    "sd_drawthings_auth_txt": "執行 DrawThings 應用程式並在介面中啟用 HTTP API 開關！伺服器必須能夠被 VeridisTavern 主機存取。",
+     "sd_vlad_url": "範例：{{vlad_url}}",
+-    "The server must be accessible from the TauriTavern host machine.": "伺服器必須能夠被 TauriTavern 主機存取。",
++    "The server must be accessible from the VeridisTavern host machine.": "伺服器必須能夠被 VeridisTavern 主機存取。",
+     "Hint: Save an API key in AI Horde API settings to use it here.": "提示訊息：在 AI Horde API 設定中儲存一個 API 金鑰，以便在此使用。",
+     "Allow NSFW images from Horde": "允許來自 Horde 的 NSFW 圖片",
+     "Sanitize prompts (recommended)": "清理提示詞（建議）",
+@@ -1499,8 +1499,8 @@
+     "Make a Snapshot": "建立快照",
+     "Restore this snapshot": "還原此快照",
+     "Hi,": "嗨，",
+-    "To enable multi-account features, restart the TauriTavern server with": "要啟用多帳號功能，請在 config.yaml 文件中將",
+-    "set to true in the config.yaml file.": "設為 true 後重啟 TauriTavern 伺服器。",
++    "To enable multi-account features, restart the VeridisTavern server with": "要啟用多帳號功能，請在 config.yaml 文件中將",
++    "set to true in the config.yaml file.": "設為 true 後重啟 VeridisTavern 伺服器。",
+     "Account Info": "帳號資訊",
+     "To change your user avatar, use the buttons below or select a default persona in the Persona Management menu.": "要更改您的使用者頭像，請使用下方按鈕或在使用者角色管理選單中選擇一個預設人物。",
+     "Set your custom avatar.": "設定您的頭像。",
+@@ -1531,10 +1531,10 @@
+     "Confused or lost?": "困惑或迷路了嗎？",
+     "click these icons!": "點選這些圖示！",
+     "in the chat bar": "到聊天欄中",
+-    "TauriTavern Documentation Site": "TauriTavern 文件網站",
++    "VeridisTavern Documentation Site": "VeridisTavern 文件網站",
+     "Extras Installation Guide": "Extras 安裝指南",
+     "Still have questions?": "仍有更多問題？",
+-    "Join the TauriTavern Discord": "加入 TauriTavern Discord",
++    "Join the VeridisTavern Discord": "加入 VeridisTavern Discord",
+     "Post a GitHub issue": "發布 GitHub 問題",
+     "Contact the developers": "聯絡開發者",
+     "(-1 for random)": "（-1 表示隨機）",
+@@ -2343,16 +2343,16 @@
+     "Sprite Shadow Configuration": "設定角色立繪陰影",
+     "Tint Configuration": "設定色調",
+     "Tint Presets": "色調預設設定檔",
+-    "Type the name of the sprite set to use for your pe…rites in the 'characters' folder in TauriTavern).": "輸入您要使用的個人角色立繪集名稱（需將立繪存放於 TauriTavern 中的「characters」資料夾內）。",
++    "Type the name of the sprite set to use for your pe…rites in the 'characters' folder in VeridisTavern).": "輸入您要使用的個人角色立繪集名稱（需將立繪存放於 VeridisTavern 中的「characters」資料夾內）。",
+     "User Sprite Configuration": "[測試版] 使用者立繪設定",
+     "Vertical Letterbox": "垂直遮罩",
+     "World Tint Settings": "設定世界色調",
+     "Prome (Visual Novel Extension)": "Prome（進階視覺小說模式）",
+     "Brought to you by": "由",
+     "and Prometheus.": "與 Prometheus（普羅米修斯十七號）呈獻。",
+-    "Type the name of the sprite set to use for your persona. (Place your sprites in the 'characters' folder in TauriTavern).": "輸入您想用於個人立繪的立繪集名稱。（請將立繪放置在 TauriTavern 的「characters」資料夾中）。",
++    "Type the name of the sprite set to use for your persona. (Place your sprites in the 'characters' folder in VeridisTavern).": "輸入您想用於個人立繪的立繪集名稱。（請將立繪放置在 VeridisTavern 的「characters」資料夾中）。",
+     "Prome Keybinds": "Prome 的快捷鍵",
+-    "Hide/Show TauriTavern's Sheld (Message Box)": "隱藏／顯示 TauriTavern 的聊天訊息欄位",
++    "Hide/Show VeridisTavern's Sheld (Message Box)": "隱藏／顯示 VeridisTavern 的聊天訊息欄位",
+     "Prome Commands": "Prome 指令",
+     "Show/Hide the letterbox (black bars) in the VN UI": "顯示／隱藏視覺小說模式中的黑邊（信箱模式）",
+     "Toggles focus mode on character sprites": "切換角色立繪的焦點模式",
+@@ -2436,7 +2436,7 @@
+     "Auto-Hide Sprites": "自動隱藏立繪",
+     "Max Visible Sprites": "最大顯示數",
+     "Set the maximum number of visible sprites that appears in the VN screen.": "設定視覺小說模式中，畫面可顯示的最大立繪數量。",
+-    "Hide the message box (sheld) in the ST UI.": "隱藏 TauriTavern 介面中的聊天訊息欄位。",
++    "Hide the message box (sheld) in the ST UI.": "隱藏 VeridisTavern 介面中的聊天訊息欄位。",
+     "Enter the name of your sprite": "輸入立繪名稱",
+     "Start new chat?": "開始新聊天？",
+     "Delete the character?": "您確定要刪除角色嗎？",
+@@ -2787,9 +2787,9 @@
+     "Rounded": "圓角",
+     "Notifications:": "系統通知：",
+     "tauritavern_ai_notification_success_title": "AI 回覆已完成",
+-    "tauritavern_ai_notification_success_body": "點擊返回 TauriTavern",
++    "tauritavern_ai_notification_success_body": "點擊返回 VeridisTavern",
+     "tauritavern_ai_notification_failure_title": "AI 回覆失敗",
+-    "tauritavern_ai_notification_failure_body": "生成失敗，點擊返回 TauriTavern",
++    "tauritavern_ai_notification_failure_body": "生成失敗，點擊返回 VeridisTavern",
+     "tauritavern_main_api_unavailable": "此 API 目前無法使用，已切換為聊天補全。",
+     "tauritavern_notification_permission_rationale_title": "要開啟系統通知嗎？",
+     "tauritavern_notification_permission_rationale_body": "AI 回覆生成完成後，我可以發個通知提醒你回來～",
+@@ -2838,7 +2838,7 @@
+     "Click here to refresh immediately": "點此立即重新整理",
+     "Preset '${0}' contains enabled regex scripts": "預設「${0}」包含已啟用的正規表達式腳本",
+     "If you want to do it later, select \"Regex\" from the extensions menu.": "您可稍後從擴充功能選單中啟用 「正規表達式（Regex）」。",
+-    "TauriTavern Settings": "TauriTavern 設定",
++    "VeridisTavern Settings": "VeridisTavern 設定",
+     "Add parameter": "新增參數",
+     "Remove from request": "從請求中移除（保留原值）",
+     "Turn off and hide": "關閉並隱藏",
+@@ -2902,8 +2902,8 @@
+     "Default replace last message": "預設取代最後一則訊息",
+     "When enabled, previews in the newest message automatically replace the current last message view.": "啟用後，最新訊息中的預覽會自動取代目前最後一則訊息的顯示。",
+     "Data Migration": "資料遷移",
+-    "Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to TauriTavern.": "匯入 SillyTavern 的 data 封存檔（zip、tar、tar.gz 或 tgz）並遷移至 TauriTavern。",
+-    "Import a TauriTavern data zip archive from another device and migrate it to this TauriTavern.": "從其他裝置匯入 TauriTavern 的 data 壓縮檔並遷移至此 TauriTavern。",
++    "Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to VeridisTavern.": "匯入 SillyTavern 的 data 封存檔（zip、tar、tar.gz 或 tgz）並遷移至 VeridisTavern。",
++    "Import a VeridisTavern data zip archive from another device and migrate it to this VeridisTavern.": "從其他裝置匯入 VeridisTavern 的 data 壓縮檔並遷移至此 VeridisTavern。",
+     "Imported user handles are normalized to default-user.": "匯入的使用者代號會統一正規化為 default-user。",
+     "Import Data Archive": "匯入資料封存檔",
+     "Export Current Data": "匯出目前資料",
+@@ -2953,7 +2953,7 @@
+     "Balanced": "均衡",
+     "Power Saver": "省電",
+     "Minimize to tray on close (Windows)": "關閉後縮小到系統匣（Windows）",
+-    "Minimize to tray help: on": "開啟：點擊視窗關閉按鈕會將 TauriTavern 隱藏到系統匣。",
++    "Minimize to tray help: on": "開啟：點擊視窗關閉按鈕會將 VeridisTavern 隱藏到系統匣。",
+     "Minimize to tray help: off": "關閉：點擊關閉按鈕會退出應用程式。",
+     "Minimize to tray help: exit": "可使用系統匣圖示選單顯示視窗或退出。",
+     "Requires reload to apply.": "重新載入後生效。",
+@@ -2964,7 +2964,7 @@
+     "Embedded Runtime help: auto": "自動：依你的裝置自動選擇設定。",
+     "Embedded Runtime help: balanced": "均衡：保留更多執行階段為活躍狀態，以提升相容性。",
+     "Embedded Runtime help: saver": "省電：更積極地停放執行階段，降低記憶體/CPU 壓力。",
+-    "Embedded Runtime help: off": "關閉：停用 TauriTavern 對執行階段的接管，恢復上游 SillyTavern 的行為。",
++    "Embedded Runtime help: off": "關閉：停用 VeridisTavern 對執行階段的接管，恢復上游 SillyTavern 的行為。",
+     "Sync": "同步",
+     "LAN Sync": "LAN 同步",
+     "LAN Sync progress": "LAN 同步進度",
+@@ -4260,7 +4260,7 @@
+     "Prune ${0} tags and ${1} references": "修剪${0}標籤和${1}參考",
+     "Unused tags pruned successfully.": "未使用的標籤已成功修剪。",
+     "Are you sure you want to remove all unused tags and references to missing or deleted characters and groups?": "您確定要移除所有未使用的標籤以及對缺失或已刪除的角色和群組的引用嗎？",
+-    "TT-Sync ${0} completed.": "TT-同步${0}已完成。",
++    "VT-Sync ${0} completed.": "VT-同步${0}已完成。",
+     "Phase: ${0} / ${1}": "階段：${0} / ${1}",
+     "Show on character card": "顯示在角色卡",
+     "Select quantizations. No selection = all quantizations.": "選擇量化。未選擇 = 所有量化。",
+@@ -4328,7 +4328,7 @@
+     "Render chat code blocks containing &lt;html&gt;, &lt;!DOCTYPE&gt;, or &lt;script&gt; as interactive UI.": "將包含 <html>、<!DOCTYPE> 或 <script> 的聊天程式碼區塊渲染為可互動介面。",
+     "sd_minimal_prompt_processing": "減少對 LLM 生成提示詞的後處理，以保留 JSON 和其他結構化輸出。",
+     "sd_minimal_prompt_processing_txt": "最少化回應提示詞處理",
+-    "ttv_version.panel_title": "TauriTavern 版本",
++    "ttv_version.panel_title": "VeridisTavern 版本",
+     "ttv_version.app_version_label": "應用版本",
+     "ttv_version.compat_label": "相容基線",
+     "ttv_version.git_label": "Git 資訊",
+@@ -4559,7 +4559,7 @@
+     "Development": "開發",
+     "Manage Quick Access": "管理快捷入口",
+     "Quick Access Menu": "快捷入口選單",
+-    "Choose which TauriTavern tools appear in the wand menu beside the message box.": "選擇顯示在訊息輸入框旁魔杖選單中的 TauriTavern 工具。",
++    "Choose which VeridisTavern tools appear in the wand menu beside the message box.": "選擇顯示在訊息輸入框旁魔杖選單中的 VeridisTavern 工具。",
+     "Sync Panel": "同步面板",
+     "Reload Frontend": "刷新前端",
+     "Frontend Logs": "前端日誌",
+@@ -4573,14 +4573,14 @@
+     "LLM API logs capture prompt/response bodies.": "LLM API 日誌會記錄提示詞與模型回應（含 Raw JSON/SSE）。",
+     "API recent keep must be a positive number": "API 最近日誌保留筆數必須為正數",
+     "LLM API keep must be a positive number": "LLM API 日誌保留筆數必須為正數",
+-    "Frontend logs are only available in TauriTavern.": "前端日誌僅在 TauriTavern 中可用。",
+-    "Backend logs are only available in TauriTavern.": "後端日誌僅在 TauriTavern 中可用。",
+-    "LLM API logs are only available in TauriTavern.": "LLM API 日誌僅在 TauriTavern 中可用。",
++    "Frontend logs are only available in VeridisTavern.": "前端日誌僅在 VeridisTavern 中可用。",
++    "Backend logs are only available in VeridisTavern.": "後端日誌僅在 VeridisTavern 中可用。",
++    "LLM API logs are only available in VeridisTavern.": "LLM API 日誌僅在 VeridisTavern 中可用。",
+     "LAN Sync is disabled by the active iOS policy.": "目前 iOS 策略已停用 LAN Sync。",
+-    "Open the frontend log viewer (TauriTavern only).": "開啟前端日誌檢視器（僅限 TauriTavern）。",
+-    "Open the backend log viewer (TauriTavern only).": "開啟後端日誌檢視器（僅限 TauriTavern）。",
+-    "Open the LLM API log viewer (TauriTavern only).": "開啟 LLM API 日誌檢視器（僅限 TauriTavern）。",
+-    "Open the LAN Sync panel (TauriTavern only).": "開啟 LAN Sync 面板（僅限 TauriTavern）。",
++    "Open the frontend log viewer (VeridisTavern only).": "開啟前端日誌檢視器（僅限 VeridisTavern）。",
++    "Open the backend log viewer (VeridisTavern only).": "開啟後端日誌檢視器（僅限 VeridisTavern）。",
++    "Open the LLM API log viewer (VeridisTavern only).": "開啟 LLM API 日誌檢視器（僅限 VeridisTavern）。",
++    "Open the LAN Sync panel (VeridisTavern only).": "開啟 LAN Sync 面板（僅限 VeridisTavern）。",
+     "Pause": "暫停",
+     "Prev": "上一筆",
+     "Next": "下一筆",
+@@ -4612,8 +4612,8 @@
+     "Night Wallpaper": "夜間壁紙",
+     "Choose Wallpaper": "選擇壁紙",
+     "No backgrounds available": "暫無可用背景",
+-    "Dynamic Theme hint": "根據系統淺色/深色模式自動切換 TauriTavern 主題。",
+-    "Dynamic Theme & Wallpaper hint": "根據系統淺色/深色模式自動切換 TauriTavern 主題與全域壁紙。",
++    "Dynamic Theme hint": "根據系統淺色/深色模式自動切換 VeridisTavern 主題。",
++    "Dynamic Theme & Wallpaper hint": "根據系統淺色/深色模式自動切換 VeridisTavern 主題與全域壁紙。",
+     "Dynamic Theme help: mapping": "日間 = 系統淺色模式。夜間 = 系統深色模式。",
+     "Dynamic Theme help: behavior": "主題切換會更新全域回退主題，並尊重聊天、角色或群組綁定的主題。壁紙切換會更新 SillyTavern 全域背景，並尊重聊天鎖定的背景。",
+     "Automatic Chat Backups": "自動聊天備份",
+@@ -4623,7 +4623,7 @@
+     "Compressed backups currently use about {ratio}% of their original size and have saved about {saved}.": "目前壓縮備份約為原始大小的 {ratio}%，已節省約 {saved}。",
+     "zstd compression applies to all chat backups.": "啟用後，所有聊天備份都會使用 zstd 壓縮。",
+     "When this setting changes, existing backups are converted in the background.": "更改此設定後，現有備份會在背景轉換。",
+-    "TauriTavern can read zstd backups directly. SillyTavern does not support this backup format.": "TauriTavern 可直接讀取 zstd 備份；SillyTavern 不支援此備份格式。",
++    "VeridisTavern can read zstd backups directly. SillyTavern does not support this backup format.": "VeridisTavern 可直接讀取 zstd 備份；SillyTavern 不支援此備份格式。",
+     "Backups per character or group": "每個角色或群聊的備份數",
+     "Maximum backups sharing the same character or group name.": "同一角色或群聊名稱共用的備份數量上限。",
+     "Total backup files": "備份檔案總數上限",
+@@ -4643,9 +4643,9 @@
+     "1h (Extended)": "1h（延長）",
+     "Prompt Cache help: scope": "適用於 Claude、Google Vertex AI Claude、OpenRouter（anthropic/claude*）以及已明確啟用的 Custom Claude Messages 請求。",
+     "Apply Claude Prompt Caching Strategy": "套用 Claude Prompt 快取策略",
+-    "Apply Claude Prompt Caching Strategy Description": "僅在該端點支援 Anthropic Claude prompt 快取時啟用。啟用後，TauriTavern 會為 Custom Claude Messages 請求自動加入 Claude 快取斷點與必要的 caching 標頭。",
++    "Apply Claude Prompt Caching Strategy Description": "僅在該端點支援 Anthropic Claude prompt 快取時啟用。啟用後，VeridisTavern 會為 Custom Claude Messages 請求自動加入 Claude 快取斷點與必要的 caching 標頭。",
+     "Enable Responses WebSocket Mode": "啟用 Responses WebSocket 模式",
+-    "Enable Responses WebSocket Mode Description": "僅用於 Agent。僅在該端點支援 Responses WebSocket 協定與 previous_response_id 時啟用。TauriTavern 將維持執行範圍連線並傳送增量輸入。",
++    "Enable Responses WebSocket Mode Description": "僅用於 Agent。僅在該端點支援 Responses WebSocket 協定與 previous_response_id 時啟用。VeridisTavern 將維持執行範圍連線並傳送增量輸入。",
+     "Prompt Cache help: breakpoint": "啟用後快取斷點放在系統提示詞、聊天記錄起點、歷史穩定前綴與末尾 block 等位置；對不支援 Anthropic 自動快取的渠道會使用明確 block-level 斷點。",
+     "Storage": "儲存",
+     "Data Directory": "資料目錄",
+@@ -4674,14 +4674,14 @@
+     "Web storage is nearly used up": "網頁儲存空間接近用完",
+     "Note for extension authors": "給擴充功能作者的說明",
+     "Please copy this and send it to the extension or character card author. Once they make the changes, their data no longer uses the limited web storage and moves to other devices with sync.": "請複製後傳給擴充功能或角色卡作者。依說明修改後，資料不再佔用有限的網頁儲存空間，還能隨同步遷移到其他裝置。",
+-    "Your extension (or character card script) keeps its data in the WebView's localStorage or IndexedDB in TauriTavern. TauriTavern is a native SillyTavern client: all extensions share about 5 MB of localStorage, and once it is full every extension fails to save. This data also stays on the current device only and cannot move with TauriTavern sync or backups.": "您的擴充功能（或角色卡腳本）在 TauriTavern 中把資料存在 WebView 的 localStorage 或 IndexedDB 裡。TauriTavern 是 SillyTavern 的原生用戶端：localStorage 由所有擴充功能共用約 5 MB，寫滿後各擴充功能都會儲存失敗；這些資料也只能留在目前裝置，無法隨 TauriTavern 的同步與備份遷移。",
+-    "In TauriTavern, please save the data that should be kept with the native extension store, window.__TAURITAVERN__.api.extension.store, instead. It has a much higher capacity limit, keeps data in the user's data directory, and moves to other devices with sync. Keep the current behavior unchanged in upstream SillyTavern.": "請在 TauriTavern 中改用原生提供的擴充功能儲存 window.__TAURITAVERN__.api.extension.store 儲存需要保留的資料。它提供高得多的容量上限，並且資料存放在使用者的資料目錄中，會隨同步遷移到其他裝置。在原版 SillyTavern 中保持現有行為不變。",
++    "Your extension (or character card script) keeps its data in the WebView's localStorage or IndexedDB in VeridisTavern. VeridisTavern is a native SillyTavern client: all extensions share about 5 MB of localStorage, and once it is full every extension fails to save. This data also stays on the current device only and cannot move with VeridisTavern sync or backups.": "您的擴充功能（或角色卡腳本）在 VeridisTavern 中把資料存在 WebView 的 localStorage 或 IndexedDB 裡。VeridisTavern 是 SillyTavern 的原生用戶端：localStorage 由所有擴充功能共用約 5 MB，寫滿後各擴充功能都會儲存失敗；這些資料也只能留在目前裝置，無法隨 VeridisTavern 的同步與備份遷移。",
++    "In VeridisTavern, please save the data that should be kept with the native extension store, window.__TAURITAVERN__.api.extension.store, instead. It has a much higher capacity limit, keeps data in the user's data directory, and moves to other devices with sync. Keep the current behavior unchanged in upstream SillyTavern.": "請在 VeridisTavern 中改用原生提供的擴充功能儲存 window.__TAURITAVERN__.api.extension.store 儲存需要保留的資料。它提供高得多的容量上限，並且資料存放在使用者的資料目錄中，會隨同步遷移到其他裝置。在原版 SillyTavern 中保持現有行為不變。",
+     "Notes:": "要點：",
+     "Detect window.__TAURITAVERN__?.api?.extension?.store first and keep the current storage when it is absent.": "先檢測 window.__TAURITAVERN__?.api?.extension?.store，不存在時沿用原來的儲存方式。",
+     "Every method is asynchronous. JSON: getJson, tryGetJson, setJson, updateJson, deleteJson, listKeys. Binary: setBlob, getBlob.": "介面都是非同步的。JSON 用 getJson、tryGetJson、setJson、updateJson、deleteJson、listKeys；二進位資料用 setBlob、getBlob。",
+     "namespace, table and key may only use letters, digits, _, . and -. Each key is a separate file, so split data that keeps growing into several keys and read them when needed.": "namespace、table 和 key 只能使用字母、數字、_、. 和 -。每個 key 是一個獨立檔案，持續增長的資料請拆成多個 key，按需讀取。",
+     "State that only belongs to this device's interface (window positions, per-device toggles) can stay in localStorage. Put caches that can be rebuilt in IndexedDB; keeping them in localStorage is not recommended.": "只屬於本機介面的狀態（視窗位置、本裝置開關）可以繼續放在 localStorage；能重新產生的快取放進 IndexedDB，不建議佔用 localStorage。",
+-    "On the first run in TauriTavern, copy the data already in localStorage and IndexedDB into the extension store, and delete the old copies only after the writes succeed.": "第一次在 TauriTavern 中執行時，把 localStorage 和 IndexedDB 裡已有的資料寫入擴充功能儲存，寫入成功後再刪除舊資料。",
++    "On the first run in VeridisTavern, copy the data already in localStorage and IndexedDB into the extension store, and delete the old copies only after the writes succeed.": "第一次在 VeridisTavern 中執行時，把 localStorage 和 IndexedDB 裡已有的資料寫入擴充功能儲存，寫入成功後再刪除舊資料。",
+     "Full reference: {url}": "完整說明：{url}",
+     "Change Data Directory": "變更資料目錄",
+     "The app will migrate data on next startup. Restart is required.": "應用程式將在下次啟動時遷移資料。需要重新啟動。",
+@@ -5041,7 +5041,7 @@
+     "AWS Region": "AWS 區域",
+     "Background image path": "背景圖片路徑",
+     "Bedrock Model ID": "Bedrock 模型 ID",
+-    "Bypasses TauriTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...).": "略過 TauriTavern 內建提供方。僅在目標是尚未接入的 Bedrock 託管模型時使用（Titan Text、Writer、Stability 等）。",
++    "Bypasses VeridisTavern's built-in providers. Use this only when targeting a Bedrock-hosted model we haven't wired yet (Titan Text, Writer, Stability, ...).": "略過 VeridisTavern 內建提供方。僅在目標是尚未接入的 Bedrock 託管模型時使用（Titan Text、Writer、Stability 等）。",
+     "Character avatars path": "角色頭像路徑",
+     "Character created, but avatar import had a recoverable issue. Check the avatar and re-upload if needed.": "角色已建立，但頭像匯入出現可復原的問題。請檢查頭像，必要時重新上傳。",
+     "Character Deleted": "角色已刪除",
+@@ -5137,11 +5137,11 @@
+     "the avatar key of the duplicated character": "已複製角色的頭像鍵",
+     "the avatar key of the duplicated persona": "已複製人設的頭像鍵",
+     "the current custom API format": "目前的自訂 API 格式",
+-    "The key exposure is disabled. Enable Allow Keys Exposure in TauriTavern Settings and restart the app.": "金鑰顯示功能已停用。請在 TauriTavern 設定中啟用 Allow Keys Exposure 並重新啟動應用程式。",
++    "The key exposure is disabled. Enable Allow Keys Exposure in VeridisTavern Settings and restart the app.": "金鑰顯示功能已停用。請在 VeridisTavern 設定中啟用 Allow Keys Exposure 並重新啟動應用程式。",
+     "The list below is a fallback. After Connect succeeds, the live Bedrock catalog for your region replaces these options.": "下方列表為備用列表。連線成功後，會用你所在區域的即時 Bedrock 目錄取代這些選項。",
+     "The lorebook/world info to attach to this persona": "要附加到此人設的知識書／世界資訊",
+     "The persona description": "人設描述",
+-    "To view your API keys here, enable Allow Keys Exposure in TauriTavern Settings and restart the app.": "要在此處查看 API 金鑰，請在 TauriTavern 設定中啟用 Allow Keys Exposure 並重新啟動應用程式。",
++    "To view your API keys here, enable Allow Keys Exposure in VeridisTavern Settings and restart the app.": "要在此處查看 API 金鑰，請在 VeridisTavern 設定中啟用 Allow Keys Exposure 並重新啟動應用程式。",
+     "Unnamed Agent Profile": "未命名 Agent Profile",
+     "Unsupported file type:": "不支援的檔案類型：",
+     "Updates an existing character. Avatar updates use the same edit-avatar route as the character editor.": "更新現有角色。頭像更新會使用與角色編輯器相同的 edit-avatar 路由。",
+@@ -5212,18 +5212,18 @@
+     "Starting: connecting to the backend…": "啟動中：連接後端…",
+     "Starting: loading core data…": "啟動中：載入核心資料…",
+     "Starting: loading extensions and optional modules…": "啟動中：載入擴充功能與選用模組…",
+-    "TauriTavern could not start": "TauriTavern 無法啟動",
++    "VeridisTavern could not start": "VeridisTavern 無法啟動",
+     "Try reloading first. If it still won't start, enter safe mode, or copy the details below to report the problem.": "請先重新載入試試。如果一直無法啟動，可以進入安全模式，或複製下面的詳情回報問題。",
+-    "If next time even this message doesn't appear, fully quit and reopen TauriTavern 5 times within 3 minutes to enter safe mode.": "下次啟動如果連這個提示都無法看到，請在 3 分鐘內徹底結束並重新開啟 TauriTavern 5 次，即可進入安全模式。",
++    "If next time even this message doesn't appear, fully quit and reopen VeridisTavern 5 times within 3 minutes to enter safe mode.": "下次啟動如果連這個提示都無法看到，請在 3 分鐘內徹底結束並重新開啟 VeridisTavern 5 次，即可進入安全模式。",
+     "Start in safe mode?": "要進入安全模式嗎？",
+-    "TauriTavern doesn't seem to be starting properly.": "TauriTavern 似乎一直沒能正常啟動。",
++    "VeridisTavern doesn't seem to be starting properly.": "VeridisTavern 似乎一直沒能正常啟動。",
+     "Safe mode turns off third-party extensions and restores default settings. Your previous settings are backed up, and characters and chats are not affected.": "安全模式會停用第三方擴充功能並還原預設設定。原先的設定會被備份，角色和聊天不受影響。",
+     "Start normally": "正常啟動",
+     "Enter safe mode": "進入安全模式",
+     "Enter safe mode (${0})": "進入安全模式（${0}）",
+     "Couldn't enter safe mode: ${0}": "沒能進入安全模式：${0}",
+-    "Reopen TauriTavern": "請重新開啟 TauriTavern",
+-    "Fully quit TauriTavern and open it again. It will start in safe mode automatically.": "徹底結束 TauriTavern 後再次開啟，就會自動進入安全模式。",
++    "Reopen VeridisTavern": "請重新開啟 VeridisTavern",
++    "Fully quit VeridisTavern and open it again. It will start in safe mode automatically.": "徹底結束 VeridisTavern 後再次開啟，就會自動進入安全模式。",
+     "Started in safe mode": "已進入安全模式",
+     "Third-party extensions are off and settings are back to their defaults. Characters and chats are not affected.": "第三方擴充功能已停用，設定已還原為預設，角色和聊天不受影響。",
+     "Your previous settings were backed up. You can restore them in User Settings → Miscellaneous → Settings Snapshots.": "原先的設定已備份，可以在 使用者設定 → 其他 → 設定備份 中還原。",
+diff --git a/src/manifest.json b/src/manifest.json
+index 56f782049e8733a81de4be2c29057f7f747f3170..73982074a34669982f7943d1082b2af902f0f4fa 100644
+--- a/src/manifest.json
++++ b/src/manifest.json
+@@ -1,40 +1,40 @@
+-{
+-    "name": "TauriTavern",
+-    "short_name": "TauriTavern",
+-    "start_url": "/",
+-    "display": "standalone",
+-    "theme_color": "#202124",
+-    "background_color": "#202124",
+-    "icons": [
+-        {
+-            "src": "img/apple-icon-57x57.png",
+-            "sizes": "57x57",
+-            "type": "image/png"
+-        },
+-        {
+-            "src": "img/apple-icon-72x72.png",
+-            "sizes": "72x72",
+-            "type": "image/png"
+-        },
+-        {
+-            "src": "img/apple-icon-114x114.png",
+-            "sizes": "114x114",
+-            "type": "image/png"
+-        },
+-        {
+-            "src": "img/apple-icon-144x144.png",
+-            "sizes": "144x144",
+-            "type": "image/png"
+-        },
+-        {
+-            "src": "img/apple-icon-192x192.png",
+-            "sizes": "192x192",
+-            "type": "image/png"
+-        },
+-        {
+-            "src": "img/apple-icon-512x512.png",
+-            "sizes": "512x512",
+-            "type": "image/png"
+-        }
+-    ]
+-}
++{
++    "name": "VeridisTavern",
++    "short_name": "VeridisTavern",
++    "start_url": "/",
++    "display": "standalone",
++    "theme_color": "#202124",
++    "background_color": "#202124",
++    "icons": [
++        {
++            "src": "img/apple-icon-57x57.png",
++            "sizes": "57x57",
++            "type": "image/png"
++        },
++        {
++            "src": "img/apple-icon-72x72.png",
++            "sizes": "72x72",
++            "type": "image/png"
++        },
++        {
++            "src": "img/apple-icon-114x114.png",
++            "sizes": "114x114",
++            "type": "image/png"
++        },
++        {
++            "src": "img/apple-icon-144x144.png",
++            "sizes": "144x144",
++            "type": "image/png"
++        },
++        {
++            "src": "img/apple-icon-192x192.png",
++            "sizes": "192x192",
++            "type": "image/png"
++        },
++        {
++            "src": "img/apple-icon-512x512.png",
++            "sizes": "512x512",
++            "type": "image/png"
++        }
++    ]
++}
 diff --git a/src/script.js b/src/script.js
-index b57a9ee02407622a9c7179835b22e496dffa5ec7..83cb00feb47bc32b66928c44d265397e4a271144 100644
+index b57a9ee02407622a9c7179835b22e496dffa5ec7..4855999f8b7a61092c8245b9cdca8eb8dd024979 100644
 --- a/src/script.js
 +++ b/src/script.js
 @@ -11,7 +11,7 @@ import {
@@ -1438,7 +2316,81 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..83cb00feb47bc32b66928c44d265397e
  import { SILLYTAVERN_COMPAT_VERSION } from './compat-version.js';
  import { getPromptCacheUsage } from './scripts/util/prompt-cache-usage.js';
  import { formatGenerationTimer, updateMessageGenerationInfo } from './scripts/message-generation-info.js';
-@@ -1581,7 +1581,7 @@ export async function selectCharacterById(id, { switchMenu = true, chatFile } =
+@@ -665,7 +665,7 @@ export function enqueueChatSave(task) {
+ let firstRun = false;
+ export let settingsReady = false;
+ let currentVersion = '0.0.0';
+-export let displayVersion = 'TauriTavern';
++export let displayVersion = 'VeridisTavern';
+ 
+ let generation_started = new Date();
+ /** @type {Character[]} */
+@@ -924,7 +924,7 @@ async function getClientVersion() {
+         const data = await getBridgeClientVersion();
+         CLIENT_VERSION = data.agent || `SillyTavern:${SILLYTAVERN_COMPAT_VERSION}:TauriTavern`;
+         const tauriVersion = data.tauriVersion || data.pkgVersion;
+-        displayVersion = `TauriTavern ${tauriVersion || 'UNKNOWN'}`;
++        displayVersion = `VeridisTavern ${tauriVersion || 'UNKNOWN'}`;
+         currentVersion = tauriVersion || '0.0.0';
+ 
+         if (data.gitRevision && data.gitBranch) {
+@@ -1522,6 +1522,47 @@ async function resolvePersistedChat(avatar, chatFiles, currentChat) {
+     return normalizeChatFileName(latest.file_name);
+ }
+ 
++// JSR binds its event functions to each window when it creates a script.
++// An import can finish after pagehide and register from an already removed card.
++const retiredCardWindows = new WeakSet();
++let observedCardBindings;
++function guardRetiredCardRegistrations() {
++    const api = globalThis.TavernHelper?._bind;
++    if (!api || api === observedCardBindings) return;
++    observedCardBindings = api;
++    for (const name of ['_eventOn', '_eventOnce', '_eventMakeFirst', '_eventMakeLast']) {
++        const register = api[name];
++        if (typeof register !== 'function') continue;
++        api[name] = function (...args) {
++            if (retiredCardWindows.has(this)) return { stop() {} };
++            return Reflect.apply(register, this, args);
++        };
++    }
++}
++
++// JS-Slash-Runner normally retires character frames on CHAT_CHANGED. That event
++// runs after the next chat is populated, so the outgoing card could still write
++// into the new chat during its initial render.
++function retireOutgoingCharacterScripts(nextAvatar) {
++    const current = characters[this_chid];
++    if (hostPlatform() !== 'ios') return;
++    // Install before the incoming card binds any listeners, including the first selection.
++    guardRetiredCardRegistrations();
++    if (!current || current.avatar === nextAvatar) return;
++    const trees = globalThis.TavernHelper?.getScriptTrees?.({ type: 'character' });
++    if (!Array.isArray(trees)) return;
++
++    for (const item of trees) {
++        for (const script of item.type === 'folder' ? item.scripts : [item]) {
++            const frame = document.getElementById(`TH-script--${script.name}--${script.id}`);
++            if (frame instanceof HTMLIFrameElement) {
++                if (frame.contentWindow) retiredCardWindows.add(frame.contentWindow);
++                frame.remove();
++            }
++        }
++    }
++}
++
+ /**
+  * Switches the currently selected character to the one with the given ID. (character index, not the character key!)
+  *
+@@ -1552,6 +1593,7 @@ export async function selectCharacterById(id, { switchMenu = true, chatFile } =
+         if (!is_send_press) {
+             const chatFiles = chatFile === undefined ? await listPersistedCharacterChats(avatar, { simple: true }) : [];
+             const allowNewChat = chatFile === undefined && chatFiles.length === 0;
++            retireOutgoingCharacterScripts(avatar);
+             setCharacterId(undefined);
+             setCharacterName('');
+             resetSelectedGroup();
+@@ -1581,7 +1623,7 @@ export async function selectCharacterById(id, { switchMenu = true, chatFile } =
                  return;
              }
              if (chatFile !== undefined || targetChat !== previousChat) {
@@ -1447,7 +2399,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..83cb00feb47bc32b66928c44d265397e
                      console.error('Chat opened, but its current-chat record could not be saved:', error);
                      toastr.warning(error.message, t`Chat opened, but the character's current chat could not be saved.`);
                  });
-@@ -1909,6 +1909,13 @@ export function getEntitiesList({ doFilter = false, doSort = true } = {}) {
+@@ -1909,6 +1951,13 @@ export function getEntitiesList({ doFilter = false, doSort = true } = {}) {
      return entities;
  }
  
@@ -1461,7 +2413,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..83cb00feb47bc32b66928c44d265397e
  export async function getOneCharacter(avatarUrl) {
      const response = await fetch('/api/characters/get', {
          method: 'POST',
-@@ -1926,6 +1933,7 @@ export async function getOneCharacter(avatarUrl) {
+@@ -1926,6 +1975,7 @@ export async function getOneCharacter(avatarUrl) {
          const indexOf = characters.findIndex(x => x.avatar === avatarUrl);
  
          if (indexOf !== -1) {
@@ -1469,7 +2421,7 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..83cb00feb47bc32b66928c44d265397e
              characters[indexOf] = getData;
          } else {
              toastr.error(t`Character ${avatarUrl} not found in the list`, t`Error`, { timeOut: 5000, preventDuplicates: true });
-@@ -1981,12 +1989,14 @@ export function getCharacterSource(chId = this_chid) {
+@@ -1981,12 +2031,14 @@ export function getCharacterSource(chId = this_chid) {
  }
  
  async function applyCharactersSnapshot(getData) {
@@ -1485,6 +2437,870 @@ index b57a9ee02407622a9c7179835b22e496dffa5ec7..83cb00feb47bc32b66928c44d265397e
      }
  
      if (previousAvatar) {
+@@ -3511,7 +3563,7 @@ function handleToolInvocationError(ownerMessage, error) {
+     clearPendingToolCalls(ownerMessage);
+     if (error instanceof LegacyMcpOutcomeUnknownError) {
+         toastr.warning(
+-            `One or more tools in this batch may have executed, but an MCP result is unknown. TauriTavern did not retry or save a partial tool turn. Check the MCP server and affected systems before trying again.\n\n${error.message}`,
++            `One or more tools in this batch may have executed, but an MCP result is unknown. VeridisTavern did not retry or save a partial tool turn. Check the MCP server and affected systems before trying again.\n\n${error.message}`,
+             'MCP tool result unknown',
+             { timeOut: 0, extendedTimeOut: 0, closeButton: true },
+         );
+@@ -4388,6 +4440,109 @@ export function parseMesExamples(examplesStr, isInstruct, { settings = power_use
+     return splitExamples;
+ }
+ 
++/**
++ * @param {HTMLElement | null} node
++ * @param {HTMLTextAreaElement | null} editor
++ */
++function hintStreamingBody(node, editor) {
++    if (!node) return;
++    // iOS 16 can keep a stale :has(iframe) style after a card mounts.
++    const marker = 'tt-ios-stream-body';
++    const sync = () => {
++        const interactive = node.hasAttribute('contenteditable') || node.querySelector('iframe, dialog, [contenteditable]');
++        node.classList.toggle(marker, !interactive);
++    };
++    const observer = new MutationObserver(sync);
++    sync();
++    observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
++    editor?.classList.add('tt-ios-stream-editor');
++
++    // The preceding long turn can still fill the viewport during a reply.
++    // Keep its static masked decoration out of the changing reply's paint work.
++    const previous = node.closest('.mes')?.previousElementSibling;
++    const block = previous?.matches('.mes[is_user="true"]') ? previous.querySelector('.mes_block') : null;
++    let decoration;
++    if ((block?.querySelector('.mes_text')?.childElementCount ?? 0) >= 80) {
++        const style = getComputedStyle(block, '::before');
++        const mask = style.maskImage || style.webkitMaskImage;
++        if (mask && mask !== 'none' && style.willChange === 'auto') {
++            decoration = block;
++            decoration.classList.add('tt-ios-stream-prior');
++        }
++    }
++    // A short turn can leave both the user's bubble and the preceding reply
++    // in view. Keep their static layers separate from the growing reply.
++    const history = new Set();
++    let visibility;
++    function release(row) {
++        if (history.delete(row) && row.style.willChange === 'opacity') {
++            row.style.removeProperty('will-change');
++        }
++    }
++    const viewport = previous?.parentElement;
++    // Keep the existing path on older WebKit: extra layers slowed down iOS 16.4.
++    if (block && viewport?.id === 'chat' && !decoration && CSS.supports('content-visibility', 'auto')
++        && (block.querySelector('.mes_text')?.childElementCount ?? 0) < 80) {
++        visibility = new IntersectionObserver(entries => {
++            if (!visibility) return;
++            for (const { target: row, isIntersecting } of entries) {
++                if (!isIntersecting) {
++                    release(row);
++                } else if (!history.has(row) && !row.style.willChange &&
++                    !row.querySelector('iframe, dialog, [contenteditable]') && getComputedStyle(row).willChange === 'auto') {
++                    row.style.willChange = 'opacity';
++                    history.add(row);
++                }
++            }
++        }, { root: viewport });
++        visibility.observe(previous);
++        const older = previous.previousElementSibling;
++        if (older?.matches('.mes')) visibility.observe(older);
++    }
++    return () => {
++        visibility?.disconnect();
++        visibility = undefined;
++        history.forEach(release);
++        observer.disconnect();
++        node.classList.remove(marker);
++        editor?.classList.remove('tt-ios-stream-editor');
++        decoration?.classList.remove('tt-ios-stream-prior');
++    };
++}
++
++/**
++ * A long user turn can fill hundreds of screens. Let WebKit skip its offscreen
++ * paragraphs while the reply changes, retaining the actual laid-out heights.
++ * @param {number} messageId Assistant row receiving the stream.
++ * @returns {(() => void) | undefined}
++ */
++function skipOffscreenUserParagraphs(messageId) {
++    if (!chat[messageId - 1]?.is_user || document.hidden
++        || !CSS.supports('content-visibility', 'auto')
++        || !CSS.supports('contain-intrinsic-block-size', 'auto 100px')) return;
++
++    const body = chatSurface.getMessageElement(messageId - 1)?.querySelector('.mes_text');
++    if (!body || body.childElementCount < 80) return;
++    const paragraphs = Array.from(body.querySelectorAll(':scope > p'))
++        .filter(p => !p.matches('[style], [contenteditable], [tabindex]') &&
++            !p.querySelector(':not(br, q, em, strong, b, i), [style], [contenteditable], [tabindex]'));
++    if (paragraphs.length < 80) return;
++
++    // Read every height before changing styles so the loop does not force a layout per paragraph.
++    const heights = paragraphs.map(p => getComputedStyle(p).height);
++    if (!heights.every(h => h.endsWith('px') && parseFloat(h) > 0)) return;
++    paragraphs.forEach((p, index) => {
++        p.style.containIntrinsicBlockSize = 'auto ' + heights[index];
++        p.style.contentVisibility = 'auto';
++    });
++
++    return () => paragraphs.forEach((p, index) => {
++        if (p.style.contentVisibility === 'auto') p.style.removeProperty('content-visibility');
++        if (p.style.containIntrinsicBlockSize === 'auto ' + heights[index]) p.style.removeProperty('contain-intrinsic-block-size');
++        if (!p.style.length) p.removeAttribute('style');
++    });
++}
++
+ export function isStreamingEnabled() {
+     return (
+         (main_api == 'openai' &&
+@@ -4759,6 +4914,8 @@ class StreamingProcessor {
+         const isContinue = this.type == 'continue';
+         this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
+ 
++        let restoreParagraphs;
++        let restoreStreamingBody;
+         try {
+             const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
+             const sw = new Stopwatch(getStreamingRenderInterval({
+@@ -4791,6 +4948,12 @@ class StreamingProcessor {
+                 this.requestContext = state?.requestContext ?? null;
+                 this.promptCache = getPromptCacheUsage(state?.usage);
+                 await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
++                if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
++                    restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
++                    if (!this.isStopped && !this.abortController.signal.aborted) {
++                        restoreStreamingBody = hintStreamingBody(this.messageTextDom, this.sendTextarea);
++                    }
++                }
+                 sw.interval = getStreamingRenderInterval({
+                     configuredFps: streamingFps,
+                     hidden: document.hidden,
+@@ -4802,10 +4965,15 @@ class StreamingProcessor {
+         } catch (err) {
+             // in the case of a self-inflicted abort, we have already cleaned up
+             if (!this.isFinished) {
++                restoreStreamingBody?.();
++                restoreStreamingBody = undefined;
+                 console.error(err);
+                 await this.onErrorStreaming();
+             }
+             return this.result;
++        } finally {
++            restoreStreamingBody?.();
++            restoreParagraphs?.();
+         }
+ 
+         this.isFinished = true;
+diff --git a/src/scripts/extensions/agent-system/manifest.json b/src/scripts/extensions/agent-system/manifest.json
+index 77237b362bb3a16ee39789c97ce41ce5437c3915..c7d53cac1d16422022d958acde9f6753a716fc14 100644
+--- a/src/scripts/extensions/agent-system/manifest.json
++++ b/src/scripts/extensions/agent-system/manifest.json
+@@ -11,6 +11,6 @@
+     },
+     "author": "TauriTavern",
+     "version": "0.1.0",
+-    "description": "First-party Agent System panel for TauriTavern Agent profiles and skills.",
++    "description": "First-party Agent System panel for VeridisTavern Agent profiles and skills.",
+     "homePage": "https://github.com/Darkatse/TauriTavern"
+ }
+diff --git a/src/scripts/extensions/agent-system/style.css b/src/scripts/extensions/agent-system/style.css
+index 5e16d36ad39e0b81c3465b4c64acf36aec641fd2..f9e3b855af5e7b0430d454f660f9593367654e13 100644
+--- a/src/scripts/extensions/agent-system/style.css
++++ b/src/scripts/extensions/agent-system/style.css
+@@ -172,7 +172,7 @@
+     z-index: 2;
+     width: 14px;
+     height: 14px;
+-    filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 0%, transparent));
++    filter: drop-shadow(0 0 5px transparent);
+     transition: filter var(--ttas-transition), transform var(--ttas-transition);
+ }
+ 
+@@ -476,13 +476,14 @@ body:is([data-generating="true"], [data-swiping="true"]) .ttas-agent-send-toggle
+ }
+ 
+ .ttas-run-orb {
++    --ttas-orb-color: var(--ttas-run-panel-accent);
+     position: relative;
+     display: grid;
+     flex: none;
+     place-items: center;
+     width: 22px;
+     height: 22px;
+-    color: var(--ttas-run-panel-accent);
++    color: var(--ttas-orb-color);
+     border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
+     border-radius: 50%;
+     background:
+@@ -490,7 +491,7 @@ body:is([data-generating="true"], [data-swiping="true"]) .ttas-agent-send-toggle
+         color-mix(in srgb, var(--SmartThemeBlurTintColor) 72%, transparent);
+     box-shadow:
+         inset 0 0 0 1px color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent),
+-        0 0 14px color-mix(in srgb, currentColor 18%, transparent);
++        0 0 14px color-mix(in srgb, var(--ttas-orb-color) 18%, transparent);
+ }
+ 
+ .ttas-run-panel.is-running .ttas-run-orb::after {
+@@ -568,20 +569,20 @@ body:is([data-generating="true"], [data-swiping="true"]) .ttas-agent-send-toggle
+     height: 11px;
+     border: 0;
+     background: currentColor;
+-    box-shadow: 0 0 10px color-mix(in srgb, currentColor 24%, transparent);
++    box-shadow: 0 0 10px color-mix(in srgb, var(--ttas-orb-color) 24%, transparent);
+ }
+ 
+ .ttas-run-panel[data-ttas-status="failed"] .ttas-run-orb,
+ .ttas-run-panel[data-ttas-status="cancelled"] .ttas-run-orb {
+-    color: var(--ttas-run-tone-error);
++    --ttas-orb-color: var(--ttas-run-tone-error);
+ }
+ 
+ .ttas-run-panel[data-ttas-status="partial"] .ttas-run-orb {
+-    color: var(--ttas-run-tone-warn);
++    --ttas-orb-color: var(--ttas-run-tone-warn);
+ }
+ 
+ .ttas-run-panel[data-ttas-status="completed"] .ttas-run-orb {
+-    color: var(--ttas-run-tone-success);
++    --ttas-orb-color: var(--ttas-run-tone-success);
+ }
+ 
+ .ttas-run-panel.is-collapsed .ttas-run-orb::after,
+diff --git a/src/scripts/extensions/data-migration/index.js b/src/scripts/extensions/data-migration/index.js
+index aecc48bd0c98406a6a36b0beb5b0739536da3476..617f9b5862bba81cea5b8e7abf7cb4e9c3c60852 100644
+--- a/src/scripts/extensions/data-migration/index.js
++++ b/src/scripts/extensions/data-migration/index.js
+@@ -8,8 +8,8 @@ const MODULE_NAME = 'data-migration';
+ const JOB_POLL_INTERVAL_MS = 1200;
+ const TERMINAL_JOB_STATES = new Set(['completed', 'failed', 'cancelled']);
+ 
+-const SILLYTAVERN_MIGRATION_COPY_KEY = 'Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to TauriTavern.';
+-const TAURITAVERN_MIGRATION_COPY_KEY = 'Import a TauriTavern data zip archive from another device and migrate it to this TauriTavern.';
++const SILLYTAVERN_MIGRATION_COPY_KEY = 'Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to VeridisTavern.';
++const TAURITAVERN_MIGRATION_COPY_KEY = 'Import a VeridisTavern data zip archive from another device and migrate it to this VeridisTavern.';
+ 
+ const jobState = {
+     jobId: '',
+diff --git a/src/scripts/extensions/data-migration/settings.html b/src/scripts/extensions/data-migration/settings.html
+index 27c5bbebf9eee13cfb9db78f3755631acb9e23b4..ca452618d3bc9038a376acb4048949f831a76962 100644
+--- a/src/scripts/extensions/data-migration/settings.html
++++ b/src/scripts/extensions/data-migration/settings.html
+@@ -6,8 +6,8 @@
+         </div>
+         <div class="inline-drawer-content">
+             <small class="extensions_info"
+-                data-i18n="Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to TauriTavern.">
+-                Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to TauriTavern.
++                data-i18n="Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to VeridisTavern.">
++                Import a SillyTavern data archive (zip, tar, tar.gz, or tgz) and migrate it to VeridisTavern.
+             </small>
+             <small class="extensions_info" data-i18n="Imported user handles are normalized to default-user.">
+                 Imported user handles are normalized to default-user.
+diff --git a/src/scripts/extensions/shared.js b/src/scripts/extensions/shared.js
+index a5948719d38b37c658e711806a6026d69f04415f..9e6239f280f80da74aee04535a8b8ee4dd52e318 100644
+--- a/src/scripts/extensions/shared.js
++++ b/src/scripts/extensions/shared.js
+@@ -7,7 +7,7 @@ import { textgen_types, textgenerationwebui_settings } from '../textgen-settings
+ import { getTokenCountAsync } from '../tokenizers.js';
+ import { createThumbnail, isValidUrl } from '../utils.js';
+ 
+-export const NATIVE_CAPTION_UNAVAILABLE_MESSAGE = 'Image captioning is not implemented in the TauriTavern native backend.';
++export const NATIVE_CAPTION_UNAVAILABLE_MESSAGE = 'Image captioning is not implemented in the VeridisTavern native backend.';
+ 
+ async function getCaptionErrorMessage(response) {
+     const fallback = `Failed to caption image via Multimodal API. HTTP ${response.status}`;
+diff --git a/src/scripts/extensions/tauritavern-version/index.js b/src/scripts/extensions/tauritavern-version/index.js
+index 03e2b8d67ac401ba44b3e08433940b63fc330987..932b38f2fd3fde1c63d8e8d9f52890e46f60e1fe 100644
+--- a/src/scripts/extensions/tauritavern-version/index.js
++++ b/src/scripts/extensions/tauritavern-version/index.js
+@@ -14,7 +14,7 @@ import { stripCommandErrorPrefixes } from '../../util/command-error-utils.js';
+ import { isGitHubRateLimitMessage } from '../../util/github-rate-limit.js';
+ import { githubRateLimitStopper } from '../../util/github-rate-limit-stopper.js';
+ import { extractErrorText, toUserFacingErrorText } from '../../util/user-facing-error.js';
+-import { getActiveIosPolicyCapabilities } from '../../tauritavern/ios-policy.js';
++import { getActiveIosPolicyActivationReport, getActiveIosPolicyCapabilities } from '../../tauritavern/ios-policy.js';
+ 
+ const MODULE_NAME = 'tauritavern-version';
+ const LINKS = Object.freeze({
+@@ -72,7 +72,7 @@ function extractCompatVersion(agent) {
+ 
+ function getFallbackVersion() {
+     const normalized = String(displayVersion || '')
+-        .replace(/^TauriTavern\s*/i, '')
++        .replace(/^(?:VeridisTavern|TauriTavern)\s*/i, '')
+         .trim();
+ 
+     return normalized || UNKNOWN_VALUE;
+@@ -388,7 +388,7 @@ function buildStartupUpdatePopupContent(result) {
+     title.className = 'ttv-update-popup-title';
+     title.textContent = localizeTemplate(
+         'ttv_version.popup_title',
+-        'TauriTavern update available: ${0}',
++        'VeridisTavern update available: ${0}',
+         releaseLabel,
+     );
+     header.appendChild(title);
+@@ -397,7 +397,7 @@ function buildStartupUpdatePopupContent(result) {
+     meta.className = 'ttv-update-popup-meta';
+     meta.textContent = result.channel === 'canary'
+         ? localize('ttv_version.canary_channel', 'Canary channel')
+-        : `TauriTavern ${result.current_version}  \u2192  ${release.version}`;
++        : `VeridisTavern ${result.current_version}  \u2192  ${release.version}`;
+     header.appendChild(meta);
+ 
+     const note = document.createElement('p');
+@@ -480,9 +480,7 @@ async function runStartupUpdateCheck() {
+ }
+ 
+ eventSource.once(event_types.APP_READY, () => {
+-    const updateCaps = resolveIosUpdateCapabilities();
+-    if (updateCaps && updateCaps.startup_check === false) {
+-        console.debug('Startup update check skipped: disabled by iOS policy');
++    if (globalThis.__TAURITAVERN_HOST__?.platform === 'ios' || getActiveIosPolicyActivationReport()) {
+         return;
+     }
+ 
+@@ -628,6 +626,8 @@ jQuery(async () => {
+             throw new Error('[TauriTavern][iOSPolicy] ttv-telegram-link not found');
+         }
+         telegramLink.hidden = true;
++    } else if (globalThis.__TAURITAVERN_HOST__?.platform === 'ios' || getActiveIosPolicyActivationReport()) {
++        $('#tauritavern_check_update, #ttv-channel-row').remove();
+     } else {
+         $('#tauritavern_check_update').on('click', onCheckUpdateClick);
+     }
+diff --git a/src/scripts/extensions/tauritavern-version/manifest.json b/src/scripts/extensions/tauritavern-version/manifest.json
+index 47e0599e70454f5533650747c7ce661e5af756f4..f209ed843835b3277eb40ad64dae48e0c6da7a95 100644
+--- a/src/scripts/extensions/tauritavern-version/manifest.json
++++ b/src/scripts/extensions/tauritavern-version/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-    "display_name": "TauriTavern Version",
++    "display_name": "VeridisTavern Version",
+     "loading_order": 24,
+     "requires": [],
+     "optional": [],
+@@ -12,6 +12,6 @@
+     },
+     "author": "Darkatse",
+     "version": "1.0.0",
+-    "description": "Built-in information panel for TauriTavern metadata, repository, and update channels.",
++    "description": "Built-in information panel for VeridisTavern metadata, repository, and update channels.",
+     "homePage": "https://github.com/Darkatse/TauriTavern"
+ }
+diff --git a/src/scripts/extensions/tauritavern-version/settings.html b/src/scripts/extensions/tauritavern-version/settings.html
+index 28aa3ca0eb003c3944fb6b51fad444a0fb1f21c4..9543015f976dc69e713a91c817488bbbeb3a6d25 100644
+--- a/src/scripts/extensions/tauritavern-version/settings.html
++++ b/src/scripts/extensions/tauritavern-version/settings.html
+@@ -1,7 +1,7 @@
+ <div id="tauritavern_version_settings">
+     <div class="inline-drawer">
+         <div class="inline-drawer-toggle inline-drawer-header">
+-            <b data-i18n="ttv_version.panel_title">TauriTavern Version</b>
++            <b data-i18n="ttv_version.panel_title">VeridisTavern Version</b>
+             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+         </div>
+         <div class="inline-drawer-content">
+diff --git a/src/scripts/extensions/tts/system.js b/src/scripts/extensions/tts/system.js
+index 0125973def3af4e740119caf1ba8d10a7774e7e1..5d6dae7eeffa25c89e8abfe0026d6d49c813265d 100644
+--- a/src/scripts/extensions/tts/system.js
++++ b/src/scripts/extensions/tts/system.js
+@@ -1,3 +1,4 @@
++import { extension_settings } from '../../extensions.js';
+ import { isMobile } from '../../RossAscends-mods.js';
+ import { getPreviewString } from './index.js';
+ import { saveTtsProviderSettings } from './index.js';
+@@ -159,7 +160,9 @@ class SystemTtsProvider {
+             let hasEnabledVoice = false;
+ 
+             document.addEventListener('click', () => {
+-                if (hasEnabledVoice) {
++                // A silent utterance still loads iOS speech frameworks. Leave the first
++                // click available for the user to enable System TTS.
++                if (hasEnabledVoice || !extension_settings.tts.enabled || extension_settings.tts.currentProvider !== 'System') {
+                     return;
+                 }
+                 const utterance = new Utterance(' . ');
+diff --git a/src/scripts/extensions/vectors/index.js b/src/scripts/extensions/vectors/index.js
+index 7ddfb17faf9d4d688fbdf679f93eb1872e34dfea..fbfd83067117a4abb5938d0a48875c26b714a960 100644
+--- a/src/scripts/extensions/vectors/index.js
++++ b/src/scripts/extensions/vectors/index.js
+@@ -562,7 +562,7 @@ async function synchronizeChat(batchSize = 5) {
+                 case 'summary_failed':
+                     return 'Summarization failed after the configured number of retries.';
+                 case 'vector_endpoint_unavailable':
+-                    return 'Vector Storage is unavailable in this TauriTavern build.';
++                    return 'Vector Storage is unavailable in this VeridisTavern build.';
+                 default:
+                     return error?.message || 'Check server console for more details';
+             }
+diff --git a/src/scripts/openai.js b/src/scripts/openai.js
+index faba31ed612d17d3ca9c22991074f7ea0e9b2e0d..b0386dfbb89528b0cb15794f5697ef6db9b02ed7 100644
+--- a/src/scripts/openai.js
++++ b/src/scripts/openai.js
+@@ -28,6 +28,7 @@ import {
+     substituteParams,
+     system_message_types,
+     this_chid,
++    waitForGenerationIdle,
+ } from '../script.js';
+ import { getGroupNames, selected_group } from './group-chats.js';
+ import { extension_prompt_roles, extension_prompt_types } from './extension-prompts.js';
+@@ -1160,11 +1161,12 @@ function setupChatCompletionPromptManager(openAiSettings) {
+         return new Promise((resolve) => eventSource.once(event_types.SETTINGS_UPDATED, resolve));
+     };
+ 
+-    promptManager.tryGenerate = () => {
++    promptManager.tryGenerate = async () => {
++        // Generate enters the host lifecycle before the send button changes state.
++        // Avoid dispatching preview events while the real prompt is being assembled.
++        await waitForGenerationIdle();
+         if (characters[this_chid]) {
+             return Generate('normal', {}, true);
+-        } else {
+-            return Promise.resolve();
+         }
+     };
+ 
+diff --git a/src/scripts/secrets.js b/src/scripts/secrets.js
+index f914d29cf87ac12a55272bb4222193dec71732d8..7c58fa892a84097e8bb4873ae2d4a46adcccec10 100644
+--- a/src/scripts/secrets.js
++++ b/src/scripts/secrets.js
+@@ -321,7 +321,7 @@ async function viewSecrets() {
+     });
+ 
+     if (response.status == 403) {
+-        const hint = t`To view your API keys here, enable Allow Keys Exposure in TauriTavern Settings and restart the app.`;
++        const hint = t`To view your API keys here, enable Allow Keys Exposure in VeridisTavern Settings and restart the app.`;
+         await Popup.show.text(t`Forbidden`, hint);
+         return;
+     }
+@@ -645,7 +645,7 @@ async function openKeyManagerDialog(key) {
+             itemTemplate.find('button[data-action="copy-secret"]').on('click', async function () {
+                 const secretValue = await findSecret(key, secret.id);
+                 if (secretValue === null) {
+-                    const hint = t`The key exposure is disabled. Enable Allow Keys Exposure in TauriTavern Settings and restart the app.`;
++                    const hint = t`The key exposure is disabled. Enable Allow Keys Exposure in VeridisTavern Settings and restart the app.`;
+                     toastr.error(hint, t`Failed to copy secret value`);
+                     return;
+                 }
+diff --git a/src/scripts/slash-commands.js b/src/scripts/slash-commands.js
+index 45ff9f0a249559bb990f0a0f44eba23a8f1e7edb..24c9ea784c1f7caad23bcfa98424ede171549629 100644
+--- a/src/scripts/slash-commands.js
++++ b/src/scripts/slash-commands.js
+@@ -3708,7 +3708,7 @@ export function initDefaultSlashCommands() {
+         aliases: ['apilog'],
+         callback: async () => {
+             if (!window.__TAURITAVERN__?.api?.dev) {
+-                toastr.error(t`LLM API logs are only available in TauriTavern.`);
++                toastr.error(t`LLM API logs are only available in VeridisTavern.`);
+                 return '';
+             }
+ 
+@@ -3717,7 +3717,7 @@ export function initDefaultSlashCommands() {
+                 await openLlmApiLogsPanel();
+             }, (message) => toastr.error(t`Failed to open LLM API logs: ${message}`));
+         },
+-        helpString: t`Open the LLM API log viewer (TauriTavern only).`,
++        helpString: t`Open the LLM API log viewer (VeridisTavern only).`,
+     }));
+ 
+     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
+@@ -3725,7 +3725,7 @@ export function initDefaultSlashCommands() {
+         aliases: ['consolelog'],
+         callback: async () => {
+             if (!window.__TAURITAVERN__?.api?.dev) {
+-                toastr.error(t`Frontend logs are only available in TauriTavern.`);
++                toastr.error(t`Frontend logs are only available in VeridisTavern.`);
+                 return '';
+             }
+ 
+@@ -3734,14 +3734,14 @@ export function initDefaultSlashCommands() {
+                 await openFrontendLogsPanel();
+             }, (message) => toastr.error(t`Failed to open frontend logs: ${message}`));
+         },
+-        helpString: t`Open the frontend log viewer (TauriTavern only).`,
++        helpString: t`Open the frontend log viewer (VeridisTavern only).`,
+     }));
+ 
+     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
+         name: 'backendlog',
+         callback: async () => {
+             if (!window.__TAURITAVERN__?.api?.dev) {
+-                toastr.error(t`Backend logs are only available in TauriTavern.`);
++                toastr.error(t`Backend logs are only available in VeridisTavern.`);
+                 return '';
+             }
+ 
+@@ -3750,7 +3750,7 @@ export function initDefaultSlashCommands() {
+                 await openBackendLogsPanel();
+             }, (message) => toastr.error(t`Failed to open backend logs: ${message}`));
+         },
+-        helpString: t`Open the backend log viewer (TauriTavern only).`,
++        helpString: t`Open the backend log viewer (VeridisTavern only).`,
+     }));
+ 
+     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
+@@ -3767,7 +3767,7 @@ export function initDefaultSlashCommands() {
+                 await openSyncPopup();
+             }, (message) => toastr.error(t`Failed to open LAN Sync panel: ${message}`));
+         },
+-        helpString: t`Open the LAN Sync panel (TauriTavern only).`,
++        helpString: t`Open the LAN Sync panel (VeridisTavern only).`,
+     }));
+ 
+ 
+diff --git a/src/scripts/tauri/setting/extension-menu-shortcuts.js b/src/scripts/tauri/setting/extension-menu-shortcuts.js
+index 9e75c0e7fae93ebcd40d590bafc3a7872dae375f..8239f7670b38602462f5ffcc2991c780df23b720 100644
+--- a/src/scripts/tauri/setting/extension-menu-shortcuts.js
++++ b/src/scripts/tauri/setting/extension-menu-shortcuts.js
+@@ -150,7 +150,7 @@ export async function openExtensionMenuShortcutsManager() {
+     title.className = 'margin0';
+     title.textContent = translate('Quick Access Menu');
+     const hint = document.createElement('small');
+-    hint.textContent = translate('Choose which TauriTavern tools appear in the wand menu beside the message box.');
++    hint.textContent = translate('Choose which VeridisTavern tools appear in the wand menu beside the message box.');
+     content.append(title, hint);
+ 
+     const popup = createTauriTavernPanelPopup(content, POPUP_TYPE.CONFIRM, '', {
+diff --git a/src/scripts/tauri/setting/setting-panel/settings-popup.js b/src/scripts/tauri/setting/setting-panel/settings-popup.js
+index f7438b55065204bc754aa3210ab0b36ee0a7d02e..d4137c23eb953af2c14d96ab7b1682d8aaa73614 100644
+--- a/src/scripts/tauri/setting/setting-panel/settings-popup.js
++++ b/src/scripts/tauri/setting/setting-panel/settings-popup.js
+@@ -67,7 +67,7 @@ const HELP_TOPICS = {
+         lines: [
+             'zstd compression applies to all chat backups.',
+             'When this setting changes, existing backups are converted in the background.',
+-            'TauriTavern can read zstd backups directly. SillyTavern does not support this backup format.',
++            'VeridisTavern can read zstd backups directly. SillyTavern does not support this backup format.',
+         ],
+     },
+     backupsPerCharacterOrGroup: {
+@@ -451,7 +451,7 @@ export async function openTauriTavernSettingsPopup() {
+ 
+     try {
+         const popup = createTauriTavernPanelPopup(mount, POPUP_TYPE.CONFIRM, '', {
+-            label: translate('TauriTavern Settings'),
++            label: translate('VeridisTavern Settings'),
+             okButton: translate('Save'),
+             cancelButton: translate('Close'),
+             allowVerticalScrolling: true,
+diff --git a/src/scripts/tauri/setting/setting-panel/sync-job-events.js b/src/scripts/tauri/setting/setting-panel/sync-job-events.js
+index eb3db6eba6af643e491947877d75bb36b05ce57f..68ddacfc27bc3d73b17ac7ddab3e72e24da1d1aa 100644
+--- a/src/scripts/tauri/setting/setting-panel/sync-job-events.js
++++ b/src/scripts/tauri/setting/setting-panel/sync-job-events.js
+@@ -37,6 +37,6 @@ function syncJobOrigin(payload) {
+ 
+ function syncJobProgressTitle(payload) {
+     return payload?.job?.endpoint?.type === 'remote_server'
+-        ? 'TT-Sync progress'
++        ? 'VT-Sync progress'
+         : 'LAN Sync progress';
+ }
+diff --git a/src/scripts/tauri/setting/setting-panel/sync-listeners.js b/src/scripts/tauri/setting/setting-panel/sync-listeners.js
+index e6d2bdf0216be536f9833468ed7ecd5c21ae1e27..e6701721af951f3d29adb0e134903716de828623 100644
+--- a/src/scripts/tauri/setting/setting-panel/sync-listeners.js
++++ b/src/scripts/tauri/setting/setting-panel/sync-listeners.js
+@@ -138,7 +138,7 @@ async function showTtSyncCompleted(payload) {
+     const direction = payload.direction === 'Push' ? translate('Push') : translate('Pull');
+ 
+     const message = [
+-        t`TT-Sync ${direction} completed.`,
++        t`VT-Sync ${direction} completed.`,
+         t`Files: ${files}`,
+         typeof deleted === 'number' && deleted > 0 ? t`Deleted: ${deleted}` : null,
+         t`Bytes: ${formatBytes(bytes)}`,
+diff --git a/src/scripts/tauri/setting/setting-panel/sync-popup.js b/src/scripts/tauri/setting/setting-panel/sync-popup.js
+index 535f942950999d60c4ebc6a4ffe97ebd9646b31a..0c65bf9502b4b60430885f22a22821cc9c4a3de1 100644
+--- a/src/scripts/tauri/setting/setting-panel/sync-popup.js
++++ b/src/scripts/tauri/setting/setting-panel/sync-popup.js
+@@ -112,7 +112,7 @@ function normalizeStatus(status) {
+ 
+     return {
+         running: Boolean(status?.running),
+-        deviceName: String(status?.device_name || 'TauriTavern'),
++        deviceName: String(status?.device_name || 'VeridisTavern'),
+         address: String(status?.address || ''),
+         availableAddresses: Array.isArray(status?.available_addresses)
+             ? status.available_addresses
+diff --git a/src/scripts/tauri/startup/safe-mode.js b/src/scripts/tauri/startup/safe-mode.js
+index dbd3c08ce0005aaf1a225413f8b725c73184b573..b0a60471632ac2f54353df1c6dc1839a6d7a7084 100644
+--- a/src/scripts/tauri/startup/safe-mode.js
++++ b/src/scripts/tauri/startup/safe-mode.js
+@@ -47,8 +47,8 @@ export async function requestSafeMode(dialog, content) {
+         return;
+     }
+     dialog.show({
+-        title: t`Reopen TauriTavern`,
+-        description: t`Fully quit TauriTavern and open it again. It will start in safe mode automatically.`,
++        title: t`Reopen VeridisTavern`,
++        description: t`Fully quit VeridisTavern and open it again. It will start in safe mode automatically.`,
+         actions: [],
+     });
+ }
+@@ -63,7 +63,7 @@ function offer(dialog) {
+         const content = {
+             title: t`Start in safe mode?`,
+             description: [
+-                t`TauriTavern doesn't seem to be starting properly.`,
++                t`VeridisTavern doesn't seem to be starting properly.`,
+                 t`Safe mode turns off third-party extensions and restores default settings. Your previous settings are backed up, and characters and chats are not affected.`,
+             ].join('\n\n'),
+             actions: [
+diff --git a/src/scripts/tauri/startup/startup-status-overlay.js b/src/scripts/tauri/startup/startup-status-overlay.js
+index 5733d2b82ec34328db3ca783bfb0d92577146142..97e660b73646b09cc9e20e836cb8a913eacdae76 100644
+--- a/src/scripts/tauri/startup/startup-status-overlay.js
++++ b/src/scripts/tauri/startup/startup-status-overlay.js
+@@ -57,10 +57,10 @@ export function showStartupFailure(error) {
+ 
+     const dialog = openStartupDialog(FAILURE_ID);
+     const content = {
+-        title: t`TauriTavern could not start`,
++        title: t`VeridisTavern could not start`,
+         description: [
+             t`Try reloading first. If it still won't start, enter safe mode, or copy the details below to report the problem.`,
+-            t`If next time even this message doesn't appear, fully quit and reopen TauriTavern 5 times within 3 minutes to enter safe mode.`,
++            t`If next time even this message doesn't appear, fully quit and reopen VeridisTavern 5 times within 3 minutes to enter safe mode.`,
+         ].join('\n\n'),
+         details,
+         actions: [
+diff --git a/src/scripts/user.js b/src/scripts/user.js
+index 6da18a44d390d03bebc340f756e79b0440fbdeb4..8f4e624b8fe5dd1ad60a1ab96505b401072fd480 100644
+--- a/src/scripts/user.js
++++ b/src/scripts/user.js
+@@ -269,7 +269,7 @@ function showNativeBackupResult(payload) {
+ }
+ 
+ function showBackupSecretsWarning() {
+-    toastr.warning('The backup will not include secrets because Allow Keys Exposure is disabled in TauriTavern Settings.', 'Secrets Not Included');
++    toastr.warning('The backup will not include secrets because Allow Keys Exposure is disabled in VeridisTavern Settings.', 'Secrets Not Included');
+ }
+ 
+ async function backupUserData(handle, callback) {
+diff --git a/src/scripts/util/showdown-patch.js b/src/scripts/util/showdown-patch.js
+index d11ce57233475ed5c418a366cccdd85b65135017..3acb3abb6ddb8fee7f5ff9742e40c25ac3ed61d3 100644
+--- a/src/scripts/util/showdown-patch.js
++++ b/src/scripts/util/showdown-patch.js
+@@ -1,3 +1,32 @@
++/**
++ * Map the marker positions without reading any span. A before listener can
++ * supply the values dynamically, in which case the order of reads matters.
++ * @param {string} text
++ * @param {number} length
++ * @returns {{parts: string[], slots: Uint32Array} | null}
++ */
++function indexHtmlSpans(text, length) {
++    if (typeof text !== 'string' || !Number.isInteger(length) || length < 2 || length * 4 > text.length) return null;
++    const slots = new Uint32Array(length);
++    const parts = [];
++    let cursor = 0;
++    for (let count = 0; count < length; count++) {
++        const start = text.indexOf('\u00a8C', cursor);
++        if (start < 0) return null;
++        const end = text.indexOf('C', start + 2);
++        if (end < 0) return null;
++        const key = text.slice(start + 2, end);
++        const id = Number(key);
++        if (!Number.isInteger(id) || id < 0 || id >= length || String(id) !== key || slots[id]) return null;
++        parts.push(text.slice(cursor, start), text.slice(start, end + 1));
++        slots[id] = parts.length - 1;
++        cursor = end + 1;
++    }
++    if (text.indexOf('\u00a8C', cursor) !== -1) return null;
++    parts.push(text.slice(cursor));
++    return { parts, slots };
++}
++
+ /**
+  * Patches showdown to unrestrictedly unhash HTML spans.
+  * @param {import('showdown')} showdown The showdown object to patch
+@@ -7,11 +36,28 @@ export function addShowdownPatch(showdown) {
+         'use strict';
+         text = globals.converter._dispatch('unhashHTMLSpans.before', text, options, globals);
+ 
+-        for (var i = 0; i < globals.gHtmlSpans.length; ++i) {
++        let batch = null;
++        let length = globals.gHtmlSpans.length;
++        if (globalThis.__TAURITAVERN_HOST__?.platform === 'ios' && !CSS.supports('content-visibility', 'auto')) {
++            batch = indexHtmlSpans(text, length);
++        }
++        for (var i = 0; i < length; ++i, length = globals.gHtmlSpans.length) {
+             var repText = globals.gHtmlSpans[i],
+                 // limiter to prevent infinite loop (assume 10 as limit for recurse)
+                 limit = 0;
+ 
++            if (batch) {
++                // Independent tags cannot form a new marker across a join.
++                if (i < batch.slots.length && typeof repText === 'string' && repText.startsWith('<') &&
++                    repText.endsWith('>') && !repText.includes('\u00a8C') && !repText.includes('$')) {
++                    batch.parts[batch.slots[i]] = repText;
++                    continue;
++                }
++                // Resume at this tag, keeping previous reads and pending markers.
++                text = batch.parts.join('');
++                batch = null;
++            }
++
+             while (/¨C(\d+)C/.test(repText)) {
+                 var num = RegExp.$1;
+                 repText = repText.replace('¨C' + num + 'C', globals.gHtmlSpans[num]);
+@@ -24,6 +70,7 @@ export function addShowdownPatch(showdown) {
+             text = text.replace('¨C' + i + 'C', repText);
+         }
+ 
++        if (batch) text = batch.parts.join('');
+         text = globals.converter._dispatch('unhashHTMLSpans.after', text, options, globals);
+         return text;
+     });
+diff --git a/src/style.css b/src/style.css
+index fd4343849c1910f18bf94458c154b189aa9b6fd6..421743a04cf10943f19b6d8cac406fcd7eddf000 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -1052,81 +1052,61 @@ body .panelControlBar {
+ }
+ 
+ 
+-#form_sheld.isExecutingCommandsFromChatInput {
+-
+-    #send_but,
+-    #mes_continue {
+-        visibility: hidden;
+-        width: 0;
+-        height: 0;
+-        opacity: 0;
+-    }
+-
+-    #rightSendForm>div:not(.mes_send).stscript_btn {
+-
+-        &.stscript_pause,
+-        &.stscript_stop {
+-            display: flex;
+-        }
+-    }
+-
+-    &.script_paused {
+-        #rightSendForm>div:not(.mes_send).stscript_btn {
+-            &.stscript_pause {
+-                display: none;
+-            }
++/* iOS 16.4 needs flat selectors. The generic flex rule otherwise wins while idle. */
++#form_sheld.isExecutingCommandsFromChatInput #send_but,
++#form_sheld.isExecutingCommandsFromChatInput #mes_continue {
++    visibility: hidden;
++    width: 0;
++    height: 0;
++    opacity: 0;
++}
+ 
+-            &.stscript_continue {
+-                display: flex;
+-            }
+-        }
+-    }
++#form_sheld.isExecutingCommandsFromChatInput #rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause,
++#form_sheld.isExecutingCommandsFromChatInput #rightSendForm>div:not(.mes_send).stscript_btn.stscript_stop {
++    display: flex;
+ }
+ 
+-@supports not selector(&) {
+-    .stscript_btn {
+-        display: none;
+-    }
++#form_sheld.isExecutingCommandsFromChatInput.script_paused #rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause {
++    display: none;
+ }
+ 
+-#rightSendForm>div:not(.mes_send) {
+-    &.stscript_btn {
+-        padding-right: 2px;
+-        place-self: center;
+-        cursor: pointer;
+-        transition: var(--animation-duration-2x);
+-        opacity: 1;
+-        display: none;
++#form_sheld.isExecutingCommandsFromChatInput.script_paused #rightSendForm>div:not(.mes_send).stscript_btn.stscript_continue {
++    display: flex;
++}
+ 
+-        &.stscript_pause>.fa-solid {
+-            background-color: rgb(146, 190, 252);
+-        }
++#rightSendForm>div:not(.mes_send).stscript_btn {
++    padding-right: 2px;
++    place-self: center;
++    cursor: pointer;
++    transition: var(--animation-duration-2x);
++    opacity: 1;
++    display: none;
++}
+ 
+-        &.stscript_continue>.fa-solid {
+-            background-color: rgb(146, 190, 252);
+-        }
++#rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause>.fa-solid,
++#rightSendForm>div:not(.mes_send).stscript_btn.stscript_continue>.fa-solid {
++    background-color: rgb(146, 190, 252);
++}
+ 
+-        &.stscript_stop>.fa-solid {
+-            background-color: rgb(215, 136, 114);
+-        }
++#rightSendForm>div:not(.mes_send).stscript_btn.stscript_stop>.fa-solid {
++    background-color: rgb(215, 136, 114);
++}
+ 
+-        >.fa-solid {
+-            --toastInfoColor: #2F96B4;
+-            --progColor: rgba(0, 128, 0, 0.839);
+-            border-radius: 35%;
+-            border: 0 solid var(--progColor);
+-            aspect-ratio: 1 / 1;
+-            display: flex;
+-            color: rgb(24 24 24);
+-            font-size: 0.5em;
+-            height: var(--bottomFormIconSize);
+-            justify-content: center;
+-            align-items: center;
+-            box-shadow:
+-                0 0 0 var(--progColor),
+-                0 0 0 var(--progColor);
+-        }
+-    }
++#rightSendForm>div:not(.mes_send).stscript_btn>.fa-solid {
++    --toastInfoColor: #2F96B4;
++    --progColor: rgba(0, 128, 0, 0.839);
++    border-radius: 35%;
++    border: 0 solid var(--progColor);
++    aspect-ratio: 1 / 1;
++    display: flex;
++    color: rgb(24 24 24);
++    font-size: 0.5em;
++    height: var(--bottomFormIconSize);
++    justify-content: center;
++    align-items: center;
++    box-shadow:
++        0 0 0 var(--progColor),
++        0 0 0 var(--progColor);
+ }
+ 
+ #options_button {
+@@ -1642,6 +1622,13 @@ body.hideAllSwipeButtons :is(.swipe_left, .swipe_right),
+     padding-right: var(--mes-right-spacing);
+ }
+ 
++/* Restore the WebKit hints as soon as the ordinary iOS reply stops streaming. */
++#chat > .mes[is_user="true"] .mes_block.tt-ios-stream-prior::before,
++#send_textarea.tt-ios-stream-editor,
++.mes_text.tt-ios-stream-body {
++    will-change: opacity;
++}
++
+ .mes_text hr {
+     opacity: 0.4;
+ }
 diff --git a/src/tauri-bridge.js b/src/tauri-bridge.js
 index c26846b862547a72f192d20c5bcefa20f9297d40..4cc03d6bb2b3e5040e3d3c2dcc0287c9888b485e 100644
 --- a/src/tauri-bridge.js
@@ -1512,6 +3328,35 @@ index d96ca80b5ee963868b47d9581edb053a4cf9e6ee..abfe6516c1462978615970bf48945a8c
   *   | 'upload_avatar'
   *   | 'upload_background'
   *   | 'upload_background_from_path'
+diff --git a/src/tauri/main/routes/caption-routes.js b/src/tauri/main/routes/caption-routes.js
+index a5164bf8a0fe0e1898cf2e62cc816b1f5e3f82dc..00460cd45266a19faac7bc4665b46859ca659c22 100644
+--- a/src/tauri/main/routes/caption-routes.js
++++ b/src/tauri/main/routes/caption-routes.js
+@@ -2,7 +2,7 @@ import { createAbortError } from '../kernel/abort-error.js';
+ import { buildLegacyErrorPayload } from '../services/ai/ai-error-presenter.js';
+ import { isRequestCancelled } from '../services/ai/generation-sessions.js';
+ 
+-const CAPTION_UNAVAILABLE_MESSAGE = 'Image captioning is not implemented in the TauriTavern native backend.';
++const CAPTION_UNAVAILABLE_MESSAGE = 'Image captioning is not implemented in the VeridisTavern native backend.';
+ const UNAVAILABLE_CAPTION_ROUTES = Object.freeze([
+     '/api/extra/caption',
+     '/api/horde/caption-image',
+diff --git a/src/tauri/main/services/ai/generation-notifications.js b/src/tauri/main/services/ai/generation-notifications.js
+index 3aa1e7b63d5afed1b6d681043ed77f338a967b4c..e153cd4d4641062d378c9b3bb01872c0f44b7831 100644
+--- a/src/tauri/main/services/ai/generation-notifications.js
++++ b/src/tauri/main/services/ai/generation-notifications.js
+@@ -11,9 +11,9 @@ const i18nNotificationKeys = Object.freeze({
+ });
+ const i18nNotificationFallbacks = Object.freeze({
+     successTitle: 'AI reply is ready',
+-    successBody: 'Tap to return to TauriTavern',
++    successBody: 'Tap to return to VeridisTavern',
+     failureTitle: 'AI reply failed',
+-    failureBody: 'Generation failed. Tap to return to TauriTavern',
++    failureBody: 'Generation failed. Tap to return to VeridisTavern',
+ });
+ 
+ /** @returns {boolean} */
 diff --git a/src/tauri/web-host/commands/write.js b/src/tauri/web-host/commands/write.js
 index d269ff7625ce6f5f5b1dd5a204919eeac450394c..96b7ef63109c2fa1542e050b63715a205c1f1847 100644
 --- a/src/tauri/web-host/commands/write.js
@@ -1572,960 +3417,3 @@ index ceab111aefd84be5f0ccd14f23ce67f42089576b..1feec54d3ed51d3ca1ed150d8a4c86ea
  test('saving during current-chat deletion preserves the replacement and original character ownership', async () => {
      await reset('character');
      await openExplicit('target-chat');
-diff --git a/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs b/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs
---- a/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs
-+++ b/src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs
-@@ -193,12 +193,22 @@
-     Ok(normalize_notification_permission_state(current_state))
- }
- 
--#[tauri::command(async)]
--pub fn get_notification_permission_state(
-+#[tauri::command]
-+pub async fn get_notification_permission_state(
-     app: tauri::AppHandle,
- ) -> Result<NotificationPermissionStateDto, CommandError> {
-     log_command("get_notification_permission_state");
--    get_notification_permission_state_inner(&app)
-+    // The iOS notification plugin blocks its caller until the system replies.
-+    #[cfg(target_os = "ios")]
-+    let result = tauri::async_runtime::spawn_blocking(move || {
-+        get_notification_permission_state_inner(&app)
-+    })
-+    .await
-+    .map_err(|error| CommandError::InternalServerError(error.to_string()))?;
-+
-+    #[cfg(not(target_os = "ios"))]
-+    let result = get_notification_permission_state_inner(&app);
-+    result
- }
- 
- #[tauri::command(async)]
-diff --git a/src/scripts/extensions/agent-system/style.css b/src/scripts/extensions/agent-system/style.css
---- a/src/scripts/extensions/agent-system/style.css
-+++ b/src/scripts/extensions/agent-system/style.css
-@@ -172,7 +172,7 @@
-     z-index: 2;
-     width: 14px;
-     height: 14px;
--    filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 0%, transparent));
-+    filter: drop-shadow(0 0 5px transparent);
-     transition: filter var(--ttas-transition), transform var(--ttas-transition);
- }
- 
-diff --git a/src/script.js b/src/script.js
---- a/src/script.js
-+++ b/src/script.js
-@@ -4398,6 +4398,39 @@
-     return splitExamples;
- }
- 
-+/**
-+ * A long user turn can fill hundreds of screens. Let WebKit skip its offscreen
-+ * paragraphs while the reply changes, retaining the actual laid-out heights.
-+ * @param {number} messageId Assistant row receiving the stream.
-+ * @returns {(() => void) | undefined}
-+ */
-+function skipOffscreenUserParagraphs(messageId) {
-+    if (!chat[messageId - 1]?.is_user || document.hidden
-+        || !CSS.supports('content-visibility', 'auto')
-+        || !CSS.supports('contain-intrinsic-block-size', 'auto 100px')) return;
-+
-+    const body = chatSurface.getMessageElement(messageId - 1)?.querySelector('.mes_text');
-+    if (!body || body.childElementCount < 80) return;
-+    const paragraphs = Array.from(body.querySelectorAll(':scope > p'))
-+        .filter(p => !p.matches('[style], [contenteditable], [tabindex]') &&
-+            !p.querySelector(':not(br, q, em, strong, b, i), [style], [contenteditable], [tabindex]'));
-+    if (paragraphs.length < 80) return;
-+
-+    // Read every height before changing styles so the loop does not force a layout per paragraph.
-+    const heights = paragraphs.map(p => getComputedStyle(p).height);
-+    if (!heights.every(h => h.endsWith('px') && parseFloat(h) > 0)) return;
-+    paragraphs.forEach((p, index) => {
-+        p.style.containIntrinsicBlockSize = 'auto ' + heights[index];
-+        p.style.contentVisibility = 'auto';
-+    });
-+
-+    return () => paragraphs.forEach((p, index) => {
-+        if (p.style.contentVisibility === 'auto') p.style.removeProperty('content-visibility');
-+        if (p.style.containIntrinsicBlockSize === 'auto ' + heights[index]) p.style.removeProperty('contain-intrinsic-block-size');
-+        if (!p.style.length) p.removeAttribute('style');
-+    });
-+}
-+
- export function isStreamingEnabled() {
-     return (
-         (main_api == 'openai' &&
-@@ -4769,6 +4802,7 @@
-         const isContinue = this.type == 'continue';
-         this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
- 
-+        let restoreParagraphs;
-         try {
-             const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
-             const sw = new Stopwatch(getStreamingRenderInterval({
-@@ -4801,6 +4835,9 @@
-                 this.requestContext = state?.requestContext ?? null;
-                 this.promptCache = getPromptCacheUsage(state?.usage);
-                 await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
-+                if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
-+                    restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
-+                }
-                 sw.interval = getStreamingRenderInterval({
-                     configuredFps: streamingFps,
-                     hidden: document.hidden,
-@@ -4816,6 +4853,8 @@
-                 await this.onErrorStreaming();
-             }
-             return this.result;
-+        } finally {
-+            restoreParagraphs?.();
-         }
- 
-         this.isFinished = true;
-diff --git a/src/scripts/extensions/agent-system/style.css b/src/scripts/extensions/agent-system/style.css
---- a/src/scripts/extensions/agent-system/style.css
-+++ b/src/scripts/extensions/agent-system/style.css
-@@ -476,13 +476,14 @@
- }
- 
- .ttas-run-orb {
-+    --ttas-orb-color: var(--ttas-run-panel-accent);
-     position: relative;
-     display: grid;
-     flex: none;
-     place-items: center;
-     width: 22px;
-     height: 22px;
--    color: var(--ttas-run-panel-accent);
-+    color: var(--ttas-orb-color);
-     border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
-     border-radius: 50%;
-     background:
-@@ -490,7 +491,7 @@
-         color-mix(in srgb, var(--SmartThemeBlurTintColor) 72%, transparent);
-     box-shadow:
-         inset 0 0 0 1px color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent),
--        0 0 14px color-mix(in srgb, currentColor 18%, transparent);
-+        0 0 14px color-mix(in srgb, var(--ttas-orb-color) 18%, transparent);
- }
- 
- .ttas-run-panel.is-running .ttas-run-orb::after {
-@@ -568,20 +569,20 @@
-     height: 11px;
-     border: 0;
-     background: currentColor;
--    box-shadow: 0 0 10px color-mix(in srgb, currentColor 24%, transparent);
-+    box-shadow: 0 0 10px color-mix(in srgb, var(--ttas-orb-color) 24%, transparent);
- }
- 
- .ttas-run-panel[data-ttas-status="failed"] .ttas-run-orb,
- .ttas-run-panel[data-ttas-status="cancelled"] .ttas-run-orb {
--    color: var(--ttas-run-tone-error);
-+    --ttas-orb-color: var(--ttas-run-tone-error);
- }
- 
- .ttas-run-panel[data-ttas-status="partial"] .ttas-run-orb {
--    color: var(--ttas-run-tone-warn);
-+    --ttas-orb-color: var(--ttas-run-tone-warn);
- }
- 
- .ttas-run-panel[data-ttas-status="completed"] .ttas-run-orb {
--    color: var(--ttas-run-tone-success);
-+    --ttas-orb-color: var(--ttas-run-tone-success);
- }
- 
- .ttas-run-panel.is-collapsed .ttas-run-orb::after,
-diff --git a/src/scripts/extensions/tts/system.js b/src/scripts/extensions/tts/system.js
---- a/src/scripts/extensions/tts/system.js
-+++ b/src/scripts/extensions/tts/system.js
-@@ -1,3 +1,4 @@
-+import { extension_settings } from '../../extensions.js';
- import { isMobile } from '../../RossAscends-mods.js';
- import { getPreviewString } from './index.js';
- import { saveTtsProviderSettings } from './index.js';
-@@ -159,7 +160,9 @@
-             let hasEnabledVoice = false;
- 
-             document.addEventListener('click', () => {
--                if (hasEnabledVoice) {
-+                // A silent utterance still loads iOS speech frameworks. Leave the first
-+                // click available for the user to enable System TTS.
-+                if (hasEnabledVoice || !extension_settings.tts.enabled || extension_settings.tts.currentProvider !== 'System') {
-                     return;
-                 }
-                 const utterance = new Utterance(' . ');
-diff --git a/src/scripts/openai.js b/src/scripts/openai.js
---- a/src/scripts/openai.js
-+++ b/src/scripts/openai.js
-@@ -28,6 +28,7 @@
-     substituteParams,
-     system_message_types,
-     this_chid,
-+    waitForGenerationIdle,
- } from '../script.js';
- import { getGroupNames, selected_group } from './group-chats.js';
- import { extension_prompt_roles, extension_prompt_types } from './extension-prompts.js';
-@@ -1160,11 +1161,12 @@
-         return new Promise((resolve) => eventSource.once(event_types.SETTINGS_UPDATED, resolve));
-     };
- 
--    promptManager.tryGenerate = () => {
-+    promptManager.tryGenerate = async () => {
-+        // Generate enters the host lifecycle before the send button changes state.
-+        // Avoid dispatching preview events while the real prompt is being assembled.
-+        await waitForGenerationIdle();
-         if (characters[this_chid]) {
-             return Generate('normal', {}, true);
--        } else {
--            return Promise.resolve();
-         }
-     };
- 
-diff --git a/src/script.js b/src/script.js
---- a/src/script.js
-+++ b/src/script.js
-@@ -1522,6 +1522,23 @@
-     return normalizeChatFileName(latest.file_name);
- }
- 
-+// JS-Slash-Runner normally retires character frames on CHAT_CHANGED. That event
-+// runs after the next chat is populated, so the outgoing card could still write
-+// into the new chat during its initial render.
-+function retireOutgoingCharacterScripts(nextAvatar) {
-+    const current = characters[this_chid];
-+    if (hostPlatform() !== 'ios' || !current || current.avatar === nextAvatar) return;
-+    const trees = globalThis.TavernHelper?.getScriptTrees?.({ type: 'character' });
-+    if (!Array.isArray(trees)) return;
-+
-+    for (const item of trees) {
-+        for (const script of item.type === 'folder' ? item.scripts : [item]) {
-+            const frame = document.getElementById(`TH-script--${script.name}--${script.id}`);
-+            if (frame instanceof HTMLIFrameElement) frame.remove();
-+        }
-+    }
-+}
-+
- /**
-  * Switches the currently selected character to the one with the given ID. (character index, not the character key!)
-  *
-@@ -1552,6 +1569,7 @@
-         if (!is_send_press) {
-             const chatFiles = chatFile === undefined ? await listPersistedCharacterChats(avatar, { simple: true }) : [];
-             const allowNewChat = chatFile === undefined && chatFiles.length === 0;
-+            retireOutgoingCharacterScripts(avatar);
-             setCharacterId(undefined);
-             setCharacterName('');
-             resetSelectedGroup();
-diff --git a/src/script.js b/src/script.js
---- a/src/script.js
-+++ b/src/script.js
-@@ -4416,6 +4416,24 @@
-     return splitExamples;
- }
- 
-+/** @param {HTMLElement | null} node */
-+function hintStreamingBody(node) {
-+    if (!node) return;
-+    // iOS 16 can keep a stale :has(iframe) style after a card mounts.
-+    const marker = 'tt-ios-stream-body';
-+    const sync = () => {
-+        const interactive = node.hasAttribute('contenteditable') || node.querySelector('iframe, dialog, [contenteditable]');
-+        node.classList.toggle(marker, !interactive);
-+    };
-+    const observer = new MutationObserver(sync);
-+    sync();
-+    observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
-+    return () => {
-+        observer.disconnect();
-+        node.classList.remove(marker);
-+    };
-+}
-+
- /**
-  * A long user turn can fill hundreds of screens. Let WebKit skip its offscreen
-  * paragraphs while the reply changes, retaining the actual laid-out heights.
-@@ -4821,6 +4839,7 @@
-         this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue, main_api);
- 
-         let restoreParagraphs;
-+        let restoreStreamingBody;
-         try {
-             const streamingFps = normalizeStreamingFps(power_user.streaming_fps);
-             const sw = new Stopwatch(getStreamingRenderInterval({
-@@ -4855,6 +4874,9 @@
-                 await eventSource.emit(event_types.STREAM_TOKEN_RECEIVED, text);
-                 if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
-                     restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
-+                    if (!this.isStopped && !this.abortController.signal.aborted) {
-+                        restoreStreamingBody = hintStreamingBody(this.messageTextDom);
-+                    }
-                 }
-                 sw.interval = getStreamingRenderInterval({
-                     configuredFps: streamingFps,
-@@ -4867,11 +4889,14 @@
-         } catch (err) {
-             // in the case of a self-inflicted abort, we have already cleaned up
-             if (!this.isFinished) {
-+                restoreStreamingBody?.();
-+                restoreStreamingBody = undefined;
-                 console.error(err);
-                 await this.onErrorStreaming();
-             }
-             return this.result;
-         } finally {
-+            restoreStreamingBody?.();
-             restoreParagraphs?.();
-         }
- 
-diff --git a/src/style.css b/src/style.css
---- a/src/style.css
-+++ b/src/style.css
-@@ -1640,6 +1640,11 @@
-     padding-top: 5px;
-     padding-bottom: 5px;
-     padding-right: var(--mes-right-spacing);
-+}
-+
-+/* Limit WebKit's compositing hint to the current iOS reply during streaming. */
-+.mes_text.tt-ios-stream-body {
-+    will-change: opacity;
- }
- 
- .mes_text hr {
-diff --git a/src/script.js b/src/script.js
---- a/src/script.js
-+++ b/src/script.js
-@@ -4416,8 +4416,11 @@
-     return splitExamples;
- }
- 
--/** @param {HTMLElement | null} node */
--function hintStreamingBody(node) {
-+/**
-+ * @param {HTMLElement | null} node
-+ * @param {HTMLTextAreaElement | null} editor
-+ */
-+function hintStreamingBody(node, editor) {
-     if (!node) return;
-     // iOS 16 can keep a stale :has(iframe) style after a card mounts.
-     const marker = 'tt-ios-stream-body';
-@@ -4428,9 +4431,11 @@
-     const observer = new MutationObserver(sync);
-     sync();
-     observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
-+    editor?.classList.add('tt-ios-stream-editor');
-     return () => {
-         observer.disconnect();
-         node.classList.remove(marker);
-+        editor?.classList.remove('tt-ios-stream-editor');
-     };
- }
- 
-@@ -4875,7 +4880,7 @@
-                 if (timestamps.length === 1 && this.type === 'normal' && hostPlatform() === 'ios') {
-                     restoreParagraphs = skipOffscreenUserParagraphs(this.messageId);
-                     if (!this.isStopped && !this.abortController.signal.aborted) {
--                        restoreStreamingBody = hintStreamingBody(this.messageTextDom);
-+                        restoreStreamingBody = hintStreamingBody(this.messageTextDom, this.sendTextarea);
-                     }
-                 }
-                 sw.interval = getStreamingRenderInterval({
-diff --git a/src/style.css b/src/style.css
---- a/src/style.css
-+++ b/src/style.css
-@@ -1642,7 +1642,8 @@
-     padding-right: var(--mes-right-spacing);
- }
- 
--/* Limit WebKit's compositing hint to the current iOS reply during streaming. */
-+/* Restore both WebKit hints as soon as the ordinary iOS reply stops streaming. */
-+#send_textarea.tt-ios-stream-editor,
- .mes_text.tt-ios-stream-body {
-     will-change: opacity;
- }
-diff --git a/src/script.js b/src/script.js
---- a/src/script.js
-+++ b/src/script.js
-@@ -1522,19 +1522,43 @@
-     return normalizeChatFileName(latest.file_name);
- }
- 
-+// JSR binds its event functions to each window when it creates a script.
-+// An import can finish after pagehide and register from an already removed card.
-+const retiredCardWindows = new WeakSet();
-+let observedCardBindings;
-+function guardRetiredCardRegistrations() {
-+    const api = globalThis.TavernHelper?._bind;
-+    if (!api || api === observedCardBindings) return;
-+    observedCardBindings = api;
-+    for (const name of ['_eventOn', '_eventOnce', '_eventMakeFirst', '_eventMakeLast']) {
-+        const register = api[name];
-+        if (typeof register !== 'function') continue;
-+        api[name] = function (...args) {
-+            if (retiredCardWindows.has(this)) return { stop() {} };
-+            return Reflect.apply(register, this, args);
-+        };
-+    }
-+}
-+
- // JS-Slash-Runner normally retires character frames on CHAT_CHANGED. That event
- // runs after the next chat is populated, so the outgoing card could still write
- // into the new chat during its initial render.
- function retireOutgoingCharacterScripts(nextAvatar) {
-     const current = characters[this_chid];
--    if (hostPlatform() !== 'ios' || !current || current.avatar === nextAvatar) return;
-+    if (hostPlatform() !== 'ios') return;
-+    // Install before the incoming card binds any listeners, including the first selection.
-+    guardRetiredCardRegistrations();
-+    if (!current || current.avatar === nextAvatar) return;
-     const trees = globalThis.TavernHelper?.getScriptTrees?.({ type: 'character' });
-     if (!Array.isArray(trees)) return;
- 
-     for (const item of trees) {
-         for (const script of item.type === 'folder' ? item.scripts : [item]) {
-             const frame = document.getElementById(`TH-script--${script.name}--${script.id}`);
--            if (frame instanceof HTMLIFrameElement) frame.remove();
-+            if (frame instanceof HTMLIFrameElement) {
-+                if (frame.contentWindow) retiredCardWindows.add(frame.contentWindow);
-+                frame.remove();
-+            }
-         }
-     }
- }
-diff --git a/src/style.css b/src/style.css
---- a/src/style.css
-+++ b/src/style.css
-@@ -1052,81 +1052,61 @@
- }
- 
- 
--#form_sheld.isExecutingCommandsFromChatInput {
--
--    #send_but,
--    #mes_continue {
--        visibility: hidden;
--        width: 0;
--        height: 0;
--        opacity: 0;
--    }
--
--    #rightSendForm>div:not(.mes_send).stscript_btn {
--
--        &.stscript_pause,
--        &.stscript_stop {
--            display: flex;
--        }
--    }
--
--    &.script_paused {
--        #rightSendForm>div:not(.mes_send).stscript_btn {
--            &.stscript_pause {
--                display: none;
--            }
--
--            &.stscript_continue {
--                display: flex;
--            }
--        }
--    }
--}
--
--@supports not selector(&) {
--    .stscript_btn {
--        display: none;
--    }
--}
--
--#rightSendForm>div:not(.mes_send) {
--    &.stscript_btn {
--        padding-right: 2px;
--        place-self: center;
--        cursor: pointer;
--        transition: var(--animation-duration-2x);
--        opacity: 1;
--        display: none;
--
--        &.stscript_pause>.fa-solid {
--            background-color: rgb(146, 190, 252);
--        }
--
--        &.stscript_continue>.fa-solid {
--            background-color: rgb(146, 190, 252);
--        }
--
--        &.stscript_stop>.fa-solid {
--            background-color: rgb(215, 136, 114);
--        }
--
--        >.fa-solid {
--            --toastInfoColor: #2F96B4;
--            --progColor: rgba(0, 128, 0, 0.839);
--            border-radius: 35%;
--            border: 0 solid var(--progColor);
--            aspect-ratio: 1 / 1;
--            display: flex;
--            color: rgb(24 24 24);
--            font-size: 0.5em;
--            height: var(--bottomFormIconSize);
--            justify-content: center;
--            align-items: center;
--            box-shadow:
--                0 0 0 var(--progColor),
--                0 0 0 var(--progColor);
--        }
--    }
-+/* iOS 16.4 needs flat selectors. The generic flex rule otherwise wins while idle. */
-+#form_sheld.isExecutingCommandsFromChatInput #send_but,
-+#form_sheld.isExecutingCommandsFromChatInput #mes_continue {
-+    visibility: hidden;
-+    width: 0;
-+    height: 0;
-+    opacity: 0;
-+}
-+
-+#form_sheld.isExecutingCommandsFromChatInput #rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause,
-+#form_sheld.isExecutingCommandsFromChatInput #rightSendForm>div:not(.mes_send).stscript_btn.stscript_stop {
-+    display: flex;
-+}
-+
-+#form_sheld.isExecutingCommandsFromChatInput.script_paused #rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause {
-+    display: none;
-+}
-+
-+#form_sheld.isExecutingCommandsFromChatInput.script_paused #rightSendForm>div:not(.mes_send).stscript_btn.stscript_continue {
-+    display: flex;
-+}
-+
-+#rightSendForm>div:not(.mes_send).stscript_btn {
-+    padding-right: 2px;
-+    place-self: center;
-+    cursor: pointer;
-+    transition: var(--animation-duration-2x);
-+    opacity: 1;
-+    display: none;
-+}
-+
-+#rightSendForm>div:not(.mes_send).stscript_btn.stscript_pause>.fa-solid,
-+#rightSendForm>div:not(.mes_send).stscript_btn.stscript_continue>.fa-solid {
-+    background-color: rgb(146, 190, 252);
-+}
-+
-+#rightSendForm>div:not(.mes_send).stscript_btn.stscript_stop>.fa-solid {
-+    background-color: rgb(215, 136, 114);
-+}
-+
-+#rightSendForm>div:not(.mes_send).stscript_btn>.fa-solid {
-+    --toastInfoColor: #2F96B4;
-+    --progColor: rgba(0, 128, 0, 0.839);
-+    border-radius: 35%;
-+    border: 0 solid var(--progColor);
-+    aspect-ratio: 1 / 1;
-+    display: flex;
-+    color: rgb(24 24 24);
-+    font-size: 0.5em;
-+    height: var(--bottomFormIconSize);
-+    justify-content: center;
-+    align-items: center;
-+    box-shadow:
-+        0 0 0 var(--progColor),
-+        0 0 0 var(--progColor);
- }
- 
- #options_button {
-diff --git a/src/script.js b/src/script.js
---- a/src/script.js
-+++ b/src/script.js
-@@ -4456,10 +4456,25 @@
-     sync();
-     observer.observe(node, { childList: true, subtree: true, attributeFilter: ['contenteditable'] });
-     editor?.classList.add('tt-ios-stream-editor');
-+
-+    // The preceding long turn can still fill the viewport during a reply.
-+    // Keep its static masked decoration out of the changing reply's paint work.
-+    const previous = node.closest('.mes')?.previousElementSibling;
-+    const block = previous?.matches('.mes[is_user="true"]') ? previous.querySelector('.mes_block') : null;
-+    let decoration;
-+    if ((block?.querySelector('.mes_text')?.childElementCount ?? 0) >= 80) {
-+        const style = getComputedStyle(block, '::before');
-+        const mask = style.maskImage || style.webkitMaskImage;
-+        if (mask && mask !== 'none' && style.willChange === 'auto') {
-+            decoration = block;
-+            decoration.classList.add('tt-ios-stream-prior');
-+        }
-+    }
-     return () => {
-         observer.disconnect();
-         node.classList.remove(marker);
-         editor?.classList.remove('tt-ios-stream-editor');
-+        decoration?.classList.remove('tt-ios-stream-prior');
-     };
- }
- 
-diff --git a/src/style.css b/src/style.css
---- a/src/style.css
-+++ b/src/style.css
-@@ -1622,7 +1622,8 @@
-     padding-right: var(--mes-right-spacing);
- }
- 
--/* Restore both WebKit hints as soon as the ordinary iOS reply stops streaming. */
-+/* Restore the WebKit hints as soon as the ordinary iOS reply stops streaming. */
-+#chat > .mes[is_user="true"] .mes_block.tt-ios-stream-prior::before,
- #send_textarea.tt-ios-stream-editor,
- .mes_text.tt-ios-stream-body {
-     will-change: opacity;
-diff --git a/src/script.js b/src/script.js
---- a/src/script.js
-+++ b/src/script.js
-@@ -4470,7 +4470,39 @@
-             decoration.classList.add('tt-ios-stream-prior');
-         }
-     }
-+    // A short turn can leave both the user's bubble and the preceding reply
-+    // in view. Keep their static layers separate from the growing reply.
-+    const history = new Set();
-+    let visibility;
-+    function release(row) {
-+        if (history.delete(row) && row.style.willChange === 'opacity') {
-+            row.style.removeProperty('will-change');
-+        }
-+    }
-+    const viewport = previous?.parentElement;
-+    // Keep the existing path on older WebKit: extra layers slowed down iOS 16.4.
-+    if (block && viewport?.id === 'chat' && !decoration && CSS.supports('content-visibility', 'auto')
-+        && (block.querySelector('.mes_text')?.childElementCount ?? 0) < 80) {
-+        visibility = new IntersectionObserver(entries => {
-+            if (!visibility) return;
-+            for (const { target: row, isIntersecting } of entries) {
-+                if (!isIntersecting) {
-+                    release(row);
-+                } else if (!history.has(row) && !row.style.willChange &&
-+                    !row.querySelector('iframe, dialog, [contenteditable]') && getComputedStyle(row).willChange === 'auto') {
-+                    row.style.willChange = 'opacity';
-+                    history.add(row);
-+                }
-+            }
-+        }, { root: viewport });
-+        visibility.observe(previous);
-+        const older = previous.previousElementSibling;
-+        if (older?.matches('.mes')) visibility.observe(older);
-+    }
-     return () => {
-+        visibility?.disconnect();
-+        visibility = undefined;
-+        history.forEach(release);
-         observer.disconnect();
-         node.classList.remove(marker);
-         editor?.classList.remove('tt-ios-stream-editor');
-diff --git a/src/scripts/util/showdown-patch.js b/src/scripts/util/showdown-patch.js
---- a/src/scripts/util/showdown-patch.js
-+++ b/src/scripts/util/showdown-patch.js
-@@ -1,2 +1,31 @@
-+/**
-+ * Map the marker positions without reading any span. A before listener can
-+ * supply the values dynamically, in which case the order of reads matters.
-+ * @param {string} text
-+ * @param {number} length
-+ * @returns {{parts: string[], slots: Uint32Array} | null}
-+ */
-+function indexHtmlSpans(text, length) {
-+    if (typeof text !== 'string' || !Number.isInteger(length) || length < 2 || length * 4 > text.length) return null;
-+    const slots = new Uint32Array(length);
-+    const parts = [];
-+    let cursor = 0;
-+    for (let count = 0; count < length; count++) {
-+        const start = text.indexOf('\u00a8C', cursor);
-+        if (start < 0) return null;
-+        const end = text.indexOf('C', start + 2);
-+        if (end < 0) return null;
-+        const key = text.slice(start + 2, end);
-+        const id = Number(key);
-+        if (!Number.isInteger(id) || id < 0 || id >= length || String(id) !== key || slots[id]) return null;
-+        parts.push(text.slice(cursor, start), text.slice(start, end + 1));
-+        slots[id] = parts.length - 1;
-+        cursor = end + 1;
-+    }
-+    if (text.indexOf('\u00a8C', cursor) !== -1) return null;
-+    parts.push(text.slice(cursor));
-+    return { parts, slots };
-+}
-+
- /**
-  * Patches showdown to unrestrictedly unhash HTML spans.
-@@ -8,8 +37,25 @@
-         text = globals.converter._dispatch('unhashHTMLSpans.before', text, options, globals);
- 
--        for (var i = 0; i < globals.gHtmlSpans.length; ++i) {
-+        let batch = null;
-+        let length = globals.gHtmlSpans.length;
-+        if (globalThis.__TAURITAVERN_HOST__?.platform === 'ios' && !CSS.supports('content-visibility', 'auto')) {
-+            batch = indexHtmlSpans(text, length);
-+        }
-+        for (var i = 0; i < length; ++i, length = globals.gHtmlSpans.length) {
-             var repText = globals.gHtmlSpans[i],
-                 // limiter to prevent infinite loop (assume 10 as limit for recurse)
-                 limit = 0;
-+
-+            if (batch) {
-+                // Independent tags cannot form a new marker across a join.
-+                if (i < batch.slots.length && typeof repText === 'string' && repText.startsWith('<') &&
-+                    repText.endsWith('>') && !repText.includes('\u00a8C') && !repText.includes('$')) {
-+                    batch.parts[batch.slots[i]] = repText;
-+                    continue;
-+                }
-+                // Resume at this tag, keeping previous reads and pending markers.
-+                text = batch.parts.join('');
-+                batch = null;
-+            }
- 
-             while (/¨C(\d+)C/.test(repText)) {
-@@ -25,4 +71,5 @@
-         }
- 
-+        if (batch) text = batch.parts.join('');
-         text = globals.converter._dispatch('unhashHTMLSpans.after', text, options, globals);
-         return text;
-diff --git a/patches/showdown@2.1.0.patch b/patches/showdown@2.1.0.patch
-new file mode 100644
---- /dev/null
-+++ b/patches/showdown@2.1.0.patch
-@@ -0,0 +1,95 @@
-+diff --git a/dist/showdown.js b/dist/showdown.js
-+--- a/dist/showdown.js
-++++ b/dist/showdown.js
-+@@ -204,4 +204,7 @@
-+ 
-+ // Private properties
-++// Keep the original parser for desktop and newer iOS WebKit.
-++var plainMarksOnIOS = globalThis.__TAURITAVERN_HOST__?.platform === 'ios' &&
-++    !CSS.supports('content-visibility', 'auto');
-+ var showdown = {},
-+     parsers = {},
-+@@ -2794,4 +2797,9 @@
-+ 
-+   text = globals.converter._dispatch('anchors.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("[") === -1 && text.indexOf("@") === -1) {
-++    // Extensions can supply getters even when no markup matches.
-++    void options.ghMentions;
-++    return globals.converter._dispatch('anchors.after', text, options, globals);
-++  }
-+ 
-+   var writeAnchorTag = function (wholeMatch, linkText, linkId, url, m5, m6, title) {
-+@@ -3110,4 +3118,5 @@
-+ 
-+   text = globals.converter._dispatch('codeSpans.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("`") === -1) return globals.converter._dispatch('codeSpans.after', text, options, globals);
-+ 
-+   if (typeof (text) === 'undefined') {
-+@@ -3256,4 +3265,5 @@
-+ 
-+   text = globals.converter._dispatch('emoji.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf(":") === -1) return globals.converter._dispatch('emoji.after', text, options, globals);
-+ 
-+   var emojiRgx = /:([\S]+?):/g;
-+@@ -3277,4 +3287,5 @@
-+   'use strict';
-+   text = globals.converter._dispatch('encodeAmpsAndAngles.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("&") === -1 && text.indexOf("<") === -1 && text.indexOf(">") === -1) return globals.converter._dispatch('encodeAmpsAndAngles.after', text, options, globals);
-+ 
-+   // Ampersand-encoding based entirely on Nat Irons's Amputator MT plugin:
-+@@ -3309,4 +3320,10 @@
-+   'use strict';
-+   text = globals.converter._dispatch('encodeBackslashEscapes.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("\\") === -1) {
-++    // Extensions can supply getters even when no markup matches.
-++    void showdown.helper.escapeCharactersCallback;
-++    void showdown.helper.escapeCharactersCallback;
-++    return globals.converter._dispatch('encodeBackslashEscapes.after', text, options, globals);
-++  }
-+ 
-+   text = text.replace(/\\(\\)/g, showdown.helper.escapeCharactersCallback);
-+@@ -3348,4 +3365,5 @@
-+   'use strict';
-+   text = globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.after', text, options, globals);
-+ 
-+   // Build a regex to find HTML tags.
-+@@ -3568,4 +3586,5 @@
-+   'use strict';
-+   text = globals.converter._dispatch('hashHTMLSpans.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('hashHTMLSpans.after', text, options, globals);
-+ 
-+   function hashHTMLSpan (html) {
-+@@ -3797,4 +3816,5 @@
-+ 
-+   text = globals.converter._dispatch('images.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("![") === -1) return globals.converter._dispatch('images.after', text, options, globals);
-+ 
-+   var inlineRegExp      = /!\[([^\]]*?)][ \t]*()\([ \t]?<?([\S]+?(?:\([\S]*?\)[\S]*?)?)>?(?: =([*\d]+[A-Za-z%]{0,4})x([*\d]+[A-Za-z%]{0,4}))?[ \t]*(?:(["'])([^"]*?)\6)?[ \t]?\)/g,
-+@@ -3899,4 +3919,10 @@
-+ 
-+   text = globals.converter._dispatch('italicsAndBold.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("*") === -1 && text.indexOf("_") === -1) {
-++    // Extensions can supply getters even when no markup matches.
-++    void options.literalMidWordUnderscores;
-++    void options.literalMidWordAsterisks;
-++    return globals.converter._dispatch('italicsAndBold.after', text, options, globals);
-++  }
-+ 
-+   // it's faster to have 3 separate regexes for each case than have just one
-+@@ -4392,4 +4418,5 @@
-+   if (options.strikethrough) {
-+     text = globals.converter._dispatch('strikethrough.before', text, options, globals);
-++    if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("~~") === -1) return globals.converter._dispatch('strikethrough.after', text, options, globals);
-+     text = text.replace(/(?:~){2}([\s\S]+?)(?:~){2}/g, function (wm, txt) { return parseInside(txt); });
-+     text = globals.converter._dispatch('strikethrough.after', text, options, globals);
-+@@ -4609,4 +4636,9 @@
-+ 
-+   text = globals.converter._dispatch('underline.before', text, options, globals);
-++  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("_") === -1) {
-++    // Extensions can supply getters even when no markup matches.
-++    void options.literalMidWordUnderscores;
-++    return globals.converter._dispatch('underline.after', text, options, globals);
-++  }
-+ 
-+   if (options.literalMidWordUnderscores) {
-diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
---- a/pnpm-lock.yaml
-+++ b/pnpm-lock.yaml
-@@ -9,4 +9,5 @@
- 
- patchedDependencies:
-+  showdown@2.1.0: 690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900
-   style-mod@4.1.3: d084c85302b981e803483ab3d52c410b7096207c020df42692db46e7d1b70eb7
- 
-@@ -101,5 +102,5 @@
-       showdown:
-         specifier: ^2.1.0
--        version: 2.1.0
-+        version: 2.1.0(patch_hash=690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900)
-       yaml:
-         specifier: ^2.8.3
-@@ -3811,5 +3812,5 @@
-   shebang-regex@3.0.0: {}
- 
--  showdown@2.1.0:
-+  showdown@2.1.0(patch_hash=690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900):
-     dependencies:
-       commander: 9.5.0
-diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
---- a/pnpm-workspace.yaml
-+++ b/pnpm-workspace.yaml
-@@ -21,3 +21,4 @@
-   lodash-es: 4.18.1
- patchedDependencies:
-+  showdown@2.1.0: patches/showdown@2.1.0.patch
-   style-mod@4.1.3: patches/style-mod@4.1.3.patch
-diff --git a/patches/showdown@2.1.0.patch b/patches/showdown@2.1.0.patch
-index 57da412..fea244b 100644
---- a/patches/showdown@2.1.0.patch
-+++ b/patches/showdown@2.1.0.patch
-@@ -54,19 +54,57 @@ diff --git a/dist/showdown.js b/dist/showdown.js
- +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('escapeSpecialCharsWithinTagAttributes.after', text, options, globals);
-  
-    // Build a regex to find HTML tags.
--@@ -3568,4 +3586,5 @@
-+@@ -3462,4 +3480,23 @@
-+   };
-+ });
-++
-++var blockTagInitials = (function blockInitials(showdown) {
-++    var desc = Object.getOwnPropertyDescriptor;
-++    var holder = desc(showdown, 'helper')?.value;
-++    var index = holder && desc(holder, 'regexIndexOf')?.value;
-++    var string = holder && desc(holder, 'isString')?.value;
-++    return function (text) {
-++        if (!index || !string || typeof text !== 'string' || desc(showdown, 'helper')?.value !== holder ||
-++            desc(holder, 'regexIndexOf')?.value !== index || desc(holder, 'isString')?.value !== string) return -1;
-++        // /im is ASCII case-insensitive for these tag names. Extra collisions
-++        // only keep searches. No RegExp probe can overwrite legacy captures.
-++        var mask = 0;
-++        for (var p = text.indexOf('<'); p >= 0; p = text.indexOf('<', p + 1)) {
-++            var code = text.charCodeAt(p + 1);
-++            if (code !== 47) mask |= 1 << code;
-++        }
-++        return mask;
-++    };
-++})(showdown);
-+ 
-+ showdown.subParser('hashHTMLBlocks', function (text, options, globals) {
-+@@ -3521,5 +3558,7 @@
-+ 
-+   // hash HTML Blocks
-++  var initials = plainMarksOnIOS ? blockTagInitials(text) : -1;
-+   for (var i = 0; i < blockTags.length; ++i) {
-++    if (!(initials & (1 << blockTags[i].charCodeAt(0)))) continue;
-+ 
-+     var opTagPos,
-+@@ -3529,4 +3568,5 @@
-+     // 1. Look for the first position of the first opening HTML tag in the text
-+     while ((opTagPos = showdown.helper.regexIndexOf(text, rgx1)) !== -1) {
-++      initials = -1; // A hit may invoke recursive converters or modified helpers.
-+ 
-+       // if the HTML tag is \ escaped, we need to escape it and break
-+@@ -3568,4 +3608,5 @@
-    'use strict';
-    text = globals.converter._dispatch('hashHTMLSpans.before', text, options, globals);
- +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("<") === -1) return globals.converter._dispatch('hashHTMLSpans.after', text, options, globals);
-  
-    function hashHTMLSpan (html) {
--@@ -3797,4 +3816,5 @@
-+@@ -3797,4 +3838,5 @@
-  
-    text = globals.converter._dispatch('images.before', text, options, globals);
- +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("![") === -1) return globals.converter._dispatch('images.after', text, options, globals);
-  
-    var inlineRegExp      = /!\[([^\]]*?)][ \t]*()\([ \t]?<?([\S]+?(?:\([\S]*?\)[\S]*?)?)>?(?: =([*\d]+[A-Za-z%]{0,4})x([*\d]+[A-Za-z%]{0,4}))?[ \t]*(?:(["'])([^"]*?)\6)?[ \t]?\)/g,
--@@ -3899,4 +3919,10 @@
-+@@ -3899,4 +3941,10 @@
-  
-    text = globals.converter._dispatch('italicsAndBold.before', text, options, globals);
- +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("*") === -1 && text.indexOf("_") === -1) {
-@@ -77,13 +115,13 @@ diff --git a/dist/showdown.js b/dist/showdown.js
- +  }
-  
-    // it's faster to have 3 separate regexes for each case than have just one
--@@ -4392,4 +4418,5 @@
-+@@ -4392,4 +4440,5 @@
-    if (options.strikethrough) {
-      text = globals.converter._dispatch('strikethrough.before', text, options, globals);
- +    if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("~~") === -1) return globals.converter._dispatch('strikethrough.after', text, options, globals);
-      text = text.replace(/(?:~){2}([\s\S]+?)(?:~){2}/g, function (wm, txt) { return parseInside(txt); });
-      text = globals.converter._dispatch('strikethrough.after', text, options, globals);
--@@ -4609,4 +4636,9 @@
-+@@ -4609,4 +4658,9 @@
-  
-    text = globals.converter._dispatch('underline.before', text, options, globals);
- +  if (plainMarksOnIOS && typeof text === 'string' && text.indexOf("_") === -1) {
-diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 587f8a7..866ff44 100644
---- a/pnpm-lock.yaml
-+++ b/pnpm-lock.yaml
-@@ -8,7 +8,7 @@ overrides:
-   lodash-es: 4.18.1
- 
- patchedDependencies:
--  showdown@2.1.0: 690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900
-+  showdown@2.1.0: 970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f
-   style-mod@4.1.3: d084c85302b981e803483ab3d52c410b7096207c020df42692db46e7d1b70eb7
- 
- importers:
-@@ -101,7 +101,7 @@ importers:
-         version: 3.0.5
-       showdown:
-         specifier: ^2.1.0
--        version: 2.1.0(patch_hash=690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900)
-+        version: 2.1.0(patch_hash=970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f)
-       yaml:
-         specifier: ^2.8.3
-         version: 2.8.3
-@@ -3811,7 +3811,7 @@ snapshots:
- 
-   shebang-regex@3.0.0: {}
- 
--  showdown@2.1.0(patch_hash=690e5617bdc6a4398a9701e8c842abfde2984438dfa44feba096b3547f671900):
-+  showdown@2.1.0(patch_hash=970752d948596b63f9c079c25b16f3dc4fbdbad4c5683bd6f38a4470398a677f):
-     dependencies:
-       commander: 9.5.0
- 
