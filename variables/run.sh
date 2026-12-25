@@ -55,6 +55,6 @@ for r in report['results']:
     assert len(r["pairs"])==12
     assert r["initial"]==(1001 if r["kind"] in ("objects","all") else 0)
     assert r["afterTail"]==(989 if r["kind"]=="objects" else 0)
-    for k in ("openAndTail","save","combined"):
+    for k in ("openAndTail","copy","save","fullSave","combined"):
         print(r["kind"],k,*[statistics.median(p[i][k] for p in r["pairs"]) for i in [0,1]])
 PY

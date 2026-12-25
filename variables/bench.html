@@ -221,7 +221,7 @@ async function jsonlStreamToPayload(stream, options) {
 function* jsonlRecordsToByteChunks(records, { maxChunkBytes = 4 * 1024 * 1024 } = {}) {
     yield* textFragmentsToByteChunks(records, maxChunkBytes, '\n');
 }
-return { jsonlStreamToPayload, serializeChatPayload, payloadToJsonl };
+return { jsonlStreamToPayload, serializeChatPayload, payloadToJsonl, jsonlRecordsToByteChunks, copyMessageForPrompt: typeof copyMessageForPrompt === 'function' ? copyMessageForPrompt : null };
 })(),
 (() => {
 const textEncoder = new TextEncoder();
@@ -342,7 +342,7 @@ function valueEnd(text, start, depth) {
 // A message owns its snapshot even if it moves or becomes the last message.
 // The first synchronous read returns the real object, including every swipe.
 // An explicit write supersedes the old value without loading it.
-function deferVariables(message, source) {
+function deferVariables(message, snapshot) {
     let resolved;
     function publish(value) {
         const descriptor = Object.getOwnPropertyDescriptor(message, 'variables');
@@ -355,8 +355,14 @@ function deferVariables(message, source) {
         unread.delete(read);
     }
     function read() {
-        const raw = unread.get(read);
-        if (raw !== undefined) publish(JSON.parse(raw));
+        const shared = unread.get(read);
+        if (shared) {
+            if (shared.raw !== undefined) {
+                shared.value = JSON.parse(shared.raw);
+                shared.raw = undefined;
+            }
+            publish(shared.value);
+        }
         return resolved;
     }
     Object.defineProperty(message, 'variables', {
@@ -366,7 +372,7 @@ function deferVariables(message, source) {
             publish(value);
         },
     });
-    unread.set(read, source);
+    unread.set(read, snapshot);
     return message;
 }
 
@@ -396,33 +402,49 @@ function parseChatMessage(text) {
         before.includes('\\u') || after.includes('\\u')) return JSON.parse(text);
     const message = JSON.parse(before + FIELD + 'null' + after);
     if (!message || !Object.hasOwn(message, 'variables') || message.variables !== null) return JSON.parse(text);
-    return deferVariables(message, text.slice(start, end));
+    return deferVariables(message, { raw: text.slice(start, end) });
+}
+
+// Keep the key order and any enumerable symbols. Accessors supplied by an
+// extension must keep their usual evaluation order, so use native operations.
+function copyPlainFields(message) {
+    const shell = Object.create(null);
+    for (const key of Reflect.ownKeys(message)) {
+        const own = Object.getOwnPropertyDescriptor(message, key);
+        if (!own?.enumerable) continue;
+        if (key === 'variables') {
+            shell[key] = null;
+            continue;
+        }
+        if (!('value' in own)) return null;
+        shell[key] = own.value;
+    }
+    return shell;
+}
+
+// Prompt assembly makes a shallow copy. Both messages must see the same
+// nested data, but replacing either property must leave the other one intact.
+function copyMessageForPrompt(message) {
+    const field = Object.getOwnPropertyDescriptor(message, 'variables');
+    const snapshot = field?.get && unread.get(field.get);
+    if (!snapshot || !field.enumerable) return { ...message };
+    const shell = copyPlainFields(message);
+    return shell ? deferVariables({ ...shell }, snapshot) : { ...message };
 }
 
 function serializeChatMessage(message) {
     if (!message || typeof message !== 'object') return JSON.stringify(message);
     const field = Object.getOwnPropertyDescriptor(message, 'variables');
-    const raw = field?.get && unread.get(field.get);
+    const raw = field?.get && unread.get(field.get)?.raw;
     if (raw === undefined || !field.enumerable || 'toJSON' in message) return JSON.stringify(message);
 
-    // Snapshot without swapping properties on the live object. Only reuse the
-    // original field while the exact unread accessor still owns it. A delete,
-    // replacement, nested mutation or ordinary JSON.stringify sees live data.
-    const shell = Object.create(null);
-    for (const key of Object.keys(message)) {
-        if (key === 'variables') {
-            shell[key] = null;
-            continue;
-        }
-        const own = Object.getOwnPropertyDescriptor(message, key);
-        if (!own || !('value' in own)) return JSON.stringify(message);
-        shell[key] = own.value;
-    }
+    const shell = copyPlainFields(message);
+    if (!shell) return JSON.stringify(message);
     const text = JSON.stringify(shell);
     // Custom serialization of a sibling can access or replace this field.
     // Never reinsert a snapshot if ownership changed during serialization.
-    if (unread.get(field.get) !== raw || Object.getOwnPropertyDescriptor(message, 'variables')?.get !== field.get) {
-        throw new Error('Message variables changed while capturing chat');
+    if (unread.get(field.get)?.raw !== raw || Object.getOwnPropertyDescriptor(message, 'variables')?.get !== field.get) {
+        return JSON.stringify(message);
     }
     const marker = '"variables":null';
     const pos = text.indexOf(marker);
@@ -607,11 +629,12 @@ async function jsonlStreamToPayload(stream, { hasHeader = true } = {}) {
 function* jsonlRecordsToByteChunks(records, { maxChunkBytes = 4 * 1024 * 1024 } = {}) {
     yield* textFragmentsToByteChunks(records, maxChunkBytes, '\n');
 }
-return { jsonlStreamToPayload, serializeChatPayload, payloadToJsonl };
+return { jsonlStreamToPayload, serializeChatPayload, payloadToJsonl, jsonlRecordsToByteChunks, copyMessageForPrompt: typeof copyMessageForPrompt === 'function' ? copyMessageForPrompt : null };
 })()
 ];
 async function compare({ rounds, kinds }) {
     const io = readers;
+    const {copyMessageForPrompt} = readers[1];
     const enc = new TextEncoder();
     const frame = () => new Promise(done=>requestAnimationFrame(done));
     const check = (v,why) => { if (!v) throw new Error(why); };
@@ -651,6 +674,12 @@ async function compare({ rounds, kinds }) {
         check(initial===pending(probe),'save materialized variables');
         for (let i=rows;i>rows-count;i--)check(probe[i].variables[1].stat_data.gold===499+i,'tail read');
         const afterTail=pending(probe);
+        const copies=probe.slice(1).map(copyMessageForPrompt);
+        check(pending(probe)===afterTail,'prompt assembly forced reads');
+        copies[3].variables[1].stat_data.gold++;
+        check(probe[4].variables[1].stat_data.gold===504,'shared reference');
+        probe[5].variables=[];
+        check(copies[4].variables[1].stat_data.gold===504,'shallow copy replaced');
         probe.splice(2);
         const retained=probe[1];
         check(retained.variables[retained.swipe_id].stat_data.gold===500,'rollback');
@@ -660,7 +689,7 @@ async function compare({ rounds, kinds }) {
         check(retained.variables[0].score===73,'other swipe');
 
         async function run(side) {
-            let load=0,tail=0,save=0;
+            let load=0,tail=0,save=0,copy=0,encode=0;
             for (let step=0;step<repeats;step++) {
                 const t=performance.now();
                 const data=await open(side);
@@ -668,15 +697,30 @@ async function compare({ rounds, kinds }) {
                 let total=0;
                 for (let i=rows;i>rows-count;i--) total+=data[i].variables[1].stat_data.gold;
                 const read=performance.now();
+                const prompt=data.slice(1).map((message,index)=>{
+                    if (side===0) return {...message,mes:message.mes,index};
+                    const item=copyMessageForPrompt(message);
+                    item.mes=message.mes;
+                    item.index=index;
+                    return item;
+                });
+                const copied=performance.now();
                 const snapshot=io[side].serializeChatPayload(data);
+                const captured=performance.now();
+                let size=0;
+                for(const frame of io[side].jsonlRecordsToByteChunks(snapshot))size+=frame.byteLength;
                 const done=performance.now();
+                check(size===bytes.length && prompt[rows-1].index===rows-1 && prompt[rows-1].variables[0].score===73,'prompt or bytes');
+                check(pending(data)===(side===1?afterTail:0),'unexpected expansion');
                 check(total===(499+rows+499+rows-count+1)*count/2 && snapshot.length===rows+1,'sums');
                 check(snapshot[15]===lines[15] && snapshot[rows]===lines[rows],'snapshot');
                 load+=loaded-t;
                 tail+=read-loaded;
-                save+=done-read;
+                copy+=copied-read;
+                save+=captured-copied;
+                encode+=done-captured;
             }
-            return {load:load/repeats, tail:tail/repeats, openAndTail:(load+tail)/repeats, save:save/repeats, combined:(load+tail+save)/repeats};
+            return {load:load/repeats, tail:tail/repeats, openAndTail:(load+tail)/repeats, copy:copy/repeats, save:save/repeats, encode:encode/repeats, fullSave:(save+encode)/repeats, combined:(load+tail+copy+save+encode)/repeats};
         }
         const pairs=[];
         for(let i=-2;i<rounds;i++) {
