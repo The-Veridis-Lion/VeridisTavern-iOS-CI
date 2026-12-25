@@ -15,10 +15,6 @@ xcrun simctl install "$id" "$RUNNER_TEMP/client/TauriTavern.app"
 SIMCTL_CHILD_XDG_RUNTIME_DIR="$socket" xcrun simctl launch "$id" "$bundle"
 node check.mjs start "$id" "$socket" "$out"
 echo 'Native app and six previews ready'
-if [[ "$IOS_RUNTIME" == iOS26 ]]; then
-    node check.mjs cycle "$id" "$socket" "$out"
-    exit 0
-fi
 xcodebuild -project NativeInteraction.xcodeproj -scheme NativeInteraction \
     -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO \
     -derivedDataPath "$RUNNER_TEMP/derived" test CODE_SIGNING_ALLOWED=NO \

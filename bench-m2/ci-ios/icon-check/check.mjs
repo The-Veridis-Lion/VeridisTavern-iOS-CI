@@ -58,6 +58,7 @@ async function init() {
         return items.length===6&&items.every(([_,width])=>width>0)&&items;
     },25);
     assert.deepEqual(loaded.map(x=>x[0]),choices);
+    console.log('Version panel',await js('JSON.stringify(["tauritavern_version_number","tauritavern_git_info"].map(id=>document.getElementById(id)?.textContent?.trim()))'));
     await js('document.querySelector("#tt-settings-app-icon").scrollIntoView({block:"nearest"});true');
     await delay(850);
 }
@@ -108,6 +109,6 @@ try {
     }
 } catch(error){
     try{snap('Failed-'+mode)}catch{}
-    try{console.log('diagnosis',await js('JSON.stringify({host:window.__TAURITAVERN_HOST__?.platform,settings:!!document.querySelector(".tt-settings-root"),dialog:document.querySelectorAll("dialog[open]").length,error:document.querySelector(".tt-settings-root [role=alert]")?.textContent,icons:document.querySelectorAll("#tt-settings-app-icon button").length})'))}catch{}
+    try{console.log('diagnosis',await js('JSON.stringify({host:window.__TAURITAVERN_HOST__?.platform,settings:!!document.querySelector(".tt-settings-root"),dialog:document.querySelectorAll("dialog[open]").length,error:document.querySelector(".tt-settings-root [role=alert]")?.textContent,icons:document.querySelectorAll("#tt-settings-app-icon button").length,active:document.querySelector("#tt-settings-app-icon [aria-pressed=true]")?.dataset.appIcon,busy:document.getElementById("tt-settings-app-icon")?.getAttribute("aria-busy")})'))}catch{}
     throw error;
 } finally {if(tester)signal('done')}

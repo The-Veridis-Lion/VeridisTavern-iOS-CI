@@ -21,6 +21,22 @@ final class NativeInteractionTests: XCTestCase {
                 }
             }
         }
+        func acceptIconNotice(_ number: Int) throws {
+            // On this simulator the icon notice is a system overlay, not always an AXAlert.
+            Thread.sleep(forTimeInterval: 2)
+            if number == 1 {
+                try XCUIScreen.main.screenshot().pngRepresentation.write(to: url("SystemNotice.png"))
+            }
+            for target in [spring,app] {
+                let button = target.buttons["OK"].firstMatch
+                if button.waitForExistence(timeout: 3) && button.isHittable {
+                    button.tap()
+                    return
+                }
+            }
+            // iPhone 17 portrait, OK is centered at (603, 1515) in the 1206 x 2622 screen.
+            spring.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.578)).tap()
+        }
         if app.state != .runningForeground { app.activate() }
         dismissNotice()
         try signal("ready")
@@ -29,7 +45,8 @@ final class NativeInteractionTests: XCTestCase {
         while Date() < deadline {
             if fm.fileExists(atPath: url("done").path) { return }
             if fm.fileExists(atPath: url("notice-\(n)").path) {
-                dismissNotice()
+                try acceptIconNotice(n)
+                Thread.sleep(forTimeInterval: 1)
                 try signal("dismissed-\(n)")
                 try? fm.removeItem(at: url("notice-\(n)"))
             }
