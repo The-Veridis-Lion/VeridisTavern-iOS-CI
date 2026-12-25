@@ -25,8 +25,8 @@ await until(()=>js('('+function(){
 }.toString()+')()'),120);
 await sleep(1800);
 const html=fs.readFileSync('bench.html','utf8');
-const readers=html.slice(html.indexOf('const readers ='),html.indexOf('async function compare('));
-const action=fs.readFileSync('timeline.mjs','utf8');
+const readers=html.slice(html.indexOf('const readers ='),html.indexOf('async function compare(')).replaceAll('return { jsonlStreamToPayload,','return { parseChatMessage: typeof parseChatMessage==="function"?parseChatMessage:null, jsonlStreamToPayload,');
+const action=fs.readFileSync('screen.mjs','utf8');
 const script='(()=>{'+readers+'\n'+action+'\nwindow._timelineStep="init";nativeRun(readers).then(()=>window._timelineStep="done",error=>{window._timelineError=String(error.message).slice(0,220);});return true;})()';
 await js(script);
 let previous='';
@@ -38,5 +38,7 @@ await until(async()=>{
     return key==='done'||error;
 },180);
 const rows=JSON.parse(await js('JSON.stringify(window._timelineResults||[])'));
-for(const row of rows)console.log('VT_NATIVE '+JSON.stringify(row));
+for(const {large,timings} of rows){
+    for(const pair of timings)console.log('VT_SCREEN '+JSON.stringify({large,pair}));
+}
 if(await js('!!window._timelineError') || rows.length!==2)throw Error('Incomplete timing run');
