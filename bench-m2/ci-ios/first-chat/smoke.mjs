@@ -78,6 +78,12 @@ async function appCheck() {
     check(lazy>900,'expected deferred history');
     window.vtStatus.step='historical-value';
     check(main.chat[0].variables[1].score===500 && main.chat[501].variables[1].items[12].bag.qty===501,'history');
+    window.vtStatus.step='save-setting';
+    main.chat_metadata.note='1';
+    await main.saveMetadata();
+    await main.reloadCurrentChat();
+    check(main.chat_metadata.note==='1' && main.chat.length===1001 && main.chat[0].variables[1].score===500,'setting and original value');
+    window.vtStatus.step='edit-history';
     main.chat[0].variables[1].score++;
     await main.saveChatConditional();
     await main.reloadCurrentChat();
@@ -93,7 +99,8 @@ async function appCheck() {
     check(document.querySelector('#chat > .mes[mesid="999"] .mes_text')?.textContent.includes('Example 999'),'reopened body');
     return {icon,count,visible,lazy,openedMs,first:501,alternate:73,reopened:main.chat.length,last:1499};
 }
-const runner=fs.readFileSync('compare.mjs','utf8').replace('export async function compareHistory','async function compareHistory');
+const probe=process.env.VT_READ_SAVE==='1'?'read-save.mjs':'compare.mjs';
+const runner=fs.readFileSync(probe,'utf8').replace('export async function compareHistory','async function compareHistory');
 const body='(()=>{window.vtStatus={step:"start"};\n'+runner+'\n'+appCheck.toString()+
     '\n(async()=>{const app=await appCheck();vtStatus.step="benchmark";const results=await compareHistory();window.vtData={app,results};vtStatus.step="complete";})().catch(e=>vtStatus.error=String(e).slice(0,200));return true;})()';
 await js(body);
@@ -106,13 +113,16 @@ const state=await until(async()=>{
 if(state.error)throw Error(state.step+' '+state.error);
 const data=JSON.parse(await js('JSON.stringify(window.vtData)'));
 data.runtime=process.env.VT_RUNTIME;
-data.commit=process.env.GITHUB_SHA;
+data.commit=process.env.VT_SOURCE_SHA || process.env.GITHUB_SHA;
+data.probe=probe;
+data.harness=process.env.GITHUB_SHA;
 console.log('Verified app',JSON.stringify(data.app));
 for(const sample of data.results){
-    const median=side=>{
-        const sorted=sample.pairs.map(p=>p[side].elapsed).sort((a,b)=>a-b);
+    const median=(side,metric='elapsed')=>{
+        const sorted=sample.pairs.map(p=>p[side][metric]).sort((a,b)=>a-b);
         return (sorted[5]+sorted[6])/2;
     };
     console.log('Frontend',sample.json,'bytes, ST',median('st'),'VT',median('vt'));
+    if(probe==='read-save.mjs')console.log('Save (ms) ST',median('st','save'),'VT',median('vt','save'));
 }
 fs.writeFileSync(process.env.VT_PROOF+'/results.json',JSON.stringify(data,null,2)+'\n');

@@ -1,0 +1,38 @@
+name: Verify read and save on iPhone
+on:
+  push:
+    branches: ['release/vt-ios-1.0.0']
+    paths: ['bench-m2/ci-ios/first-chat/read-save.mjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 14
+    env:
+      VT_SOURCE_SHA: a05f7367c2f18ae11515ff3cc539f515b3f6ba74
+      VT_READ_SAVE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            bench-m2/ci-ios
+      - name: Reuse the simulator build paired with the iPhone IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh run view 51829628862 --json headSha --jq .headSha)" = "$VT_SOURCE_SHA"
+          gh run download 51829628862 -n VT-1.0.0-Simulator -D "$RUNNER_TEMP/build"
+          mkdir -p "$RUNNER_TEMP/client" evidence
+          ditto -x -k "$RUNNER_TEMP/build/VT-1.0.0-Simulator.zip" "$RUNNER_TEMP/client"
+      - name: Open, edit, save, reopen, delete and compare in-memory data handling
+        run: bash bench-m2/ci-ios/first-chat/smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: VT-1.0.0-read-save
+          path: evidence
+          if-no-files-found: error
+          retention-days: 14

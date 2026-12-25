@@ -1,0 +1,34 @@
+{
+  "case": "1001 synthetic messages, access latest 12 states, then save a metadata-only change before reloading",
+  "stock": {
+    "version": "1.19.1",
+    "commit": "82b64a45c34facbc98ff4b9f33c067d3ccab6a17",
+    "verifiedFiles": 908,
+    "thirdParty": 0,
+    "engine": "Node server / Windows WebKit 27.2",
+    "rows": 1001,
+    "mounted": 12,
+    "materialized": [
+      1001,
+      1001,
+      1001,
+      1001,
+      1001
+    ],
+    "metadataIncludesMessages": 1001,
+    "historyAndAlternateVerified": true
+  },
+  "vt": {
+    "version": "1.0.0",
+    "engine": "iOS host fixture / Windows WebKit 27.2",
+    "thirdParty": 0,
+    "rows": 1001,
+    "mounted": 12,
+    "materialized": 12,
+    "metadataIncludesMessages": 0,
+    "operation": [
+      "metadata"
+    ],
+    "historyAndAlternateVerified": true
+  }
+}
