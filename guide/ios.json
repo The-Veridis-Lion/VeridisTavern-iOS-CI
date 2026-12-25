@@ -1,0 +1,371 @@
+{
+  "app": {
+    "icon": "RosePath",
+    "count": 1001,
+    "visible": 12,
+    "lazy": 1000,
+    "openedMs": 783,
+    "first": 501,
+    "alternate": 73,
+    "reopened": 1000,
+    "last": 1499
+  },
+  "results": [
+    {
+      "heavy": false,
+      "rows": 1001,
+      "json": 664989,
+      "jsonl": 664987,
+      "pairs": [
+        {
+          "st": {
+            "decode": 80,
+            "elapsed": 80,
+            "pending": 0,
+            "save": 1
+          },
+          "vt": {
+            "decode": 4,
+            "elapsed": 4,
+            "pending": 0,
+            "save": 1
+          }
+        },
+        {
+          "vt": {
+            "decode": 4.999999999992724,
+            "elapsed": 4.999999999992724,
+            "pending": 0,
+            "save": 2
+          },
+          "st": {
+            "decode": 3,
+            "elapsed": 3,
+            "pending": 0,
+            "save": 1
+          }
+        },
+        {
+          "st": {
+            "decode": 4.000000000007276,
+            "elapsed": 4.000000000007276,
+            "pending": 0,
+            "save": 3
+          },
+          "vt": {
+            "decode": 3,
+            "elapsed": 3,
+            "pending": 0,
+            "save": 1
+          }
+        },
+        {
+          "vt": {
+            "decode": 2,
+            "elapsed": 2,
+            "pending": 0,
+            "save": 0
+          },
+          "st": {
+            "decode": 2,
+            "elapsed": 2,
+            "pending": 0,
+            "save": 1
+          }
+        },
+        {
+          "st": {
+            "decode": 2,
+            "elapsed": 2,
+            "pending": 0,
+            "save": 0
+          },
+          "vt": {
+            "decode": 6,
+            "elapsed": 6,
+            "pending": 0,
+            "save": 2
+          }
+        },
+        {
+          "vt": {
+            "decode": 1.999999999992724,
+            "elapsed": 1.999999999992724,
+            "pending": 0,
+            "save": 1.000000000007276
+          },
+          "st": {
+            "decode": 5,
+            "elapsed": 5,
+            "pending": 0,
+            "save": 1
+          }
+        },
+        {
+          "st": {
+            "decode": 3,
+            "elapsed": 3,
+            "pending": 0,
+            "save": 0
+          },
+          "vt": {
+            "decode": 7,
+            "elapsed": 7,
+            "pending": 0,
+            "save": 2
+          }
+        },
+        {
+          "vt": {
+            "decode": 6,
+            "elapsed": 6,
+            "pending": 0,
+            "save": 2
+          },
+          "st": {
+            "decode": 2,
+            "elapsed": 2,
+            "pending": 0,
+            "save": 0
+          }
+        },
+        {
+          "st": {
+            "decode": 5,
+            "elapsed": 5,
+            "pending": 0,
+            "save": 1
+          },
+          "vt": {
+            "decode": 3,
+            "elapsed": 3,
+            "pending": 0,
+            "save": 1
+          }
+        },
+        {
+          "vt": {
+            "decode": 6,
+            "elapsed": 6,
+            "pending": 0,
+            "save": 2
+          },
+          "st": {
+            "decode": 3,
+            "elapsed": 3,
+            "pending": 0,
+            "save": 2.000000000007276
+          }
+        },
+        {
+          "st": {
+            "decode": 5,
+            "elapsed": 5,
+            "pending": 0,
+            "save": 1
+          },
+          "vt": {
+            "decode": 6.000000000007276,
+            "elapsed": 6.000000000007276,
+            "pending": 0,
+            "save": 0.999999999992724
+          }
+        },
+        {
+          "vt": {
+            "decode": 6,
+            "elapsed": 6,
+            "pending": 0,
+            "save": 1
+          },
+          "st": {
+            "decode": 6,
+            "elapsed": 6,
+            "pending": 0,
+            "save": 1.999999999992724
+          }
+        }
+      ]
+    },
+    {
+      "heavy": true,
+      "rows": 1001,
+      "json": 19849309,
+      "jsonl": 19849307,
+      "pairs": [
+        {
+          "st": {
+            "decode": 135.99999999999272,
+            "elapsed": 135.99999999999272,
+            "pending": 0,
+            "save": 40
+          },
+          "vt": {
+            "decode": 86,
+            "elapsed": 87,
+            "pending": 989,
+            "save": 13
+          }
+        },
+        {
+          "vt": {
+            "decode": 114,
+            "elapsed": 115,
+            "pending": 989,
+            "save": 22
+          },
+          "st": {
+            "decode": 130,
+            "elapsed": 130,
+            "pending": 0,
+            "save": 37.000000000007276
+          }
+        },
+        {
+          "st": {
+            "decode": 119,
+            "elapsed": 119,
+            "pending": 0,
+            "save": 44
+          },
+          "vt": {
+            "decode": 73,
+            "elapsed": 74,
+            "pending": 989,
+            "save": 17
+          }
+        },
+        {
+          "vt": {
+            "decode": 96,
+            "elapsed": 98,
+            "pending": 989,
+            "save": 19
+          },
+          "st": {
+            "decode": 165,
+            "elapsed": 166,
+            "pending": 0,
+            "save": 37
+          }
+        },
+        {
+          "st": {
+            "decode": 245,
+            "elapsed": 245,
+            "pending": 0,
+            "save": 60
+          },
+          "vt": {
+            "decode": 84,
+            "elapsed": 85,
+            "pending": 989,
+            "save": 32
+          }
+        },
+        {
+          "vt": {
+            "decode": 115,
+            "elapsed": 117,
+            "pending": 989,
+            "save": 20
+          },
+          "st": {
+            "decode": 118.99999999999272,
+            "elapsed": 118.99999999999272,
+            "pending": 0,
+            "save": 31
+          }
+        },
+        {
+          "st": {
+            "decode": 153.00000000000728,
+            "elapsed": 153.00000000000728,
+            "pending": 0,
+            "save": 44.999999999992724
+          },
+          "vt": {
+            "decode": 103.99999999999272,
+            "elapsed": 106.99999999999272,
+            "pending": 989,
+            "save": 15.000000000007276
+          }
+        },
+        {
+          "vt": {
+            "decode": 125,
+            "elapsed": 126,
+            "pending": 989,
+            "save": 30
+          },
+          "st": {
+            "decode": 137,
+            "elapsed": 137,
+            "pending": 0,
+            "save": 40.000000000007276
+          }
+        },
+        {
+          "st": {
+            "decode": 211,
+            "elapsed": 211,
+            "pending": 0,
+            "save": 77
+          },
+          "vt": {
+            "decode": 112.00000000000728,
+            "elapsed": 113,
+            "pending": 989,
+            "save": 24
+          }
+        },
+        {
+          "vt": {
+            "decode": 123,
+            "elapsed": 124,
+            "pending": 989,
+            "save": 21
+          },
+          "st": {
+            "decode": 146,
+            "elapsed": 146,
+            "pending": 0,
+            "save": 57
+          }
+        },
+        {
+          "st": {
+            "decode": 303,
+            "elapsed": 303,
+            "pending": 0,
+            "save": 59
+          },
+          "vt": {
+            "decode": 105,
+            "elapsed": 106,
+            "pending": 989,
+            "save": 24
+          }
+        },
+        {
+          "vt": {
+            "decode": 111.00000000000728,
+            "elapsed": 112,
+            "pending": 989,
+            "save": 67
+          },
+          "st": {
+            "decode": 212.00000000000728,
+            "elapsed": 212.00000000000728,
+            "pending": 0,
+            "save": 36
+          }
+        }
+      ]
+    }
+  ],
+  "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+  "commit": "a05f7367c2f18ae11515ff3cc539f515b3f6ba74",
+  "probe": "read-save.mjs",
+  "harness": "2b5b134a04314a1c0bf017dff20b550259878ab8"
+}

@@ -3,13 +3,13 @@
 ![VeridisTavern](guide/banner.png)
 
 <p align="center"><b>把酒馆装进 iPhone，接着聊上次的故事。</b></p>
-<p align="center"><a href="https://github.com/The-Veridis-Lion/VeridisTavern-iOS-CI/actions/runs/51829628862"><b>下载 IPA · 1.0.0</b></a> · <a href="#第一次使用">安装</a> · <a href="guide/TESTS.md">优化与实测</a></p>
+<p align="center"><a href="https://github.com/The-Veridis-Lion/VeridisTavern-iOS-CI/actions/runs/51829628862/artifacts/17867041174"><b>下载 IPA · 1.0.0</b></a> · <a href="#第一次使用">安装</a> · <a href="guide/TESTS.md">优化与实测</a></p>
 
-## 千楼聊天实测
+## 1001 楼聊天实测
 
-![原版酒馆与 VeridisTavern 的对照。读取状态 74.5 → 67 毫秒，准备保存 39 → 15.5 毫秒。首次展开 1001 → 12 楼状态，只保存聊天设置时附带的正文 1001 → 0 楼。](guide/history.png)
+![原版酒馆与 VeridisTavern 的对照。大量状态下，解析 149.5 → 109.5 毫秒，准备保存 42 → 21.5 毫秒。普通聊天解析 3.5 → 5.5 毫秒，准备保存均为 1 毫秒。首次展开 1001 → 12 楼状态，只保存聊天设置时附带的正文 1001 → 0 楼。](guide/history.png)
 
-无第三方插件。仅测前端数据处理，取电脑 WebKit 12 轮的中位数。[测试方法](guide/TESTS.md)
+无第三方插件。图中用时为 iOS 模拟器 12 轮的中位数，只计前端处理。[测试方法](guide/TESTS.md)
 
 ## 第一次使用
 
@@ -20,14 +20,16 @@
 3. **开聊**　在「角色管理」里导入角色卡，选中角色，发出第一条消息。
 
 <details>
-<summary>还没有 AltStore？</summary>
+<summary>怎么下载和安装？</summary>
+
+[下载页](https://github.com/The-Veridis-Lion/VeridisTavern-iOS-CI/actions/runs/51829628862)中选 **VeridisTavern-1.0.0-iPhone**。本次 GitHub 测试包保留至 2027 年 1 月 8 日。
 
 用电脑安装 AltStore Classic，按系统选择 [Windows 教程](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) 或 [Mac 教程](https://faq.altstore.io/altstore-classic/how-to-install-altstore-macos)。[续签说明](https://faq.altstore.io/altstore-classic/your-altstore)
 
 </details>
 
 <details>
-<summary>怎么把电脑上的聊天搬过来？</summary>
+<summary>怎么把电脑里的聊天搬过来？</summary>
 
 电脑酒馆「用户设置 → 帐户 → 下载备份」。把 ZIP 原样传到手机，在「扩展 → 数据迁移 → 导入数据归档包」选中它。
 
