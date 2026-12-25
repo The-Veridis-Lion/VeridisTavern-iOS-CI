@@ -1,17 +1,26 @@
-name: WKWebView history comparison
+name: G3 simulator history timing
 on:
   push:
     branches: ['experiment/ios-variables-1225-0956']
 permissions:
   contents: read
+  actions: read
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 7
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: variables
-      - name: Run both readers on one iPhone simulator
-        run: bash variables/run.sh
+          sparse-checkout: |
+            variables
+            bench-m2/ci-ios/icon-check
+      - name: Get the existing G3 simulator build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51744432296 -n VT-Icons-Simulator -D "$RUNNER_TEMP/build"
+          ditto -x -k "$RUNNER_TEMP/build/VT-Icons-Simulator.zip" "$RUNNER_TEMP/client"
+      - name: Compare native reads on a fresh iPhone Simulator
+        run: bash variables/app.sh
