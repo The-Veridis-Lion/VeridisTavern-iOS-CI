@@ -1,0 +1,703 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WKWebView JSONL benchmark</title></head>
+<body>Checking synthetic histories…
+<script>
+'use strict';
+// TauriTavern JSONL reader, before and after. Same sources as the application
+// with ES module declarations replaced by closures for an offline file URL.
+const readers = [
+(() => {
+const textEncoder = new TextEncoder();
+
+/** Encode immutable text fragments without allocating a complete UTF-8 document. */
+function* textFragmentsToByteChunks(fragments, maxChunkBytes, separator = '') {
+    if (!Number.isSafeInteger(maxChunkBytes) || maxChunkBytes < 4) {
+        throw new Error('maxChunkBytes must fit at least one UTF-8 character (4 bytes)');
+    }
+
+    // Size small commits by their UTF-8 upper bound: three bytes per UTF-16 code unit.
+    const upperBound = fragments.reduce((size, text) => size + (text.length + separator.length) * 3, 0);
+    const capacity = Math.min(maxChunkBytes, Math.max(4, upperBound));
+    let frame = new Uint8Array(capacity);
+    let used = 0;
+    let first = true;
+    for (const fragment of fragments) {
+        for (const text of first ? [fragment] : [separator, fragment]) {
+            let offset = 0;
+            while (offset < text.length) {
+                if (frame.length - used < 4) {
+                    yield frame.subarray(0, used);
+                    frame = new Uint8Array(capacity);
+                    used = 0;
+                }
+                let end = Math.min(offset + frame.length - used, text.length);
+                // A bounded substring must not split a UTF-16 surrogate pair.
+                const last = text.charCodeAt(end - 1);
+                if (end < text.length && last >= 0xD800 && last <= 0xDBFF) end -= 1;
+                const { read, written } = textEncoder.encodeInto(
+                    text.slice(offset, end),
+                    frame.subarray(used),
+                );
+                offset += read;
+                used += written;
+            }
+        }
+        first = false;
+    }
+    if (used > 0) yield frame.subarray(0, used);
+}
+
+function isJsonWhitespace(code) {
+    return code === 0x20 || code === 0x09 || code === 0x0A || code === 0x0D;
+}
+
+function trimJsonWhitespaceRange(value, start = 0) {
+    let end = value.length;
+    while (start < end && isJsonWhitespace(value.charCodeAt(start))) start += 1;
+    while (end > start && isJsonWhitespace(value.charCodeAt(end - 1))) end -= 1;
+    return [start, end];
+}
+
+function assertHeader(header) {
+    const metadata = header.chat_metadata;
+    if (!metadata || !Object.hasOwn(metadata, 'integrity')) return;
+
+    const value = metadata.integrity;
+    if (typeof value !== 'string' || value.length === 0) {
+        throw new Error('Chat header integrity must be a non-empty string');
+    }
+}
+
+/** Parses one record; message slices have no header or BOM preamble of their own. */
+function parseJsonlRecord(text, lineNumber) {
+    try {
+        const record = JSON.parse(text);
+        if (!record || typeof record !== 'object' || Array.isArray(record)) {
+            throw new Error('Chat record must be an object');
+        }
+        return record;
+    } catch (error) {
+        throw new Error(`Invalid JSONL at line ${lineNumber}`, { cause: error });
+    }
+}
+
+function createJsonlParser(hasHeader = true) {
+    let headerPending = hasHeader;
+    let bomConsumed = false;
+    let lineNumber = 0;
+
+    return (line) => {
+        lineNumber += 1;
+        let [start, end] = trimJsonWhitespaceRange(line);
+        if (headerPending && !bomConsumed && line.charCodeAt(start) === 0xFEFF) {
+            bomConsumed = true;
+            [start, end] = trimJsonWhitespaceRange(line, start + 1);
+        }
+        if (start === end) return undefined;
+
+        const record = parseJsonlRecord(line.slice(start, end), lineNumber);
+        if (headerPending) {
+            try {
+                assertHeader(record);
+            } catch (error) {
+                throw new Error(`Invalid JSONL header at line ${lineNumber}`, { cause: error });
+            }
+            headerPending = false;
+        }
+        return record;
+    };
+}
+
+/** Captures all records before asynchronous transport can observe later mutations. */
+function serializeChatPayload(payload) {
+    if (!Array.isArray(payload)) {
+        throw new Error('Chat payload must be an array');
+    }
+    if (payload.length === 0) throw new Error('Chat payload must contain a header');
+    const records = [];
+
+    for (let index = 0; index < payload.length; index += 1) {
+        const record = JSON.stringify(payload[index]);
+        if (record?.[0] !== '{') throw new Error(`Chat payload entry at index ${index} must serialize to an object`);
+        records.push(record);
+    }
+
+    return records;
+}
+
+function payloadToJsonl(payload) {
+    return serializeChatPayload(payload).join('\n');
+}
+
+function jsonlToPayload(text) {
+    if (!text) {
+        return [];
+    }
+
+    const input = String(text);
+    const payload = [];
+    let cursor = 0;
+    const parseLine = createJsonlParser();
+
+    while (cursor <= input.length) {
+        const nextNewline = input.indexOf('\n', cursor);
+        const end = nextNewline === -1 ? input.length : nextNewline;
+        const line = input.slice(cursor, end);
+        const parsed = parseLine(line);
+        if (parsed !== undefined) payload.push(parsed);
+
+        if (nextNewline === -1) {
+            break;
+        }
+
+        cursor = nextNewline + 1;
+    }
+
+    return payload;
+}
+
+async function visitJsonlStream(stream, visit, { hasHeader = true } = {}) {
+    const reader = stream.getReader();
+    // Preserve the BOM for the document parser; decoding must never repair invalid UTF-8.
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    const lineFragments = [];
+    const parseLine = createJsonlParser(hasHeader);
+
+    function visitLine(rawLine) {
+        const parsed = parseLine(rawLine);
+        if (parsed !== undefined) visit(parsed);
+    }
+
+    function consumeText(text) {
+        let start = 0;
+        while (true) {
+            const newlineIndex = text.indexOf('\n', start);
+            if (newlineIndex === -1) {
+                if (start < text.length) {
+                    lineFragments.push(text.slice(start));
+                }
+                return;
+            }
+
+            lineFragments.push(text.slice(start, newlineIndex));
+            visitLine(lineFragments.join(''));
+            lineFragments.length = 0;
+            start = newlineIndex + 1;
+        }
+    }
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+                break;
+            }
+
+            consumeText(decoder.decode(value, { stream: true }));
+        }
+
+        consumeText(decoder.decode());
+        if (lineFragments.length > 0) {
+            visitLine(lineFragments.join(''));
+        }
+    } catch (error) {
+        try {
+            await reader.cancel();
+        } catch {
+            // ignore cancellation errors
+        }
+        throw error;
+    } finally {
+        reader.releaseLock();
+    }
+}
+
+async function jsonlStreamToPayload(stream, options) {
+    const payload = [];
+    await visitJsonlStream(stream, (entry) => payload.push(entry), options);
+
+    return payload;
+}
+
+function* jsonlRecordsToByteChunks(records, { maxChunkBytes = 4 * 1024 * 1024 } = {}) {
+    yield* textFragmentsToByteChunks(records, maxChunkBytes, '\n');
+}
+return { jsonlStreamToPayload, serializeChatPayload, payloadToJsonl };
+})(),
+(() => {
+const textEncoder = new TextEncoder();
+
+/** Encode immutable text fragments without allocating a complete UTF-8 document. */
+function* textFragmentsToByteChunks(fragments, maxChunkBytes, separator = '') {
+    if (!Number.isSafeInteger(maxChunkBytes) || maxChunkBytes < 4) {
+        throw new Error('maxChunkBytes must fit at least one UTF-8 character (4 bytes)');
+    }
+
+    // Size small commits by their UTF-8 upper bound: three bytes per UTF-16 code unit.
+    const upperBound = fragments.reduce((size, text) => size + (text.length + separator.length) * 3, 0);
+    const capacity = Math.min(maxChunkBytes, Math.max(4, upperBound));
+    let frame = new Uint8Array(capacity);
+    let used = 0;
+    let first = true;
+    for (const fragment of fragments) {
+        for (const text of first ? [fragment] : [separator, fragment]) {
+            let offset = 0;
+            while (offset < text.length) {
+                if (frame.length - used < 4) {
+                    yield frame.subarray(0, used);
+                    frame = new Uint8Array(capacity);
+                    used = 0;
+                }
+                let end = Math.min(offset + frame.length - used, text.length);
+                // A bounded substring must not split a UTF-16 surrogate pair.
+                const last = text.charCodeAt(end - 1);
+                if (end < text.length && last >= 0xD800 && last <= 0xDBFF) end -= 1;
+                const { read, written } = textEncoder.encodeInto(
+                    text.slice(offset, end),
+                    frame.subarray(used),
+                );
+                offset += read;
+                used += written;
+            }
+        }
+        first = false;
+    }
+    if (used > 0) yield frame.subarray(0, used);
+}
+
+// Only large, compact snapshots with many fields justify keeping a separate
+// source slice. Sizes below are UTF-16 code units, not bytes.
+const MIN_CHARS = 8192;
+const SAMPLE_CHARS = 1024;
+const MIN_FIELDS = 8;
+const FIELD = '"variables":';
+const unread = new WeakMap();
+
+// Check the complete grammar of the skipped value before accepting the chat.
+// This recognizes a subset of JSON (compact data, bounded nesting). Anything
+// outside it is handled by the native parser, including error reporting.
+// ASCII codes used below are the structural punctuation in compact JSON.
+const QUOTE = 34, COMMA = 44, COLON = 58, BACKSLASH = 92;
+const ARRAY = 91, ARRAY_END = 93, OBJECT = 123, OBJECT_END = 125;
+const escape = /["\\/bfnrt]|u[\da-fA-F]{4}/y;
+const fraction = /\.\d+(?:[eE][+-]?\d+)?|[eE][+-]?\d+/y;
+
+function stringEnd(text, start) {
+    for (let pos = start + 1; pos < text.length; pos++) {
+        const code = text.charCodeAt(pos);
+        if (code === QUOTE) return pos + 1;
+        if (code < 32) return -1;
+        if (code === BACKSLASH) {
+            escape.lastIndex = pos + 1;
+            if (!escape.test(text)) return -1;
+            pos = escape.lastIndex - 1;
+        }
+    }
+    return -1;
+}
+
+function numberEnd(text, pos) {
+    if (text.charCodeAt(pos) === 45) pos++;
+    const first = text.charCodeAt(pos) - 48;
+    if (!(first >= 0 && first <= 9)) return -1;
+    pos++;
+    if (first > 0) {
+        while (pos < text.length) {
+            const digit = text.charCodeAt(pos) - 48;
+            if (digit < 0 || digit > 9) break;
+            pos++;
+        }
+    }
+    const suffix = text.charCodeAt(pos);
+    if (suffix !== 46 && suffix !== 69 && suffix !== 101) return pos;
+    fraction.lastIndex = pos;
+    return fraction.test(text) ? fraction.lastIndex : -1;
+}
+
+function valueEnd(text, start, depth) {
+    const first = text.charCodeAt(start);
+    if (first === QUOTE) return stringEnd(text, start);
+    if (first === 116) return text.startsWith('true', start) ? start + 4 : -1;
+    if (first === 110) return text.startsWith('null', start) ? start + 4 : -1;
+    if (first === 102) return text.startsWith('false', start) ? start + 5 : -1;
+    if (first !== ARRAY && first !== OBJECT) return numberEnd(text, start);
+    if (depth >= 64) return -1;
+    const close = first === ARRAY ? ARRAY_END : OBJECT_END;
+    let pos = start + 1;
+    if (text.charCodeAt(pos) === close) return pos + 1;
+    while (pos < text.length) {
+        if (first === OBJECT) {
+            if (text.charCodeAt(pos) !== QUOTE) return -1;
+            pos = stringEnd(text, pos);
+            if (pos < 0 || text.charCodeAt(pos++) !== COLON) return -1;
+        }
+        pos = valueEnd(text, pos, depth + 1);
+        if (pos < 0) return -1;
+        const token = text.charCodeAt(pos++);
+        if (token === close) return pos;
+        if (token !== COMMA) return -1;
+    }
+    return -1;
+}
+
+// A message owns its snapshot even if it moves or becomes the last message.
+// The first synchronous read returns the real object, including every swipe.
+// An explicit write supersedes the old value without loading it.
+function deferVariables(message, source) {
+    let resolved;
+    function publish(value) {
+        const descriptor = Object.getOwnPropertyDescriptor(message, 'variables');
+        if (descriptor?.get === read && descriptor.configurable) {
+            Object.defineProperty(message, 'variables', {
+                value, writable: true, configurable: true, enumerable: descriptor.enumerable,
+            });
+        }
+        resolved = value;
+        unread.delete(read);
+    }
+    function read() {
+        const raw = unread.get(read);
+        if (raw !== undefined) publish(JSON.parse(raw));
+        return resolved;
+    }
+    Object.defineProperty(message, 'variables', {
+        configurable: true, enumerable: true, get: read,
+        set(value) {
+            if (Object.isFrozen(message)) throw new TypeError('Cannot overwrite frozen message variables');
+            publish(value);
+        },
+    });
+    unread.set(read, source);
+    return message;
+}
+
+function parseChatMessage(text) {
+    if (text.length < MIN_CHARS) return JSON.parse(text);
+    const key = text.indexOf(FIELD);
+    if (key < 0) return JSON.parse(text);
+    const start = key + FIELD.length;
+    if (text.length - start < MIN_CHARS || (text[start] !== '[' && text[start] !== '{')) return JSON.parse(text);
+    // Dense snapshots create many objects. For a handful of long strings the
+    // native parser is cheaper than scanning and retaining a second slice.
+    const sample = text.slice(start, start + SAMPLE_CHARS);
+    let pos = 0;
+    for (let i = 0; i < MIN_FIELDS; i++) {
+        const colon = sample.indexOf('":', pos);
+        if (colon < 0) return JSON.parse(text);
+        pos = colon + 2;
+    }
+    const end = valueEnd(text, start, 0);
+    if (end - start < MIN_CHARS) return JSON.parse(text);
+
+    // Only substitute a unique, literal, top-level field. Ambiguous spellings
+    // (including escaped and duplicate keys) retain native last-key semantics.
+    const before = text.slice(0, key);
+    const after = text.slice(end);
+    if (before.includes('"variables"') || after.includes('"variables"') ||
+        before.includes('\\u') || after.includes('\\u')) return JSON.parse(text);
+    const message = JSON.parse(before + FIELD + 'null' + after);
+    if (!message || !Object.hasOwn(message, 'variables') || message.variables !== null) return JSON.parse(text);
+    return deferVariables(message, text.slice(start, end));
+}
+
+function serializeChatMessage(message) {
+    if (!message || typeof message !== 'object') return JSON.stringify(message);
+    const field = Object.getOwnPropertyDescriptor(message, 'variables');
+    const raw = field?.get && unread.get(field.get);
+    if (raw === undefined || !field.enumerable || 'toJSON' in message) return JSON.stringify(message);
+
+    // Snapshot without swapping properties on the live object. Only reuse the
+    // original field while the exact unread accessor still owns it. A delete,
+    // replacement, nested mutation or ordinary JSON.stringify sees live data.
+    const shell = Object.create(null);
+    for (const key of Object.keys(message)) {
+        if (key === 'variables') {
+            shell[key] = null;
+            continue;
+        }
+        const own = Object.getOwnPropertyDescriptor(message, key);
+        if (!own || !('value' in own)) return JSON.stringify(message);
+        shell[key] = own.value;
+    }
+    const text = JSON.stringify(shell);
+    // Custom serialization of a sibling can access or replace this field.
+    // Never reinsert a snapshot if ownership changed during serialization.
+    if (unread.get(field.get) !== raw || Object.getOwnPropertyDescriptor(message, 'variables')?.get !== field.get) {
+        throw new Error('Message variables changed while capturing chat');
+    }
+    const marker = '"variables":null';
+    const pos = text.indexOf(marker);
+    if (pos < 0 || text.indexOf(marker, pos + 1) >= 0) return JSON.stringify(message);
+    return text.slice(0, pos + FIELD.length) + raw + text.slice(pos + marker.length);
+}
+
+function isJsonWhitespace(code) {
+    return code === 0x20 || code === 0x09 || code === 0x0A || code === 0x0D;
+}
+
+function trimJsonWhitespaceRange(value, start = 0) {
+    let end = value.length;
+    while (start < end && isJsonWhitespace(value.charCodeAt(start))) start += 1;
+    while (end > start && isJsonWhitespace(value.charCodeAt(end - 1))) end -= 1;
+    return [start, end];
+}
+
+function assertHeader(header) {
+    const metadata = header.chat_metadata;
+    if (!metadata || !Object.hasOwn(metadata, 'integrity')) return;
+
+    const value = metadata.integrity;
+    if (typeof value !== 'string' || value.length === 0) {
+        throw new Error('Chat header integrity must be a non-empty string');
+    }
+}
+
+/** Parses one record; message slices have no header or BOM preamble of their own. */
+function parseJsonlRecord(text, lineNumber, parse = JSON.parse) {
+    try {
+        const record = parse(text);
+        if (!record || typeof record !== 'object' || Array.isArray(record)) {
+            throw new Error('Chat record must be an object');
+        }
+        return record;
+    } catch (error) {
+        throw new Error(`Invalid JSONL at line ${lineNumber}`, { cause: error });
+    }
+}
+
+function createJsonlParser(hasHeader = true, parseMessage = JSON.parse) {
+    let headerPending = hasHeader;
+    let bomConsumed = false;
+    let lineNumber = 0;
+
+    return (line) => {
+        lineNumber += 1;
+        let [start, end] = trimJsonWhitespaceRange(line);
+        if (headerPending && !bomConsumed && line.charCodeAt(start) === 0xFEFF) {
+            bomConsumed = true;
+            [start, end] = trimJsonWhitespaceRange(line, start + 1);
+        }
+        if (start === end) return undefined;
+
+        const record = parseJsonlRecord(line.slice(start, end), lineNumber, headerPending ? JSON.parse : parseMessage);
+        if (headerPending) {
+            try {
+                assertHeader(record);
+            } catch (error) {
+                throw new Error(`Invalid JSONL header at line ${lineNumber}`, { cause: error });
+            }
+            headerPending = false;
+        }
+        return record;
+    };
+}
+
+/** Captures all records before asynchronous transport can observe later mutations. */
+function serializeChatPayload(payload) {
+    if (!Array.isArray(payload)) {
+        throw new Error('Chat payload must be an array');
+    }
+    if (payload.length === 0) throw new Error('Chat payload must contain a header');
+    const records = [];
+
+    for (let index = 0; index < payload.length; index += 1) {
+        const record = index === 0 ? JSON.stringify(payload[index]) : serializeChatMessage(payload[index]);
+        if (record?.[0] !== '{') throw new Error(`Chat payload entry at index ${index} must serialize to an object`);
+        records.push(record);
+    }
+
+    return records;
+}
+
+function payloadToJsonl(payload) {
+    return serializeChatPayload(payload).join('\n');
+}
+
+function jsonlToPayload(text) {
+    if (!text) {
+        return [];
+    }
+
+    const input = String(text);
+    const payload = [];
+    let cursor = 0;
+    const parseLine = createJsonlParser();
+
+    while (cursor <= input.length) {
+        const nextNewline = input.indexOf('\n', cursor);
+        const end = nextNewline === -1 ? input.length : nextNewline;
+        const line = input.slice(cursor, end);
+        const parsed = parseLine(line);
+        if (parsed !== undefined) payload.push(parsed);
+
+        if (nextNewline === -1) {
+            break;
+        }
+
+        cursor = nextNewline + 1;
+    }
+
+    return payload;
+}
+
+async function visitJsonlStream(stream, visit, { hasHeader = true, parseMessage = JSON.parse } = {}) {
+    const reader = stream.getReader();
+    // Preserve the BOM for the document parser; decoding must never repair invalid UTF-8.
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    const lineFragments = [];
+    const parseLine = createJsonlParser(hasHeader, parseMessage);
+
+    function visitLine(rawLine) {
+        const parsed = parseLine(rawLine);
+        if (parsed !== undefined) visit(parsed);
+    }
+
+    function consumeText(text) {
+        let start = 0;
+        while (true) {
+            const newlineIndex = text.indexOf('\n', start);
+            if (newlineIndex === -1) {
+                if (start < text.length) {
+                    lineFragments.push(text.slice(start));
+                }
+                return;
+            }
+
+            lineFragments.push(text.slice(start, newlineIndex));
+            visitLine(lineFragments.join(''));
+            lineFragments.length = 0;
+            start = newlineIndex + 1;
+        }
+    }
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+                break;
+            }
+
+            consumeText(decoder.decode(value, { stream: true }));
+        }
+
+        consumeText(decoder.decode());
+        if (lineFragments.length > 0) {
+            visitLine(lineFragments.join(''));
+        }
+    } catch (error) {
+        try {
+            await reader.cancel();
+        } catch {
+            // ignore cancellation errors
+        }
+        throw error;
+    } finally {
+        reader.releaseLock();
+    }
+}
+
+async function jsonlStreamToPayload(stream, { hasHeader = true } = {}) {
+    const payload = [];
+    await visitJsonlStream(stream, (entry) => payload.push(entry), {
+        hasHeader, parseMessage: hasHeader ? parseChatMessage : JSON.parse,
+    });
+
+    return payload;
+}
+
+function* jsonlRecordsToByteChunks(records, { maxChunkBytes = 4 * 1024 * 1024 } = {}) {
+    yield* textFragmentsToByteChunks(records, maxChunkBytes, '\n');
+}
+return { jsonlStreamToPayload, serializeChatPayload, payloadToJsonl };
+})()
+];
+async function compare({ rounds, kinds }) {
+    const io = readers;
+    const enc = new TextEncoder();
+    const frame = () => new Promise(done=>requestAnimationFrame(done));
+    const check = (v,why) => { if (!v) throw new Error(why); };
+    function synthetic(kind,i) {
+        const stat_data = { gold:500+i, note:'晴朗的夜晚。', slots:[true,false,null] };
+        if (kind === 'strings') stat_data.pad=Array(12).fill('云'.repeat(340));
+        if (kind === 'objects' || kind === 'all') stat_data.items = Array.from({length:160},(_,j)=>({
+            name:'虚构记录'+j,score:j,index:i,label:'木',active:true,stats:[1,2,3,4],bag:{id:j,qty:i}
+        }));
+        if (kind === 'mixed') stat_data.items = Array.from({length:36},(_,j)=>({
+            title:'占位符'+j,score:i,amount:j,text:'村庄旁有一条小河。'.repeat(12),
+        }));
+        return JSON.stringify({ name:'Review', mes:'第'+i+'楼 '+ '这是示例文本。'.repeat(8),is_user:false,
+            extra:{}, swipe_id:1, swipes:['alternate','main'],variables:[{score:73},{stat_data}],variables_initialized:[true,true] });
+    }
+    const results=[];
+    for (const kind of kinds) {
+        const rows=kind==='short'?31:1001;
+        const count=kind==='all'?rows:12;
+        const repeats=kind==='short'?32:1;
+        const lines = ['{"chat_metadata":{"integrity":"fixture"}}',...Array.from({length:rows},(_,i)=>synthetic(kind,i))];
+        const text=lines.join('\n');
+        const bytes=enc.encode(text);
+        const open = (which) => {
+            let p=0;
+            return io[which].jsonlStreamToPayload(new ReadableStream({pull(c){
+                if(p===bytes.length)return c.close();
+                const next=bytes.subarray(p,p+4*1024*1024);
+                c.enqueue(next);
+                p+=next.length;
+            }}));
+        };
+        const pending = array => array.filter(m=>Object.getOwnPropertyDescriptor(m,'variables')?.get).length;
+        const probe = await open(1);
+        const initial=pending(probe);
+        check(io[1].payloadToJsonl(probe)===text,'untouched round trip');
+        check(initial===pending(probe),'save materialized variables');
+        for (let i=rows;i>rows-count;i--)check(probe[i].variables[1].stat_data.gold===499+i,'tail read');
+        const afterTail=pending(probe);
+        probe.splice(2);
+        const retained=probe[1];
+        check(retained.variables[retained.swipe_id].stat_data.gold===500,'rollback');
+        retained.variables[1].stat_data.gold+=1;
+        const saved=io[1].serializeChatPayload(probe);
+        check(saved.length===2 && JSON.parse(saved[1]).variables[1].stat_data.gold===501,'saved increment');
+        check(retained.variables[0].score===73,'other swipe');
+
+        async function run(side) {
+            let load=0,tail=0,save=0;
+            for (let step=0;step<repeats;step++) {
+                const t=performance.now();
+                const data=await open(side);
+                const loaded=performance.now();
+                let total=0;
+                for (let i=rows;i>rows-count;i--) total+=data[i].variables[1].stat_data.gold;
+                const read=performance.now();
+                const snapshot=io[side].serializeChatPayload(data);
+                const done=performance.now();
+                check(total===(499+rows+499+rows-count+1)*count/2 && snapshot.length===rows+1,'sums');
+                check(snapshot[15]===lines[15] && snapshot[rows]===lines[rows],'snapshot');
+                load+=loaded-t;
+                tail+=read-loaded;
+                save+=done-read;
+            }
+            return {load:load/repeats, tail:tail/repeats, openAndTail:(load+tail)/repeats, save:save/repeats, combined:(load+tail+save)/repeats};
+        }
+        const pairs=[];
+        for(let i=-2;i<rounds;i++) {
+            const pair=[];
+            for(const side of (i%2?[1,0]:[0,1])) {
+                await frame();
+                pair[side]=await run(side);
+            }
+            if (i>=0) pairs.push(pair);
+        }
+        results.push({kind,rows,count,repeats,bytes:bytes.byteLength,initial,afterTail,pairs});
+    }
+    return results;
+}
+
+function report(result) {
+    window.benchReport = result;
+    document.body.textContent = result.error || 'Complete';
+    window.webkit?.messageHandlers?.result?.postMessage(JSON.stringify(result));
+}
+compare({ rounds: location.hash === '#quick' ? 2 : 12, kinds: ['short','small','strings','mixed','objects','all'] })
+    .then(results => report({ userAgent: navigator.userAgent, results }))
+    .catch(error => report({error: String(error), stack:error.stack}));
+</script></body></html>

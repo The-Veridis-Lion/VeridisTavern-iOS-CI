@@ -1,0 +1,17 @@
+name: WKWebView history comparison
+on:
+  push:
+    branches: ['experiment/ios-variables-1225-0956']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: variables
+      - name: Run both readers on one iPhone simulator
+        run: bash variables/run.sh
