@@ -1,0 +1,3143 @@
+{
+  "source": "https://github.com/The-Veridis-Lion/VeridisTavern-iOS-CI/actions/runs/51845137336",
+  "units": "ms except counts, text lengths and metadata",
+  "summary": {
+    "switch-rich": {
+      "dom": {
+        "st": 132,
+        "vt": 118,
+        "difference": 14,
+        "reduction": 11,
+        "range": [
+          [120,216],
+          [103,180]
+        ]
+      },
+      "frame": {
+        "st": 277,
+        "vt": 155,
+        "difference": 122,
+        "reduction": 44,
+        "range": [
+          [215,385],
+          [127,234]
+        ]
+      },
+      "done": {
+        "st": 481,
+        "vt": 327,
+        "difference": 154,
+        "reduction": 32,
+        "range": [
+          [396,659],
+          [243,500]
+        ]
+      }
+    },
+    "reload-rich": {
+      "dom": {
+        "st": 162,
+        "vt": 136,
+        "difference": 26,
+        "reduction": 16,
+        "range": [
+          [130,221],
+          [110,221]
+        ]
+      },
+      "frame": {
+        "st": 321,
+        "vt": 270,
+        "difference": 51,
+        "reduction": 16,
+        "range": [
+          [254,376],
+          [223,412]
+        ]
+      },
+      "done": {
+        "st": 286,
+        "vt": 257,
+        "difference": 29,
+        "reduction": 10,
+        "range": [
+          [234,341],
+          [210,383]
+        ]
+      }
+    },
+    "render-rich": {
+      "initial": {
+        "st": 83,
+        "vt": 89,
+        "difference": -6,
+        "reduction": -7,
+        "range": [
+          [56,135],
+          [70,142]
+        ]
+      },
+      "more": {
+        "st": 174,
+        "vt": 175,
+        "difference": -1,
+        "reduction": -1,
+        "range": [
+          [133,247],
+          [158,204]
+        ]
+      },
+      "buttons": {
+        "st": 72,
+        "vt": 5,
+        "difference": 67,
+        "reduction": 93,
+        "range": [
+          [57,105],
+          [3,12]
+        ]
+      },
+      "editing": {
+        "st": 20,
+        "vt": 6,
+        "difference": 14,
+        "reduction": 70,
+        "range": [
+          [17,35],
+          [4,12]
+        ]
+      },
+      "update": {
+        "st": 49,
+        "vt": 66,
+        "difference": -17,
+        "reduction": -35,
+        "range": [
+          [39,69],
+          [44,83]
+        ]
+      },
+      "format": {
+        "st": 17,
+        "vt": 30,
+        "difference": -13,
+        "reduction": -76,
+        "range": [
+          [9,25],
+          [18,37]
+        ]
+      }
+    },
+    "switch-plain": {
+      "dom": {
+        "st": 130,
+        "vt": 60,
+        "difference": 70,
+        "reduction": 54,
+        "range": [
+          [96,169],
+          [46,108]
+        ]
+      },
+      "frame": {
+        "st": 313,
+        "vt": 86,
+        "difference": 227,
+        "reduction": 73,
+        "range": [
+          [180,336],
+          [61,142]
+        ]
+      },
+      "done": {
+        "st": 443,
+        "vt": 190,
+        "difference": 253,
+        "reduction": 57,
+        "range": [
+          [342,1000],
+          [160,290]
+        ]
+      }
+    },
+    "reload-plain": {
+      "dom": {
+        "st": 143,
+        "vt": 86,
+        "difference": 57,
+        "reduction": 40,
+        "range": [
+          [83,162],
+          [61,159]
+        ]
+      },
+      "frame": {
+        "st": 282,
+        "vt": 192,
+        "difference": 90,
+        "reduction": 32,
+        "range": [
+          [190,374],
+          [136,290]
+        ]
+      },
+      "done": {
+        "st": 260,
+        "vt": 189,
+        "difference": 71,
+        "reduction": 27,
+        "range": [
+          [163,305],
+          [128,276]
+        ]
+      }
+    },
+    "render-plain": {
+      "initial": {
+        "st": 71,
+        "vt": 49,
+        "difference": 22,
+        "reduction": 31,
+        "range": [
+          [42,91],
+          [38,163]
+        ]
+      },
+      "more": {
+        "st": 137,
+        "vt": 117,
+        "difference": 20,
+        "reduction": 15,
+        "range": [
+          [122,201],
+          [94,184]
+        ]
+      },
+      "buttons": {
+        "st": 83,
+        "vt": 5,
+        "difference": 78,
+        "reduction": 94,
+        "range": [
+          [64,115],
+          [3,8]
+        ]
+      },
+      "editing": {
+        "st": 27,
+        "vt": 7,
+        "difference": 20,
+        "reduction": 74,
+        "range": [
+          [16,42],
+          [5,13]
+        ]
+      },
+      "update": {
+        "st": 43,
+        "vt": 41,
+        "difference": 2,
+        "reduction": 5,
+        "range": [
+          [29,48],
+          [36,72]
+        ]
+      },
+      "format": {
+        "st": 7,
+        "vt": 6,
+        "difference": 1,
+        "reduction": 14,
+        "range": [
+          [3,8],
+          [3,18]
+        ]
+      }
+    },
+    "switch-long": {
+      "dom": {
+        "st": 1706,
+        "vt": 268,
+        "difference": 1438,
+        "reduction": 84,
+        "range": [
+          [1405,1859],
+          [161,354]
+        ]
+      },
+      "frame": {
+        "st": 1909,
+        "vt": 309,
+        "difference": 1600,
+        "reduction": 84,
+        "range": [
+          [1527,1998],
+          [174,389]
+        ]
+      },
+      "done": {
+        "st": 2068,
+        "vt": 413,
+        "difference": 1655,
+        "reduction": 80,
+        "range": [
+          [1650,2512],
+          [296,543]
+        ]
+      }
+    },
+    "reload-long": {
+      "dom": {
+        "st": 1321,
+        "vt": 231,
+        "difference": 1090,
+        "reduction": 83,
+        "range": [
+          [1019,1592],
+          [217,303]
+        ]
+      },
+      "frame": {
+        "st": 1430,
+        "vt": 344,
+        "difference": 1086,
+        "reduction": 76,
+        "range": [
+          [1138,1680],
+          [305,486]
+        ]
+      },
+      "done": {
+        "st": 1405,
+        "vt": 333,
+        "difference": 1072,
+        "reduction": 76,
+        "range": [
+          [1111,1665],
+          [294,467]
+        ]
+      }
+    },
+    "persist": {
+      "metadata": {
+        "st": 1412,
+        "vt": 77,
+        "difference": 1335,
+        "reduction": 95,
+        "range": [
+          [951,1597],
+          [66,87]
+        ]
+      },
+      "full": {
+        "st": 1107,
+        "vt": 388,
+        "difference": 719,
+        "reduction": 65,
+        "range": [
+          [896,1500],
+          [332,517]
+        ]
+      }
+    },
+    "stream-long": {
+      "chunks": {
+        "st": 72,
+        "vt": 72,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [72,72],
+          [72,72]
+        ]
+      },
+      "prompt": {
+        "st": 5653,
+        "vt": 5653,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [5653,5653],
+          [5653,5653]
+        ]
+      },
+      "chars": {
+        "st": 3661,
+        "vt": 3661,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [3661,3661],
+          [3661,3661]
+        ]
+      },
+      "prepare": {
+        "st": 292,
+        "vt": 170,
+        "difference": 122,
+        "reduction": 42,
+        "range": [
+          [256,541],
+          [138,241]
+        ]
+      },
+      "first": {
+        "st": 50,
+        "vt": 44,
+        "difference": 6,
+        "reduction": 12,
+        "range": [
+          [7,75],
+          [7,58]
+        ]
+      },
+      "total": {
+        "st": 3861,
+        "vt": 3483,
+        "difference": 378,
+        "reduction": 10,
+        "range": [
+          [3762,4036],
+          [3434,3562]
+        ]
+      },
+      "finalMs": {
+        "st": 21,
+        "vt": 26,
+        "difference": -5,
+        "reduction": -24,
+        "range": [
+          [15,29],
+          [20,39]
+        ]
+      },
+      "updates": {
+        "st": 68,
+        "vt": 71,
+        "difference": -3,
+        "reduction": -4,
+        "range": [
+          [66,71],
+          [70,71]
+        ]
+      },
+      "work": {
+        "st": 1111,
+        "vt": 322,
+        "difference": 789,
+        "reduction": 71,
+        "range": [
+          [1087,1219],
+          [281,392]
+        ]
+      },
+      "perUpdate": {
+        "st": 16.34,
+        "vt": 4.54,
+        "difference": 11.8,
+        "reduction": 72,
+        "range": [
+          [15.31,17.7],
+          [3.96,5.52]
+        ]
+      },
+      "p95Update": {
+        "st": 27,
+        "vt": 7,
+        "difference": 20,
+        "reduction": 74,
+        "range": [
+          [24,29],
+          [6,10]
+        ]
+      },
+      "p95Gap": {
+        "st": 39,
+        "vt": 45,
+        "difference": -6,
+        "reduction": -15,
+        "range": [
+          [37,47],
+          [37,55]
+        ]
+      },
+      "maxGap": {
+        "st": 75,
+        "vt": 61,
+        "difference": 14,
+        "reduction": 19,
+        "range": [
+          [48,175],
+          [57,81]
+        ]
+      },
+      "above50": {
+        "st": 2,
+        "vt": 2,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [0,5],
+          [1,6]
+        ]
+      },
+      "tail": {
+        "st": 3661,
+        "vt": 3661,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [3661,3661],
+          [3661,3661]
+        ]
+      },
+      "frames": {
+        "st": 171,
+        "vt": 93,
+        "difference": 78,
+        "reduction": 46,
+        "range": [
+          [140,176],
+          [89,94]
+        ]
+      }
+    },
+    "stream-short": {
+      "chunks": {
+        "st": 24,
+        "vt": 24,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [24,24],
+          [24,24]
+        ]
+      },
+      "prompt": {
+        "st": 14,
+        "vt": 14,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [14,14],
+          [14,14]
+        ]
+      },
+      "chars": {
+        "st": 781,
+        "vt": 781,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [781,781],
+          [781,781]
+        ]
+      },
+      "prepare": {
+        "st": 311,
+        "vt": 72,
+        "difference": 239,
+        "reduction": 77,
+        "range": [
+          [266,514],
+          [50,104]
+        ]
+      },
+      "first": {
+        "st": 11,
+        "vt": 6,
+        "difference": 5,
+        "reduction": 45,
+        "range": [
+          [9,51],
+          [5,48]
+        ]
+      },
+      "total": {
+        "st": 1626,
+        "vt": 1315,
+        "difference": 311,
+        "reduction": 19,
+        "range": [
+          [1599,1827],
+          [1262,1367]
+        ]
+      },
+      "finalMs": {
+        "st": 13,
+        "vt": 26,
+        "difference": -13,
+        "reduction": -100,
+        "range": [
+          [11,15],
+          [18,33]
+        ]
+      },
+      "updates": {
+        "st": 24,
+        "vt": 23,
+        "difference": 1,
+        "reduction": 4,
+        "range": [
+          [23,24],
+          [23,24]
+        ]
+      },
+      "work": {
+        "st": 293,
+        "vt": 154,
+        "difference": 139,
+        "reduction": 47,
+        "range": [
+          [253,372],
+          [130,165]
+        ]
+      },
+      "perUpdate": {
+        "st": 12.21,
+        "vt": 6.7,
+        "difference": 5.51,
+        "reduction": 45,
+        "range": [
+          [10.54,16.17],
+          [5.65,6.91]
+        ]
+      },
+      "p95Update": {
+        "st": 17,
+        "vt": 10,
+        "difference": 7,
+        "reduction": 41,
+        "range": [
+          [14,20],
+          [9,11]
+        ]
+      },
+      "p95Gap": {
+        "st": 65,
+        "vt": 110,
+        "difference": -45,
+        "reduction": -69,
+        "range": [
+          [50,99],
+          [69,125]
+        ]
+      },
+      "maxGap": {
+        "st": 89,
+        "vt": 110,
+        "difference": -21,
+        "reduction": -24,
+        "range": [
+          [52,111],
+          [85,125]
+        ]
+      },
+      "above50": {
+        "st": 6,
+        "vt": 11,
+        "difference": -5,
+        "reduction": -83,
+        "range": [
+          [1,10],
+          [10,12]
+        ]
+      },
+      "tail": {
+        "st": 781,
+        "vt": 781,
+        "difference": 0,
+        "reduction": 0,
+        "range": [
+          [781,781],
+          [781,781]
+        ]
+      },
+      "frames": {
+        "st": 27,
+        "vt": 14,
+        "difference": 13,
+        "reduction": 48,
+        "range": [
+          [19,40],
+          [12,21]
+        ]
+      }
+    },
+    "panels": {
+      "active": {
+        "st": 12,
+        "vt": 3,
+        "difference": 9,
+        "reduction": 75,
+        "range": [
+          [12,12],
+          [3,3]
+        ]
+      },
+      "registered": {
+        "st": 0,
+        "vt": 12,
+        "difference": -12,
+        "reduction": null,
+        "range": [
+          [0,0],
+          [12,12]
+        ]
+      },
+      "lastReady": {
+        "st": 66,
+        "vt": 73,
+        "difference": -7,
+        "reduction": -11,
+        "range": [
+          [35,110],
+          [50,189]
+        ]
+      },
+      "returnMs": {
+        "st": 1,
+        "vt": 78,
+        "difference": -77,
+        "reduction": -7700,
+        "range": [
+          [1,2],
+          [66,84]
+        ]
+      }
+    },
+    "swipe": {
+      "first": {
+        "st": 16,
+        "vt": 13,
+        "difference": 3,
+        "reduction": 19,
+        "range": [
+          [14,23],
+          [10,17]
+        ]
+      },
+      "back": {
+        "st": 23,
+        "vt": 18,
+        "difference": 5,
+        "reduction": 22,
+        "range": [
+          [17,27],
+          [15,39]
+        ]
+      }
+    },
+    "characters": {
+      "dom": {
+        "st": 68,
+        "vt": 59,
+        "difference": 9,
+        "reduction": 13,
+        "range": [
+          [58,161],
+          [37,76]
+        ]
+      },
+      "frame": {
+        "st": 172,
+        "vt": 76,
+        "difference": 96,
+        "reduction": 56,
+        "range": [
+          [143,307],
+          [54,100]
+        ]
+      },
+      "done": {
+        "st": 177,
+        "vt": 185,
+        "difference": -8,
+        "reduction": -5,
+        "range": [
+          [146,314],
+          [132,202]
+        ]
+      },
+      "refresh": {
+        "st": 22,
+        "vt": 4,
+        "difference": 18,
+        "reduction": 82,
+        "range": [
+          [14,80],
+          [2,19]
+        ]
+      }
+    }
+  },
+  "data": [
+    {
+      "side": "st",
+      "viewport": [402,778,3],
+      "thirdParty": 0,
+      "measures": {
+        "switch-rich": [
+          {
+            "dom": 132,
+            "frame": 244,
+            "done": 396
+          },
+          {
+            "dom": 120,
+            "frame": 277,
+            "done": 407
+          },
+          {
+            "dom": 216,
+            "frame": 345,
+            "done": 458
+          },
+          {
+            "dom": 205,
+            "frame": 385,
+            "done": 659
+          },
+          {
+            "dom": 145,
+            "frame": 317,
+            "done": 481
+          },
+          {
+            "dom": 131,
+            "frame": 215,
+            "done": 598
+          },
+          {
+            "dom": 131,
+            "frame": 276,
+            "done": 655
+          }
+        ],
+        "reload-rich": [
+          {
+            "dom": 162,
+            "frame": 321,
+            "done": 286
+          },
+          {
+            "dom": 183,
+            "frame": 367,
+            "done": 323
+          },
+          {
+            "dom": 130,
+            "frame": 254,
+            "done": 234
+          },
+          {
+            "dom": 155,
+            "frame": 298,
+            "done": 259
+          },
+          {
+            "dom": 183,
+            "frame": 376,
+            "done": 315
+          },
+          {
+            "dom": 221,
+            "frame": 355,
+            "done": 341
+          },
+          {
+            "dom": 154,
+            "frame": 267,
+            "done": 239
+          }
+        ],
+        "render-rich": [
+          {
+            "initial": 56,
+            "more": 210,
+            "buttons": 99,
+            "editing": 28,
+            "update": 49,
+            "format": 9
+          },
+          {
+            "initial": 83,
+            "more": 159,
+            "buttons": 89,
+            "editing": 21,
+            "update": 46,
+            "format": 18
+          },
+          {
+            "initial": 93,
+            "more": 140,
+            "buttons": 61,
+            "editing": 19,
+            "update": 56,
+            "format": 12
+          },
+          {
+            "initial": 68,
+            "more": 133,
+            "buttons": 57,
+            "editing": 18,
+            "update": 39,
+            "format": 12
+          },
+          {
+            "initial": 135,
+            "more": 247,
+            "buttons": 105,
+            "editing": 35,
+            "update": 63,
+            "format": 25
+          },
+          {
+            "initial": 60,
+            "more": 196,
+            "buttons": 72,
+            "editing": 20,
+            "update": 69,
+            "format": 17
+          },
+          {
+            "initial": 112,
+            "more": 174,
+            "buttons": 67,
+            "editing": 17,
+            "update": 46,
+            "format": 17
+          }
+        ],
+        "switch-plain": [
+          {
+            "dom": 156,
+            "frame": 336,
+            "done": 488
+          },
+          {
+            "dom": 169,
+            "frame": 320,
+            "done": 443
+          },
+          {
+            "dom": 99,
+            "frame": 180,
+            "done": 342
+          },
+          {
+            "dom": 116,
+            "frame": 233,
+            "done": 348
+          },
+          {
+            "dom": 139,
+            "frame": 313,
+            "done": 410
+          },
+          {
+            "dom": 130,
+            "frame": 324,
+            "done": 1000
+          },
+          {
+            "dom": 96,
+            "frame": 209,
+            "done": 618
+          }
+        ],
+        "reload-plain": [
+          {
+            "dom": 143,
+            "frame": 374,
+            "done": 305
+          },
+          {
+            "dom": 148,
+            "frame": 318,
+            "done": 262
+          },
+          {
+            "dom": 83,
+            "frame": 190,
+            "done": 163
+          },
+          {
+            "dom": 137,
+            "frame": 232,
+            "done": 193
+          },
+          {
+            "dom": 162,
+            "frame": 309,
+            "done": 260
+          },
+          {
+            "dom": 158,
+            "frame": 277,
+            "done": 265
+          },
+          {
+            "dom": 140,
+            "frame": 282,
+            "done": 254
+          }
+        ],
+        "render-plain": [
+          {
+            "initial": 80,
+            "more": 122,
+            "buttons": 83,
+            "editing": 42,
+            "update": 48,
+            "format": 8
+          },
+          {
+            "initial": 91,
+            "more": 137,
+            "buttons": 115,
+            "editing": 16,
+            "update": 44,
+            "format": 7
+          },
+          {
+            "initial": 42,
+            "more": 138,
+            "buttons": 90,
+            "editing": 30,
+            "update": 36,
+            "format": 8
+          },
+          {
+            "initial": 72,
+            "more": 201,
+            "buttons": 95,
+            "editing": 27,
+            "update": 45,
+            "format": 7
+          },
+          {
+            "initial": 61,
+            "more": 157,
+            "buttons": 64,
+            "editing": 26,
+            "update": 43,
+            "format": 7
+          },
+          {
+            "initial": 68,
+            "more": 123,
+            "buttons": 68,
+            "editing": 31,
+            "update": 43,
+            "format": 3
+          },
+          {
+            "initial": 71,
+            "more": 124,
+            "buttons": 66,
+            "editing": 16,
+            "update": 29,
+            "format": 4
+          }
+        ],
+        "switch-long": [
+          {
+            "dom": 1466,
+            "frame": 1566,
+            "done": 1695
+          },
+          {
+            "dom": 1808,
+            "frame": 1989,
+            "done": 2512
+          },
+          {
+            "dom": 1821,
+            "frame": 1956,
+            "done": 2233
+          },
+          {
+            "dom": 1405,
+            "frame": 1527,
+            "done": 1650
+          },
+          {
+            "dom": 1706,
+            "frame": 1909,
+            "done": 2068
+          },
+          {
+            "dom": 1443,
+            "frame": 1659,
+            "done": 1775
+          },
+          {
+            "dom": 1859,
+            "frame": 1998,
+            "done": 2301
+          }
+        ],
+        "reload-long": [
+          {
+            "dom": 1107,
+            "frame": 1246,
+            "done": 1190
+          },
+          {
+            "dom": 1019,
+            "frame": 1138,
+            "done": 1111
+          },
+          {
+            "dom": 1592,
+            "frame": 1680,
+            "done": 1665
+          },
+          {
+            "dom": 1374,
+            "frame": 1593,
+            "done": 1508
+          },
+          {
+            "dom": 1366,
+            "frame": 1485,
+            "done": 1459
+          },
+          {
+            "dom": 1320,
+            "frame": 1430,
+            "done": 1405
+          },
+          {
+            "dom": 1321,
+            "frame": 1411,
+            "done": 1393
+          }
+        ],
+        "persist": [
+          {
+            "metadata": 1412,
+            "full": 1258
+          },
+          {
+            "metadata": 951,
+            "full": 896
+          },
+          {
+            "metadata": 1597,
+            "full": 1454
+          },
+          {
+            "metadata": 1089,
+            "full": 1104
+          },
+          {
+            "metadata": 1507,
+            "full": 1500
+          },
+          {
+            "metadata": 1212,
+            "full": 987
+          },
+          {
+            "metadata": 1542,
+            "full": 1107
+          }
+        ],
+        "stream-long": [
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 281,
+            "first": 47,
+            "total": 3792,
+            "finalMs": 21,
+            "parts": [
+              {"chars": 98, "ms": 6},
+              {"chars": 148, "ms": 11},
+              {"chars": 198, "ms": 11},
+              {"chars": 248, "ms": 8},
+              {"chars": 298, "ms": 6},
+              {"chars": 348, "ms": 6},
+              {"chars": 398, "ms": 8},
+              {"chars": 448, "ms": 9},
+              {"chars": 499, "ms": 9},
+              {"chars": 550, "ms": 10},
+              {"chars": 601, "ms": 12},
+              {"chars": 652, "ms": 13},
+              {"chars": 703, "ms": 14},
+              {"chars": 754, "ms": 13},
+              {"chars": 805, "ms": 14},
+              {"chars": 856, "ms": 14},
+              {"chars": 907, "ms": 14},
+              {"chars": 958, "ms": 12},
+              {"chars": 1009, "ms": 12},
+              {"chars": 1060, "ms": 13},
+              {"chars": 1111, "ms": 9},
+              {"chars": 1162, "ms": 10},
+              {"chars": 1213, "ms": 13},
+              {"chars": 1264, "ms": 21},
+              {"chars": 1315, "ms": 21},
+              {"chars": 1366, "ms": 26},
+              {"chars": 1417, "ms": 19},
+              {"chars": 1468, "ms": 17},
+              {"chars": 1519, "ms": 25},
+              {"chars": 1570, "ms": 19},
+              {"chars": 1621, "ms": 20},
+              {"chars": 1672, "ms": 19},
+              {"chars": 1723, "ms": 19},
+              {"chars": 1774, "ms": 11},
+              {"chars": 1825, "ms": 15},
+              {"chars": 1876, "ms": 17},
+              {"chars": 1927, "ms": 17},
+              {"chars": 1978, "ms": 20},
+              {"chars": 2029, "ms": 28},
+              {"chars": 2131, "ms": 20},
+              {"chars": 2182, "ms": 17},
+              {"chars": 2233, "ms": 22},
+              {"chars": 2284, "ms": 25},
+              {"chars": 2335, "ms": 29},
+              {"chars": 2437, "ms": 18},
+              {"chars": 2488, "ms": 17},
+              {"chars": 2539, "ms": 23},
+              {"chars": 2590, "ms": 37},
+              {"chars": 2692, "ms": 32},
+              {"chars": 2743, "ms": 26},
+              {"chars": 2845, "ms": 26},
+              {"chars": 2896, "ms": 23},
+              {"chars": 2947, "ms": 23},
+              {"chars": 2998, "ms": 22},
+              {"chars": 3049, "ms": 22},
+              {"chars": 3100, "ms": 15},
+              {"chars": 3151, "ms": 24},
+              {"chars": 3202, "ms": 25},
+              {"chars": 3253, "ms": 29},
+              {"chars": 3355, "ms": 16},
+              {"chars": 3406, "ms": 18},
+              {"chars": 3457, "ms": 15},
+              {"chars": 3508, "ms": 16},
+              {"chars": 3559, "ms": 18},
+              {"chars": 3610, "ms": 18},
+              {"chars": 3661, "ms": 31}
+            ],
+            "gaps": [2,17,17,37,47,16,1,16,18,28,18,2,22,20,8,17,19,21,11,17,16,17,24,13,12,25,22,25,22,17,13,9,24,9,17,18,24,18,28,17,44,46,63,175,53,45,73,91,46,49,36,11,27,9,11,40,9,2,34,13,1,32,15,7,22,17,37,15,5,17,17,24,12,30,21,4,25,12,6,28,14,35,16,9,14,16,19,14,31,9,10,33,10,45,20,11,16,38,45,10,6,17,16,37,39,9,37,14,28,13,30,13,4,20,12,12,30,13,49,11,36,15,15,13,31,9,10,29,9,29,18,29,15,5,25,13,29,10,6,44],
+            "updates": 66,
+            "work": 1168,
+            "perUpdate": 17.7,
+            "p95Update": 29,
+            "p95Gap": 47,
+            "maxGap": 175,
+            "above50": 5,
+            "tail": 3661,
+            "frames": 140
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 476,
+            "first": 50,
+            "total": 3907,
+            "finalMs": 15,
+            "parts": [
+              {"chars": 98, "ms": 8},
+              {"chars": 148, "ms": 11},
+              {"chars": 198, "ms": 14},
+              {"chars": 248, "ms": 11},
+              {"chars": 298, "ms": 6},
+              {"chars": 348, "ms": 12},
+              {"chars": 398, "ms": 7},
+              {"chars": 448, "ms": 6},
+              {"chars": 499, "ms": 6},
+              {"chars": 550, "ms": 10},
+              {"chars": 601, "ms": 14},
+              {"chars": 652, "ms": 12},
+              {"chars": 703, "ms": 12},
+              {"chars": 754, "ms": 7},
+              {"chars": 805, "ms": 13},
+              {"chars": 856, "ms": 14},
+              {"chars": 907, "ms": 14},
+              {"chars": 958, "ms": 22},
+              {"chars": 1009, "ms": 14},
+              {"chars": 1060, "ms": 11},
+              {"chars": 1111, "ms": 10},
+              {"chars": 1162, "ms": 20},
+              {"chars": 1213, "ms": 11},
+              {"chars": 1264, "ms": 15},
+              {"chars": 1315, "ms": 13},
+              {"chars": 1366, "ms": 11},
+              {"chars": 1417, "ms": 14},
+              {"chars": 1468, "ms": 18},
+              {"chars": 1519, "ms": 11},
+              {"chars": 1570, "ms": 15},
+              {"chars": 1621, "ms": 15},
+              {"chars": 1672, "ms": 12},
+              {"chars": 1723, "ms": 21},
+              {"chars": 1774, "ms": 11},
+              {"chars": 1825, "ms": 18},
+              {"chars": 1876, "ms": 11},
+              {"chars": 1927, "ms": 13},
+              {"chars": 1978, "ms": 10},
+              {"chars": 2029, "ms": 16},
+              {"chars": 2080, "ms": 15},
+              {"chars": 2131, "ms": 22},
+              {"chars": 2182, "ms": 14},
+              {"chars": 2233, "ms": 10},
+              {"chars": 2284, "ms": 12},
+              {"chars": 2335, "ms": 18},
+              {"chars": 2386, "ms": 14},
+              {"chars": 2437, "ms": 12},
+              {"chars": 2488, "ms": 16},
+              {"chars": 2539, "ms": 24},
+              {"chars": 2590, "ms": 22},
+              {"chars": 2641, "ms": 12},
+              {"chars": 2692, "ms": 26},
+              {"chars": 2743, "ms": 32},
+              {"chars": 2794, "ms": 13},
+              {"chars": 2845, "ms": 23},
+              {"chars": 2896, "ms": 19},
+              {"chars": 2947, "ms": 18},
+              {"chars": 2998, "ms": 24},
+              {"chars": 3049, "ms": 19},
+              {"chars": 3100, "ms": 16},
+              {"chars": 3151, "ms": 22},
+              {"chars": 3202, "ms": 20},
+              {"chars": 3253, "ms": 18},
+              {"chars": 3304, "ms": 20},
+              {"chars": 3355, "ms": 13},
+              {"chars": 3406, "ms": 19},
+              {"chars": 3457, "ms": 17},
+              {"chars": 3508, "ms": 20},
+              {"chars": 3559, "ms": 22},
+              {"chars": 3610, "ms": 23},
+              {"chars": 3661, "ms": 23}
+            ],
+            "gaps": [6,24,46,83,18,16,16,30,24,26,29,9,13,16,17,17,26,10,14,24,9,17,16,17,26,10,14,16,17,17,16,17,28,12,11,20,12,41,9,3,24,18,9,14,20,23,12,17,25,12,7,16,23,24,8,12,21,13,17,15,20,26,8,14,46,10,22,10,11,30,12,35,63,61,25,30,12,26,135,13,8,17,17,38,9,3,21,13,26,11,12,22,11,48,10,9,16,18,29,8,12,26,12,13,26,8,36,9,6,16,15,45,7,43,36,7,19,29,10,4,27,7,34,9,8,34,11,3,23,11,30,10,10,32,11,7,22,11,32,9,9,44,5,2,28,9,12,32,10,9,20,12,37,9,7,32,11,5,27,10,36,9,3],
+            "updates": 71,
+            "work": 1087,
+            "perUpdate": 15.31,
+            "p95Update": 24,
+            "p95Gap": 44,
+            "maxGap": 135,
+            "above50": 4,
+            "tail": 3661,
+            "frames": 163
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 541,
+            "first": 68,
+            "total": 4036,
+            "finalMs": 29,
+            "parts": [
+              {"chars": 98, "ms": 12},
+              {"chars": 148, "ms": 7},
+              {"chars": 198, "ms": 11},
+              {"chars": 248, "ms": 11},
+              {"chars": 298, "ms": 11},
+              {"chars": 348, "ms": 8},
+              {"chars": 398, "ms": 11},
+              {"chars": 448, "ms": 10},
+              {"chars": 499, "ms": 11},
+              {"chars": 550, "ms": 11},
+              {"chars": 601, "ms": 15},
+              {"chars": 652, "ms": 12},
+              {"chars": 703, "ms": 13},
+              {"chars": 754, "ms": 19},
+              {"chars": 805, "ms": 19},
+              {"chars": 856, "ms": 16},
+              {"chars": 907, "ms": 14},
+              {"chars": 958, "ms": 14},
+              {"chars": 1009, "ms": 16},
+              {"chars": 1060, "ms": 16},
+              {"chars": 1111, "ms": 10},
+              {"chars": 1162, "ms": 15},
+              {"chars": 1213, "ms": 15},
+              {"chars": 1264, "ms": 22},
+              {"chars": 1315, "ms": 17},
+              {"chars": 1366, "ms": 10},
+              {"chars": 1417, "ms": 18},
+              {"chars": 1468, "ms": 17},
+              {"chars": 1519, "ms": 15},
+              {"chars": 1570, "ms": 17},
+              {"chars": 1621, "ms": 16},
+              {"chars": 1672, "ms": 11},
+              {"chars": 1723, "ms": 18},
+              {"chars": 1774, "ms": 17},
+              {"chars": 1825, "ms": 11},
+              {"chars": 1876, "ms": 20},
+              {"chars": 1927, "ms": 16},
+              {"chars": 1978, "ms": 17},
+              {"chars": 2029, "ms": 12},
+              {"chars": 2080, "ms": 15},
+              {"chars": 2131, "ms": 20},
+              {"chars": 2182, "ms": 28},
+              {"chars": 2284, "ms": 10},
+              {"chars": 2335, "ms": 26},
+              {"chars": 2386, "ms": 12},
+              {"chars": 2437, "ms": 13},
+              {"chars": 2488, "ms": 15},
+              {"chars": 2539, "ms": 27},
+              {"chars": 2590, "ms": 17},
+              {"chars": 2641, "ms": 15},
+              {"chars": 2692, "ms": 17},
+              {"chars": 2743, "ms": 20},
+              {"chars": 2794, "ms": 24},
+              {"chars": 2845, "ms": 13},
+              {"chars": 2896, "ms": 13},
+              {"chars": 2947, "ms": 27},
+              {"chars": 2998, "ms": 22},
+              {"chars": 3049, "ms": 23},
+              {"chars": 3100, "ms": 15},
+              {"chars": 3151, "ms": 13},
+              {"chars": 3202, "ms": 13},
+              {"chars": 3253, "ms": 25},
+              {"chars": 3304, "ms": 37},
+              {"chars": 3406, "ms": 21},
+              {"chars": 3457, "ms": 14},
+              {"chars": 3508, "ms": 28},
+              {"chars": 3610, "ms": 14},
+              {"chars": 3661, "ms": 23}
+            ],
+            "gaps": [32,36,48,22,17,21,3,20,23,12,23,2,17,24,18,11,30,24,3,17,18,26,12,3,26,24,21,10,18,23,15,26,18,24,11,36,22,18,14,9,22,11,33,18,20,19,9,21,13,31,10,9,33,13,4,20,13,25,13,12,28,13,9,19,15,29,10,12,24,9,15,31,12,8,17,17,16,21,12,29,12,9,19,15,37,11,3,26,11,12,21,14,26,13,8,26,10,14,24,10,57,9,2,15,17,31,10,9,36,9,5,17,16,28,8,14,22,11,46,10,23,8,13,21,13,34,8,8,47,13,6,30,9,26,9,9,24,13,14,30,10,30,10,3,34,32,44,44,17,38,12,45,11,6,17,17,23,11,28,10,11,37,10,4,15,17,27,9,15,30,10],
+            "updates": 68,
+            "work": 1111,
+            "perUpdate": 16.34,
+            "p95Update": 27,
+            "p95Gap": 37,
+            "maxGap": 57,
+            "above50": 1,
+            "tail": 3661,
+            "frames": 171
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 292,
+            "first": 7,
+            "total": 3861,
+            "finalMs": 21,
+            "parts": [
+              {"chars": 48, "ms": 6},
+              {"chars": 98, "ms": 9},
+              {"chars": 148, "ms": 13},
+              {"chars": 198, "ms": 8},
+              {"chars": 248, "ms": 7},
+              {"chars": 298, "ms": 6},
+              {"chars": 348, "ms": 5},
+              {"chars": 398, "ms": 8},
+              {"chars": 448, "ms": 6},
+              {"chars": 499, "ms": 6},
+              {"chars": 550, "ms": 7},
+              {"chars": 601, "ms": 7},
+              {"chars": 652, "ms": 6},
+              {"chars": 703, "ms": 10},
+              {"chars": 754, "ms": 14},
+              {"chars": 805, "ms": 9},
+              {"chars": 856, "ms": 10},
+              {"chars": 907, "ms": 7},
+              {"chars": 958, "ms": 16},
+              {"chars": 1009, "ms": 19},
+              {"chars": 1060, "ms": 27},
+              {"chars": 1111, "ms": 23},
+              {"chars": 1162, "ms": 17},
+              {"chars": 1213, "ms": 17},
+              {"chars": 1264, "ms": 13},
+              {"chars": 1315, "ms": 16},
+              {"chars": 1366, "ms": 19},
+              {"chars": 1417, "ms": 21},
+              {"chars": 1468, "ms": 24},
+              {"chars": 1519, "ms": 20},
+              {"chars": 1570, "ms": 19},
+              {"chars": 1621, "ms": 20},
+              {"chars": 1672, "ms": 21},
+              {"chars": 1723, "ms": 20},
+              {"chars": 1774, "ms": 20},
+              {"chars": 1825, "ms": 22},
+              {"chars": 1876, "ms": 12},
+              {"chars": 1927, "ms": 30},
+              {"chars": 2029, "ms": 19},
+              {"chars": 2080, "ms": 17},
+              {"chars": 2131, "ms": 20},
+              {"chars": 2182, "ms": 20},
+              {"chars": 2233, "ms": 17},
+              {"chars": 2284, "ms": 22},
+              {"chars": 2335, "ms": 20},
+              {"chars": 2386, "ms": 24},
+              {"chars": 2437, "ms": 17},
+              {"chars": 2488, "ms": 19},
+              {"chars": 2539, "ms": 21},
+              {"chars": 2590, "ms": 26},
+              {"chars": 2641, "ms": 25},
+              {"chars": 2692, "ms": 23},
+              {"chars": 2743, "ms": 23},
+              {"chars": 2794, "ms": 24},
+              {"chars": 2845, "ms": 26},
+              {"chars": 2896, "ms": 21},
+              {"chars": 2947, "ms": 22},
+              {"chars": 2998, "ms": 22},
+              {"chars": 3049, "ms": 16},
+              {"chars": 3100, "ms": 24},
+              {"chars": 3151, "ms": 15},
+              {"chars": 3202, "ms": 19},
+              {"chars": 3253, "ms": 14},
+              {"chars": 3304, "ms": 21},
+              {"chars": 3355, "ms": 16},
+              {"chars": 3406, "ms": 22},
+              {"chars": 3457, "ms": 17},
+              {"chars": 3508, "ms": 20},
+              {"chars": 3559, "ms": 21},
+              {"chars": 3610, "ms": 22},
+              {"chars": 3661, "ms": 24}
+            ],
+            "gaps": [39,47,14,2,29,15,5,23,14,13,17,17,18,17,15,16,17,17,16,17,16,17,19,15,16,17,16,24,11,17,20,13,16,17,16,26,19,5,20,13,17,17,18,32,18,25,17,6,31,42,9,2,24,11,32,15,3,23,10,15,21,13,35,17,29,17,1,30,14,29,13,26,13,9,23,13,33,11,3,29,13,32,13,33,9,6,16,17,75,13,11,17,36,14,3,19,12,36,10,2,33,11,7,21,12,40,13,2,26,10,9,28,11,25,10,10,29,10,10,24,12,53,13,2,28,11,35,10,31,12,3,29,8,40,11,26,9,10,25,8,39,7,4,36,8,6,37,9,4,20,14,34,7,9,22,11,16,26,8,30,9,11,30,8,44,11,7,29,10,39,10,31,11,4,31,8],
+            "updates": 71,
+            "work": 1219,
+            "perUpdate": 17.17,
+            "p95Update": 26,
+            "p95Gap": 39,
+            "maxGap": 75,
+            "above50": 2,
+            "tail": 3661,
+            "frames": 176
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 256,
+            "first": 75,
+            "total": 3762,
+            "finalMs": 17,
+            "parts": [
+              {"chars": 98, "ms": 34},
+              {"chars": 198, "ms": 13},
+              {"chars": 248, "ms": 7},
+              {"chars": 298, "ms": 16},
+              {"chars": 348, "ms": 7},
+              {"chars": 398, "ms": 9},
+              {"chars": 448, "ms": 7},
+              {"chars": 499, "ms": 11},
+              {"chars": 550, "ms": 15},
+              {"chars": 601, "ms": 7},
+              {"chars": 652, "ms": 11},
+              {"chars": 703, "ms": 8},
+              {"chars": 754, "ms": 13},
+              {"chars": 805, "ms": 9},
+              {"chars": 856, "ms": 11},
+              {"chars": 907, "ms": 8},
+              {"chars": 958, "ms": 11},
+              {"chars": 1009, "ms": 10},
+              {"chars": 1060, "ms": 10},
+              {"chars": 1111, "ms": 11},
+              {"chars": 1162, "ms": 14},
+              {"chars": 1213, "ms": 13},
+              {"chars": 1264, "ms": 8},
+              {"chars": 1315, "ms": 23},
+              {"chars": 1366, "ms": 17},
+              {"chars": 1417, "ms": 13},
+              {"chars": 1468, "ms": 13},
+              {"chars": 1519, "ms": 21},
+              {"chars": 1570, "ms": 15},
+              {"chars": 1621, "ms": 20},
+              {"chars": 1672, "ms": 13},
+              {"chars": 1723, "ms": 15},
+              {"chars": 1774, "ms": 19},
+              {"chars": 1825, "ms": 21},
+              {"chars": 1876, "ms": 18},
+              {"chars": 1927, "ms": 17},
+              {"chars": 1978, "ms": 31},
+              {"chars": 2080, "ms": 20},
+              {"chars": 2131, "ms": 17},
+              {"chars": 2182, "ms": 24},
+              {"chars": 2233, "ms": 20},
+              {"chars": 2284, "ms": 21},
+              {"chars": 2335, "ms": 20},
+              {"chars": 2386, "ms": 15},
+              {"chars": 2437, "ms": 20},
+              {"chars": 2488, "ms": 19},
+              {"chars": 2539, "ms": 21},
+              {"chars": 2590, "ms": 14},
+              {"chars": 2641, "ms": 19},
+              {"chars": 2692, "ms": 16},
+              {"chars": 2743, "ms": 20},
+              {"chars": 2794, "ms": 24},
+              {"chars": 2845, "ms": 14},
+              {"chars": 2896, "ms": 20},
+              {"chars": 2947, "ms": 21},
+              {"chars": 2998, "ms": 15},
+              {"chars": 3049, "ms": 15},
+              {"chars": 3100, "ms": 17},
+              {"chars": 3151, "ms": 13},
+              {"chars": 3202, "ms": 12},
+              {"chars": 3253, "ms": 13},
+              {"chars": 3304, "ms": 21},
+              {"chars": 3355, "ms": 19},
+              {"chars": 3406, "ms": 17},
+              {"chars": 3457, "ms": 27},
+              {"chars": 3508, "ms": 16},
+              {"chars": 3559, "ms": 29},
+              {"chars": 3661, "ms": 21}
+            ],
+            "gaps": [7,22,39,31,8,22,17,30,14,4,20,25,8,18,9,17,20,19,46,13,1,32,14,5,18,16,16,17,18,23,31,15,24,6,16,17,26,12,11,17,17,16,17,17,21,15,14,16,20,24,11,12,26,12,12,18,15,26,10,14,38,15,19,15,25,17,4,22,12,17,24,15,22,14,9,28,15,19,21,2,25,19,4,24,13,35,14,26,17,4,20,15,45,14,5,17,17,24,19,22,20,3,28,14,3,21,17,31,14,1,28,38,23,3,23,12,7,25,16,30,17,18,17,11,20,15,29,15,3,46,12,8,25,42,13,4,27,12,33,13,2,23,15,8,20,17,30,10,6,24,10,16,17,18,25,8,15,48,17,2,20,14,32,12,6,35,11,19,13,5,43,19,6,16,44],
+            "updates": 68,
+            "work": 1099,
+            "perUpdate": 16.16,
+            "p95Update": 27,
+            "p95Gap": 38,
+            "maxGap": 48,
+            "above50": 0,
+            "tail": 3661,
+            "frames": 175
+          }
+        ],
+        "stream-short": [
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 398,
+            "first": 11,
+            "total": 1640,
+            "finalMs": 13,
+            "parts": [
+              {"chars": 30, "ms": 11},
+              {"chars": 62, "ms": 8},
+              {"chars": 94, "ms": 10},
+              {"chars": 126, "ms": 11},
+              {"chars": 158, "ms": 8},
+              {"chars": 190, "ms": 11},
+              {"chars": 222, "ms": 8},
+              {"chars": 254, "ms": 10},
+              {"chars": 286, "ms": 9},
+              {"chars": 319, "ms": 7},
+              {"chars": 352, "ms": 13},
+              {"chars": 385, "ms": 10},
+              {"chars": 418, "ms": 14},
+              {"chars": 451, "ms": 9},
+              {"chars": 484, "ms": 9},
+              {"chars": 517, "ms": 11},
+              {"chars": 550, "ms": 10},
+              {"chars": 583, "ms": 10},
+              {"chars": 616, "ms": 13},
+              {"chars": 649, "ms": 10},
+              {"chars": 682, "ms": 12},
+              {"chars": 715, "ms": 14},
+              {"chars": 748, "ms": 11},
+              {"chars": 781, "ms": 14}
+            ],
+            "gaps": [38,42,43,39,30,13,52,26,17,27,13,29,9,30,2,17,23,19,31,16,27,24,37,41,43,44,20,6,21,20,21,46,50,22,16,17,4,26,26],
+            "updates": 24,
+            "work": 253,
+            "perUpdate": 10.54,
+            "p95Update": 14,
+            "p95Gap": 50,
+            "maxGap": 52,
+            "above50": 1,
+            "tail": 781,
+            "frames": 39
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 266,
+            "first": 11,
+            "total": 1626,
+            "finalMs": 12,
+            "parts": [
+              {"chars": 30, "ms": 10},
+              {"chars": 62, "ms": 14},
+              {"chars": 94, "ms": 18},
+              {"chars": 126, "ms": 11},
+              {"chars": 158, "ms": 13},
+              {"chars": 190, "ms": 13},
+              {"chars": 222, "ms": 14},
+              {"chars": 254, "ms": 9},
+              {"chars": 286, "ms": 12},
+              {"chars": 319, "ms": 17},
+              {"chars": 352, "ms": 14},
+              {"chars": 385, "ms": 14},
+              {"chars": 418, "ms": 14},
+              {"chars": 451, "ms": 16},
+              {"chars": 484, "ms": 9},
+              {"chars": 517, "ms": 14},
+              {"chars": 550, "ms": 17},
+              {"chars": 583, "ms": 12},
+              {"chars": 616, "ms": 13},
+              {"chars": 649, "ms": 75},
+              {"chars": 715, "ms": 15},
+              {"chars": 748, "ms": 11},
+              {"chars": 781, "ms": 17}
+            ],
+            "gaps": [40,88,63,71,40,43,58,84,70,50,60,74,35,25,89,20,4,13,22,22,28,21,26,14],
+            "updates": 23,
+            "work": 372,
+            "perUpdate": 16.17,
+            "p95Update": 18,
+            "p95Gap": 88,
+            "maxGap": 89,
+            "above50": 9,
+            "tail": 781,
+            "frames": 24
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 295,
+            "first": 9,
+            "total": 1615,
+            "finalMs": 14,
+            "parts": [
+              {"chars": 30, "ms": 8},
+              {"chars": 62, "ms": 10},
+              {"chars": 94, "ms": 11},
+              {"chars": 126, "ms": 8},
+              {"chars": 158, "ms": 15},
+              {"chars": 190, "ms": 10},
+              {"chars": 222, "ms": 10},
+              {"chars": 254, "ms": 9},
+              {"chars": 286, "ms": 10},
+              {"chars": 319, "ms": 12},
+              {"chars": 352, "ms": 10},
+              {"chars": 385, "ms": 7},
+              {"chars": 418, "ms": 14},
+              {"chars": 451, "ms": 15},
+              {"chars": 484, "ms": 15},
+              {"chars": 517, "ms": 15},
+              {"chars": 550, "ms": 9},
+              {"chars": 583, "ms": 8},
+              {"chars": 616, "ms": 13},
+              {"chars": 649, "ms": 8},
+              {"chars": 682, "ms": 6},
+              {"chars": 715, "ms": 6},
+              {"chars": 748, "ms": 15},
+              {"chars": 781, "ms": 9}
+            ],
+            "gaps": [21,14,45,58,41,37,24,3,14,39,24,4,17,26,13,43,66,36,53,111,15,3,22,17,13,17,18,21,14,12,16,17,17,16,23,26,13,13,10,19],
+            "updates": 24,
+            "work": 253,
+            "perUpdate": 10.54,
+            "p95Update": 15,
+            "p95Gap": 58,
+            "maxGap": 111,
+            "above50": 4,
+            "tail": 781,
+            "frames": 40
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 311,
+            "first": 10,
+            "total": 1599,
+            "finalMs": 11,
+            "parts": [
+              {"chars": 30, "ms": 9},
+              {"chars": 62, "ms": 13},
+              {"chars": 94, "ms": 13},
+              {"chars": 126, "ms": 13},
+              {"chars": 158, "ms": 7},
+              {"chars": 190, "ms": 9},
+              {"chars": 222, "ms": 12},
+              {"chars": 254, "ms": 13},
+              {"chars": 286, "ms": 10},
+              {"chars": 319, "ms": 12},
+              {"chars": 352, "ms": 10},
+              {"chars": 385, "ms": 14},
+              {"chars": 418, "ms": 13},
+              {"chars": 451, "ms": 10},
+              {"chars": 484, "ms": 15},
+              {"chars": 517, "ms": 11},
+              {"chars": 550, "ms": 15},
+              {"chars": 583, "ms": 12},
+              {"chars": 616, "ms": 8},
+              {"chars": 649, "ms": 19},
+              {"chars": 682, "ms": 14},
+              {"chars": 715, "ms": 12},
+              {"chars": 748, "ms": 17},
+              {"chars": 781, "ms": 12}
+            ],
+            "gaps": [16,22,47,42,35,50,88,40,48,40,55,49,36,59,64,45,65,65,24,3,17,24,23,20,20,20,10],
+            "updates": 24,
+            "work": 293,
+            "perUpdate": 12.21,
+            "p95Update": 17,
+            "p95Gap": 65,
+            "maxGap": 88,
+            "above50": 6,
+            "tail": 781,
+            "frames": 27
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 514,
+            "first": 51,
+            "total": 1827,
+            "finalMs": 15,
+            "parts": [
+              {"chars": 62, "ms": 10},
+              {"chars": 94, "ms": 9},
+              {"chars": 126, "ms": 17},
+              {"chars": 158, "ms": 13},
+              {"chars": 190, "ms": 10},
+              {"chars": 222, "ms": 13},
+              {"chars": 254, "ms": 10},
+              {"chars": 286, "ms": 11},
+              {"chars": 319, "ms": 18},
+              {"chars": 352, "ms": 15},
+              {"chars": 385, "ms": 18},
+              {"chars": 418, "ms": 16},
+              {"chars": 451, "ms": 14},
+              {"chars": 484, "ms": 11},
+              {"chars": 517, "ms": 22},
+              {"chars": 550, "ms": 16},
+              {"chars": 583, "ms": 16},
+              {"chars": 616, "ms": 14},
+              {"chars": 649, "ms": 20},
+              {"chars": 682, "ms": 16},
+              {"chars": 715, "ms": 15},
+              {"chars": 748, "ms": 19},
+              {"chars": 781, "ms": 17}
+            ],
+            "gaps": [4,7,17,60,89,59,39,35,49,54,68,42,40,99,81,96,91,56,37],
+            "updates": 23,
+            "work": 340,
+            "perUpdate": 14.78,
+            "p95Update": 20,
+            "p95Gap": 99,
+            "maxGap": 99,
+            "above50": 10,
+            "tail": 781,
+            "frames": 19
+          }
+        ],
+        "panels": [
+          {
+            "active": 12,
+            "registered": 0,
+            "lastReady": 62,
+            "returnMs": 1
+          },
+          {
+            "active": 12,
+            "registered": 0,
+            "lastReady": 66,
+            "returnMs": 1
+          },
+          {
+            "active": 12,
+            "registered": 0,
+            "lastReady": 110,
+            "returnMs": 2
+          },
+          {
+            "active": 12,
+            "registered": 0,
+            "lastReady": 35,
+            "returnMs": 1
+          },
+          {
+            "active": 12,
+            "registered": 0,
+            "lastReady": 67,
+            "returnMs": 1
+          }
+        ],
+        "swipe": [
+          {
+            "first": 16,
+            "back": 27
+          },
+          {
+            "first": 23,
+            "back": 23
+          },
+          {
+            "first": 14,
+            "back": 17
+          },
+          {
+            "first": 16,
+            "back": 17
+          },
+          {
+            "first": 21,
+            "back": 25
+          }
+        ],
+        "characters": [
+          {
+            "dom": 65,
+            "frame": 162,
+            "done": 165,
+            "refresh": 17
+          },
+          {
+            "dom": 58,
+            "frame": 143,
+            "done": 146,
+            "refresh": 14
+          },
+          {
+            "dom": 77,
+            "frame": 172,
+            "done": 177,
+            "refresh": 15
+          },
+          {
+            "dom": 68,
+            "frame": 167,
+            "done": 172,
+            "refresh": 34
+          },
+          {
+            "dom": 161,
+            "frame": 307,
+            "done": 314,
+            "refresh": 80
+          },
+          {
+            "dom": 58,
+            "frame": 185,
+            "done": 189,
+            "refresh": 22
+          },
+          {
+            "dom": 86,
+            "frame": 209,
+            "done": 212,
+            "refresh": 41
+          }
+        ]
+      },
+      "tests": {
+        "savedAndReloaded": true,
+        "alternate": 73,
+        "first": 508,
+        "streamTextEqual": true,
+        "appReady": true,
+        "visibilityChecks": 44
+      },
+      "config": {
+        "trials": 7,
+        "streams": 5,
+        "extras": 5
+      },
+      "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+      "appInput": "82b64a45c34facbc98ff4b9f33c067d3ccab6a17",
+      "probe": "07ef0761119b8a968031a41e086af7429f250634",
+      "step": "done"
+    },
+    {
+      "side": "vt",
+      "viewport": [402,778,3],
+      "thirdParty": 0,
+      "measures": {
+        "switch-rich": [
+          {
+            "dom": 107,
+            "frame": 130,
+            "done": 243
+          },
+          {
+            "dom": 127,
+            "frame": 175,
+            "done": 298
+          },
+          {
+            "dom": 118,
+            "frame": 156,
+            "done": 367
+          },
+          {
+            "dom": 103,
+            "frame": 127,
+            "done": 346
+          },
+          {
+            "dom": 112,
+            "frame": 155,
+            "done": 327
+          },
+          {
+            "dom": 180,
+            "frame": 234,
+            "done": 500
+          },
+          {
+            "dom": 121,
+            "frame": 151,
+            "done": 306
+          }
+        ],
+        "reload-rich": [
+          {
+            "dom": 110,
+            "frame": 223,
+            "done": 210
+          },
+          {
+            "dom": 112,
+            "frame": 227,
+            "done": 212
+          },
+          {
+            "dom": 221,
+            "frame": 412,
+            "done": 383
+          },
+          {
+            "dom": 136,
+            "frame": 270,
+            "done": 257
+          },
+          {
+            "dom": 140,
+            "frame": 258,
+            "done": 246
+          },
+          {
+            "dom": 149,
+            "frame": 334,
+            "done": 314
+          },
+          {
+            "dom": 134,
+            "frame": 275,
+            "done": 260
+          }
+        ],
+        "render-rich": [
+          {
+            "initial": 70,
+            "more": 175,
+            "buttons": 3,
+            "editing": 6,
+            "update": 44,
+            "format": 25
+          },
+          {
+            "initial": 94,
+            "more": 175,
+            "buttons": 7,
+            "editing": 12,
+            "update": 83,
+            "format": 30
+          },
+          {
+            "initial": 89,
+            "more": 174,
+            "buttons": 6,
+            "editing": 5,
+            "update": 66,
+            "format": 24
+          },
+          {
+            "initial": 142,
+            "more": 189,
+            "buttons": 5,
+            "editing": 10,
+            "update": 66,
+            "format": 18
+          },
+          {
+            "initial": 72,
+            "more": 158,
+            "buttons": 3,
+            "editing": 6,
+            "update": 63,
+            "format": 37
+          },
+          {
+            "initial": 103,
+            "more": 204,
+            "buttons": 12,
+            "editing": 9,
+            "update": 79,
+            "format": 35
+          },
+          {
+            "initial": 76,
+            "more": 172,
+            "buttons": 3,
+            "editing": 4,
+            "update": 66,
+            "format": 36
+          }
+        ],
+        "switch-plain": [
+          {
+            "dom": 46,
+            "frame": 61,
+            "done": 175
+          },
+          {
+            "dom": 60,
+            "frame": 86,
+            "done": 178
+          },
+          {
+            "dom": 94,
+            "frame": 121,
+            "done": 271
+          },
+          {
+            "dom": 51,
+            "frame": 70,
+            "done": 160
+          },
+          {
+            "dom": 108,
+            "frame": 142,
+            "done": 290
+          },
+          {
+            "dom": 99,
+            "frame": 134,
+            "done": 284
+          },
+          {
+            "dom": 58,
+            "frame": 82,
+            "done": 190
+          }
+        ],
+        "reload-plain": [
+          {
+            "dom": 85,
+            "frame": 192,
+            "done": 176
+          },
+          {
+            "dom": 153,
+            "frame": 290,
+            "done": 276
+          },
+          {
+            "dom": 86,
+            "frame": 192,
+            "done": 189
+          },
+          {
+            "dom": 61,
+            "frame": 136,
+            "done": 128
+          },
+          {
+            "dom": 75,
+            "frame": 187,
+            "done": 174
+          },
+          {
+            "dom": 118,
+            "frame": 234,
+            "done": 222
+          },
+          {
+            "dom": 159,
+            "frame": 273,
+            "done": 261
+          }
+        ],
+        "render-plain": [
+          {
+            "initial": 43,
+            "more": 95,
+            "buttons": 6,
+            "editing": 6,
+            "update": 36,
+            "format": 3
+          },
+          {
+            "initial": 91,
+            "more": 94,
+            "buttons": 3,
+            "editing": 13,
+            "update": 41,
+            "format": 6
+          },
+          {
+            "initial": 40,
+            "more": 137,
+            "buttons": 5,
+            "editing": 5,
+            "update": 59,
+            "format": 11
+          },
+          {
+            "initial": 38,
+            "more": 115,
+            "buttons": 8,
+            "editing": 9,
+            "update": 36,
+            "format": 8
+          },
+          {
+            "initial": 49,
+            "more": 117,
+            "buttons": 4,
+            "editing": 7,
+            "update": 45,
+            "format": 4
+          },
+          {
+            "initial": 74,
+            "more": 168,
+            "buttons": 3,
+            "editing": 7,
+            "update": 72,
+            "format": 18
+          },
+          {
+            "initial": 163,
+            "more": 184,
+            "buttons": 7,
+            "editing": 6,
+            "update": 37,
+            "format": 4
+          }
+        ],
+        "switch-long": [
+          {
+            "dom": 268,
+            "frame": 309,
+            "done": 421
+          },
+          {
+            "dom": 219,
+            "frame": 234,
+            "done": 347
+          },
+          {
+            "dom": 354,
+            "frame": 389,
+            "done": 543
+          },
+          {
+            "dom": 161,
+            "frame": 174,
+            "done": 296
+          },
+          {
+            "dom": 288,
+            "frame": 325,
+            "done": 444
+          },
+          {
+            "dom": 232,
+            "frame": 253,
+            "done": 358
+          },
+          {
+            "dom": 293,
+            "frame": 316,
+            "done": 413
+          }
+        ],
+        "reload-long": [
+          {
+            "dom": 221,
+            "frame": 305,
+            "done": 294
+          },
+          {
+            "dom": 217,
+            "frame": 333,
+            "done": 322
+          },
+          {
+            "dom": 274,
+            "frame": 408,
+            "done": 387
+          },
+          {
+            "dom": 229,
+            "frame": 314,
+            "done": 301
+          },
+          {
+            "dom": 261,
+            "frame": 377,
+            "done": 360
+          },
+          {
+            "dom": 303,
+            "frame": 486,
+            "done": 467
+          },
+          {
+            "dom": 231,
+            "frame": 344,
+            "done": 333
+          }
+        ],
+        "persist": [
+          {
+            "metadata": 77,
+            "full": 335
+          },
+          {
+            "metadata": 87,
+            "full": 469
+          },
+          {
+            "metadata": 66,
+            "full": 388
+          },
+          {
+            "metadata": 66,
+            "full": 517
+          },
+          {
+            "metadata": 84,
+            "full": 419
+          },
+          {
+            "metadata": 77,
+            "full": 379
+          },
+          {
+            "metadata": 77,
+            "full": 332
+          }
+        ],
+        "stream-long": [
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 209,
+            "first": 12,
+            "total": 3549,
+            "finalMs": 26,
+            "parts": [
+              {"chars": 48, "ms": 10},
+              {"chars": 98, "ms": 4},
+              {"chars": 148, "ms": 6},
+              {"chars": 198, "ms": 4},
+              {"chars": 248, "ms": 6},
+              {"chars": 298, "ms": 9},
+              {"chars": 348, "ms": 3},
+              {"chars": 398, "ms": 7},
+              {"chars": 448, "ms": 9},
+              {"chars": 499, "ms": 7},
+              {"chars": 550, "ms": 7},
+              {"chars": 601, "ms": 8},
+              {"chars": 652, "ms": 8},
+              {"chars": 703, "ms": 6},
+              {"chars": 754, "ms": 7},
+              {"chars": 805, "ms": 6},
+              {"chars": 856, "ms": 9},
+              {"chars": 907, "ms": 40},
+              {"chars": 1009, "ms": 8},
+              {"chars": 1060, "ms": 6},
+              {"chars": 1111, "ms": 4},
+              {"chars": 1162, "ms": 4},
+              {"chars": 1213, "ms": 4},
+              {"chars": 1264, "ms": 6},
+              {"chars": 1315, "ms": 6},
+              {"chars": 1366, "ms": 3},
+              {"chars": 1417, "ms": 6},
+              {"chars": 1468, "ms": 3},
+              {"chars": 1519, "ms": 3},
+              {"chars": 1570, "ms": 2},
+              {"chars": 1621, "ms": 3},
+              {"chars": 1672, "ms": 7},
+              {"chars": 1723, "ms": 4},
+              {"chars": 1774, "ms": 2},
+              {"chars": 1825, "ms": 4},
+              {"chars": 1876, "ms": 4},
+              {"chars": 1927, "ms": 3},
+              {"chars": 1978, "ms": 5},
+              {"chars": 2029, "ms": 3},
+              {"chars": 2080, "ms": 2},
+              {"chars": 2131, "ms": 2},
+              {"chars": 2182, "ms": 6},
+              {"chars": 2233, "ms": 6},
+              {"chars": 2284, "ms": 6},
+              {"chars": 2335, "ms": 6},
+              {"chars": 2386, "ms": 6},
+              {"chars": 2437, "ms": 3},
+              {"chars": 2488, "ms": 2},
+              {"chars": 2539, "ms": 5},
+              {"chars": 2590, "ms": 2},
+              {"chars": 2641, "ms": 3},
+              {"chars": 2692, "ms": 4},
+              {"chars": 2743, "ms": 3},
+              {"chars": 2794, "ms": 4},
+              {"chars": 2845, "ms": 4},
+              {"chars": 2896, "ms": 3},
+              {"chars": 2947, "ms": 5},
+              {"chars": 2998, "ms": 5},
+              {"chars": 3049, "ms": 3},
+              {"chars": 3100, "ms": 5},
+              {"chars": 3151, "ms": 7},
+              {"chars": 3202, "ms": 6},
+              {"chars": 3253, "ms": 6},
+              {"chars": 3304, "ms": 5},
+              {"chars": 3355, "ms": 7},
+              {"chars": 3406, "ms": 4},
+              {"chars": 3457, "ms": 5},
+              {"chars": 3508, "ms": 5},
+              {"chars": 3559, "ms": 6},
+              {"chars": 3610, "ms": 5},
+              {"chars": 3661, "ms": 5}
+            ],
+            "gaps": [55,69,49,34,45,26,43,41,54,64,31,44,40,39,40,81,14,22,34,55,12,32,33,33,34,34,46,20,33,33,34,33,33,34,33,33,34,33,33,33,34,33,39,28,33,33,36,32,35,32,37,29,33,34,36,30,34,33,33,33,34,33,34,34,32,33,34,33,33,34,33,33,34,33,33,39,28,34,33,40,26,34,33,37,30,33,33,36,32],
+            "updates": 71,
+            "work": 392,
+            "perUpdate": 5.52,
+            "p95Update": 9,
+            "p95Gap": 55,
+            "maxGap": 81,
+            "above50": 6,
+            "tail": 3661,
+            "frames": 89
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 170,
+            "first": 7,
+            "total": 3483,
+            "finalMs": 23,
+            "parts": [
+              {"chars": 48, "ms": 5},
+              {"chars": 98, "ms": 7},
+              {"chars": 148, "ms": 3},
+              {"chars": 198, "ms": 10},
+              {"chars": 248, "ms": 6},
+              {"chars": 298, "ms": 30},
+              {"chars": 398, "ms": 6},
+              {"chars": 448, "ms": 3},
+              {"chars": 499, "ms": 4},
+              {"chars": 550, "ms": 6},
+              {"chars": 601, "ms": 4},
+              {"chars": 652, "ms": 3},
+              {"chars": 703, "ms": 9},
+              {"chars": 754, "ms": 6},
+              {"chars": 805, "ms": 5},
+              {"chars": 856, "ms": 6},
+              {"chars": 907, "ms": 2},
+              {"chars": 958, "ms": 4},
+              {"chars": 1009, "ms": 3},
+              {"chars": 1060, "ms": 3},
+              {"chars": 1111, "ms": 2},
+              {"chars": 1162, "ms": 3},
+              {"chars": 1213, "ms": 2},
+              {"chars": 1264, "ms": 4},
+              {"chars": 1315, "ms": 2},
+              {"chars": 1366, "ms": 3},
+              {"chars": 1417, "ms": 2},
+              {"chars": 1468, "ms": 5},
+              {"chars": 1519, "ms": 6},
+              {"chars": 1570, "ms": 5},
+              {"chars": 1621, "ms": 3},
+              {"chars": 1672, "ms": 3},
+              {"chars": 1723, "ms": 4},
+              {"chars": 1774, "ms": 3},
+              {"chars": 1825, "ms": 4},
+              {"chars": 1876, "ms": 6},
+              {"chars": 1927, "ms": 7},
+              {"chars": 1978, "ms": 2},
+              {"chars": 2029, "ms": 3},
+              {"chars": 2080, "ms": 7},
+              {"chars": 2131, "ms": 5},
+              {"chars": 2182, "ms": 2},
+              {"chars": 2233, "ms": 5},
+              {"chars": 2284, "ms": 4},
+              {"chars": 2335, "ms": 4},
+              {"chars": 2386, "ms": 3},
+              {"chars": 2437, "ms": 4},
+              {"chars": 2488, "ms": 4},
+              {"chars": 2539, "ms": 3},
+              {"chars": 2590, "ms": 4},
+              {"chars": 2641, "ms": 5},
+              {"chars": 2692, "ms": 5},
+              {"chars": 2743, "ms": 3},
+              {"chars": 2794, "ms": 5},
+              {"chars": 2845, "ms": 2},
+              {"chars": 2896, "ms": 4},
+              {"chars": 2947, "ms": 2},
+              {"chars": 2998, "ms": 3},
+              {"chars": 3049, "ms": 2},
+              {"chars": 3100, "ms": 2},
+              {"chars": 3151, "ms": 6},
+              {"chars": 3202, "ms": 2},
+              {"chars": 3253, "ms": 3},
+              {"chars": 3304, "ms": 3},
+              {"chars": 3355, "ms": 2},
+              {"chars": 3406, "ms": 2},
+              {"chars": 3457, "ms": 3},
+              {"chars": 3508, "ms": 2},
+              {"chars": 3559, "ms": 3},
+              {"chars": 3610, "ms": 5},
+              {"chars": 3661, "ms": 3}
+            ],
+            "gaps": [58,35,61,30,46,49,11,18,33,34,42,29,28,34,43,23,34,33,50,20,30,33,33,34,33,34,33,34,32,34,33,33,34,33,34,33,33,34,33,33,34,33,34,37,29,33,34,35,31,33,34,38,30,32,33,35,32,33,34,33,33,34,33,45,22,33,34,33,33,34,33,33,33,34,33,33,34,33,33,36,31,34,32,36,31,34,33,35,32,33,33,34,33],
+            "updates": 71,
+            "work": 306,
+            "perUpdate": 4.31,
+            "p95Update": 7,
+            "p95Gap": 46,
+            "maxGap": 61,
+            "above50": 2,
+            "tail": 3661,
+            "frames": 93
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 138,
+            "first": 45,
+            "total": 3434,
+            "finalMs": 20,
+            "parts": [
+              {"chars": 98, "ms": 3},
+              {"chars": 148, "ms": 8},
+              {"chars": 198, "ms": 5},
+              {"chars": 248, "ms": 4},
+              {"chars": 298, "ms": 5},
+              {"chars": 348, "ms": 4},
+              {"chars": 398, "ms": 7},
+              {"chars": 448, "ms": 6},
+              {"chars": 499, "ms": 5},
+              {"chars": 550, "ms": 4},
+              {"chars": 601, "ms": 2},
+              {"chars": 652, "ms": 2},
+              {"chars": 703, "ms": 3},
+              {"chars": 754, "ms": 3},
+              {"chars": 805, "ms": 6},
+              {"chars": 856, "ms": 2},
+              {"chars": 907, "ms": 3},
+              {"chars": 958, "ms": 4},
+              {"chars": 1009, "ms": 5},
+              {"chars": 1060, "ms": 3},
+              {"chars": 1111, "ms": 4},
+              {"chars": 1162, "ms": 4},
+              {"chars": 1213, "ms": 3},
+              {"chars": 1264, "ms": 4},
+              {"chars": 1315, "ms": 6},
+              {"chars": 1366, "ms": 5},
+              {"chars": 1417, "ms": 5},
+              {"chars": 1468, "ms": 8},
+              {"chars": 1519, "ms": 5},
+              {"chars": 1570, "ms": 7},
+              {"chars": 1621, "ms": 7},
+              {"chars": 1672, "ms": 39},
+              {"chars": 1774, "ms": 4},
+              {"chars": 1825, "ms": 6},
+              {"chars": 1876, "ms": 4},
+              {"chars": 1927, "ms": 6},
+              {"chars": 1978, "ms": 5},
+              {"chars": 2029, "ms": 5},
+              {"chars": 2080, "ms": 5},
+              {"chars": 2131, "ms": 4},
+              {"chars": 2182, "ms": 6},
+              {"chars": 2233, "ms": 5},
+              {"chars": 2284, "ms": 4},
+              {"chars": 2335, "ms": 4},
+              {"chars": 2386, "ms": 5},
+              {"chars": 2437, "ms": 5},
+              {"chars": 2488, "ms": 5},
+              {"chars": 2539, "ms": 4},
+              {"chars": 2590, "ms": 2},
+              {"chars": 2641, "ms": 3},
+              {"chars": 2692, "ms": 4},
+              {"chars": 2743, "ms": 3},
+              {"chars": 2794, "ms": 4},
+              {"chars": 2845, "ms": 5},
+              {"chars": 2896, "ms": 2},
+              {"chars": 2947, "ms": 2},
+              {"chars": 2998, "ms": 3},
+              {"chars": 3049, "ms": 6},
+              {"chars": 3100, "ms": 7},
+              {"chars": 3151, "ms": 3},
+              {"chars": 3202, "ms": 3},
+              {"chars": 3253, "ms": 2},
+              {"chars": 3304, "ms": 2},
+              {"chars": 3355, "ms": 3},
+              {"chars": 3406, "ms": 2},
+              {"chars": 3457, "ms": 2},
+              {"chars": 3508, "ms": 4},
+              {"chars": 3559, "ms": 4},
+              {"chars": 3610, "ms": 4},
+              {"chars": 3661, "ms": 3}
+            ],
+            "gaps": [35,63,31,37,20,26,33,31,32,33,44,29,31,29,34,35,32,33,33,35,32,33,33,36,31,33,34,33,35,32,33,34,33,33,33,35,32,33,34,33,33,45,22,34,33,33,34,33,33,33,34,33,33,34,33,33,38,29,34,34,37,28,34,33,33,34,33,33,33,34,33,37,30,33,34,33,33,34,33,33,33,34,34,32,34,33,34,33,33,34,33,33,36,31],
+            "updates": 70,
+            "work": 331,
+            "perUpdate": 4.73,
+            "p95Update": 7,
+            "p95Gap": 37,
+            "maxGap": 63,
+            "above50": 1,
+            "tail": 3661,
+            "frames": 94
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 241,
+            "first": 58,
+            "total": 3562,
+            "finalMs": 39,
+            "parts": [
+              {"chars": 98, "ms": 10},
+              {"chars": 148, "ms": 7},
+              {"chars": 198, "ms": 7},
+              {"chars": 248, "ms": 8},
+              {"chars": 298, "ms": 10},
+              {"chars": 348, "ms": 7},
+              {"chars": 398, "ms": 6},
+              {"chars": 448, "ms": 4},
+              {"chars": 499, "ms": 11},
+              {"chars": 550, "ms": 5},
+              {"chars": 601, "ms": 5},
+              {"chars": 652, "ms": 5},
+              {"chars": 703, "ms": 3},
+              {"chars": 754, "ms": 5},
+              {"chars": 805, "ms": 4},
+              {"chars": 856, "ms": 3},
+              {"chars": 907, "ms": 3},
+              {"chars": 958, "ms": 2},
+              {"chars": 1009, "ms": 4},
+              {"chars": 1060, "ms": 3},
+              {"chars": 1111, "ms": 2},
+              {"chars": 1162, "ms": 2},
+              {"chars": 1213, "ms": 3},
+              {"chars": 1264, "ms": 2},
+              {"chars": 1315, "ms": 3},
+              {"chars": 1366, "ms": 6},
+              {"chars": 1417, "ms": 3},
+              {"chars": 1468, "ms": 3},
+              {"chars": 1519, "ms": 2},
+              {"chars": 1570, "ms": 3},
+              {"chars": 1621, "ms": 4},
+              {"chars": 1672, "ms": 3},
+              {"chars": 1723, "ms": 4},
+              {"chars": 1774, "ms": 6},
+              {"chars": 1825, "ms": 3},
+              {"chars": 1876, "ms": 4},
+              {"chars": 1927, "ms": 3},
+              {"chars": 1978, "ms": 2},
+              {"chars": 2029, "ms": 5},
+              {"chars": 2080, "ms": 6},
+              {"chars": 2131, "ms": 3},
+              {"chars": 2182, "ms": 4},
+              {"chars": 2233, "ms": 4},
+              {"chars": 2284, "ms": 4},
+              {"chars": 2335, "ms": 3},
+              {"chars": 2386, "ms": 5},
+              {"chars": 2437, "ms": 2},
+              {"chars": 2488, "ms": 3},
+              {"chars": 2539, "ms": 4},
+              {"chars": 2590, "ms": 3},
+              {"chars": 2641, "ms": 4},
+              {"chars": 2692, "ms": 4},
+              {"chars": 2743, "ms": 3},
+              {"chars": 2794, "ms": 5},
+              {"chars": 2845, "ms": 2},
+              {"chars": 2896, "ms": 4},
+              {"chars": 2947, "ms": 4},
+              {"chars": 2998, "ms": 3},
+              {"chars": 3049, "ms": 2},
+              {"chars": 3100, "ms": 6},
+              {"chars": 3151, "ms": 2},
+              {"chars": 3202, "ms": 27},
+              {"chars": 3253, "ms": 4},
+              {"chars": 3304, "ms": 3},
+              {"chars": 3355, "ms": 3},
+              {"chars": 3406, "ms": 4},
+              {"chars": 3457, "ms": 5},
+              {"chars": 3508, "ms": 6},
+              {"chars": 3559, "ms": 4},
+              {"chars": 3610, "ms": 6},
+              {"chars": 3661, "ms": 5}
+            ],
+            "gaps": [48,57,30,35,42,43,27,46,53,19,25,32,32,33,34,33,34,33,33,33,36,31,33,34,35,31,34,33,33,34,33,33,34,33,33,34,33,33,33,34,33,35,32,33,33,34,33,34,33,42,25,33,33,37,30,33,34,38,28,34,33,36,31,33,33,35,32,33,33,34,33,34,33,33,34,33,33,34,33,35,31,34,34,33,33,33,34,33,33,34,33,33],
+            "updates": 71,
+            "work": 322,
+            "perUpdate": 4.54,
+            "p95Update": 10,
+            "p95Gap": 43,
+            "maxGap": 57,
+            "above50": 2,
+            "tail": 3661,
+            "frames": 92
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 72,
+            "prompt": 5653,
+            "chars": 3661,
+            "prepare": 138,
+            "first": 44,
+            "total": 3467,
+            "finalMs": 33,
+            "parts": [
+              {"chars": 98, "ms": 4},
+              {"chars": 148, "ms": 5},
+              {"chars": 198, "ms": 5},
+              {"chars": 248, "ms": 5},
+              {"chars": 298, "ms": 2},
+              {"chars": 348, "ms": 3},
+              {"chars": 398, "ms": 2},
+              {"chars": 448, "ms": 3},
+              {"chars": 499, "ms": 5},
+              {"chars": 550, "ms": 5},
+              {"chars": 601, "ms": 3},
+              {"chars": 652, "ms": 2},
+              {"chars": 703, "ms": 3},
+              {"chars": 754, "ms": 2},
+              {"chars": 805, "ms": 4},
+              {"chars": 856, "ms": 6},
+              {"chars": 907, "ms": 10},
+              {"chars": 958, "ms": 4},
+              {"chars": 1009, "ms": 6},
+              {"chars": 1060, "ms": 3},
+              {"chars": 1111, "ms": 2},
+              {"chars": 1162, "ms": 5},
+              {"chars": 1213, "ms": 5},
+              {"chars": 1264, "ms": 6},
+              {"chars": 1315, "ms": 4},
+              {"chars": 1366, "ms": 5},
+              {"chars": 1417, "ms": 2},
+              {"chars": 1468, "ms": 4},
+              {"chars": 1519, "ms": 5},
+              {"chars": 1570, "ms": 3},
+              {"chars": 1621, "ms": 5},
+              {"chars": 1672, "ms": 3},
+              {"chars": 1723, "ms": 3},
+              {"chars": 1774, "ms": 4},
+              {"chars": 1825, "ms": 8},
+              {"chars": 1876, "ms": 4},
+              {"chars": 1927, "ms": 3},
+              {"chars": 1978, "ms": 2},
+              {"chars": 2029, "ms": 5},
+              {"chars": 2080, "ms": 2},
+              {"chars": 2131, "ms": 2},
+              {"chars": 2182, "ms": 3},
+              {"chars": 2233, "ms": 3},
+              {"chars": 2284, "ms": 3},
+              {"chars": 2335, "ms": 5},
+              {"chars": 2386, "ms": 6},
+              {"chars": 2437, "ms": 5},
+              {"chars": 2488, "ms": 5},
+              {"chars": 2539, "ms": 3},
+              {"chars": 2590, "ms": 5},
+              {"chars": 2641, "ms": 2},
+              {"chars": 2692, "ms": 6},
+              {"chars": 2743, "ms": 5},
+              {"chars": 2794, "ms": 4},
+              {"chars": 2845, "ms": 4},
+              {"chars": 2896, "ms": 4},
+              {"chars": 2947, "ms": 6},
+              {"chars": 2998, "ms": 3},
+              {"chars": 3049, "ms": 2},
+              {"chars": 3100, "ms": 4},
+              {"chars": 3151, "ms": 3},
+              {"chars": 3202, "ms": 6},
+              {"chars": 3253, "ms": 3},
+              {"chars": 3304, "ms": 2},
+              {"chars": 3355, "ms": 3},
+              {"chars": 3406, "ms": 3},
+              {"chars": 3457, "ms": 3},
+              {"chars": 3508, "ms": 5},
+              {"chars": 3559, "ms": 4},
+              {"chars": 3610, "ms": 4},
+              {"chars": 3661, "ms": 3}
+            ],
+            "gaps": [32,59,25,27,27,33,34,33,33,34,33,37,31,32,33,33,34,42,26,32,60,13,27,33,34,33,33,33,34,33,34,33,34,33,33,33,39,28,33,34,37,29,34,33,39,28,33,33,33,34,33,33,34,33,34,33,33,34,33,33,34,33,33,34,33,33,34,33,33,52,15,34,37,30,32,34,36,30,34,33,36,30,34,33,34,33,36,45,35,46,18,22,31,35],
+            "updates": 71,
+            "work": 281,
+            "perUpdate": 3.96,
+            "p95Update": 6,
+            "p95Gap": 45,
+            "maxGap": 60,
+            "above50": 3,
+            "tail": 3661,
+            "frames": 94
+          }
+        ],
+        "stream-short": [
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 72,
+            "first": 5,
+            "total": 1335,
+            "finalMs": 27,
+            "parts": [
+              {"chars": 30, "ms": 5},
+              {"chars": 62, "ms": 5},
+              {"chars": 94, "ms": 4},
+              {"chars": 126, "ms": 8},
+              {"chars": 158, "ms": 3},
+              {"chars": 190, "ms": 6},
+              {"chars": 222, "ms": 3},
+              {"chars": 254, "ms": 8},
+              {"chars": 286, "ms": 3},
+              {"chars": 319, "ms": 5},
+              {"chars": 352, "ms": 13},
+              {"chars": 385, "ms": 7},
+              {"chars": 418, "ms": 6},
+              {"chars": 451, "ms": 7},
+              {"chars": 484, "ms": 9},
+              {"chars": 517, "ms": 10},
+              {"chars": 550, "ms": 7},
+              {"chars": 583, "ms": 3},
+              {"chars": 616, "ms": 6},
+              {"chars": 649, "ms": 6},
+              {"chars": 682, "ms": 6},
+              {"chars": 715, "ms": 5},
+              {"chars": 748, "ms": 7},
+              {"chars": 781, "ms": 7}
+            ],
+            "gaps": [71,75,86,63,54,95,73,88,120,50,59,69,73],
+            "updates": 24,
+            "work": 149,
+            "perUpdate": 6.21,
+            "p95Update": 10,
+            "p95Gap": 120,
+            "maxGap": 120,
+            "above50": 12,
+            "tail": 781,
+            "frames": 13
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 79,
+            "first": 6,
+            "total": 1262,
+            "finalMs": 26,
+            "parts": [
+              {"chars": 30, "ms": 5},
+              {"chars": 62, "ms": 3},
+              {"chars": 94, "ms": 4},
+              {"chars": 126, "ms": 5},
+              {"chars": 158, "ms": 6},
+              {"chars": 190, "ms": 7},
+              {"chars": 222, "ms": 7},
+              {"chars": 254, "ms": 7},
+              {"chars": 286, "ms": 7},
+              {"chars": 319, "ms": 6},
+              {"chars": 352, "ms": 6},
+              {"chars": 385, "ms": 10},
+              {"chars": 418, "ms": 3},
+              {"chars": 451, "ms": 6},
+              {"chars": 484, "ms": 11},
+              {"chars": 517, "ms": 6},
+              {"chars": 550, "ms": 11},
+              {"chars": 583, "ms": 6},
+              {"chars": 616, "ms": 6},
+              {"chars": 649, "ms": 8},
+              {"chars": 682, "ms": 9},
+              {"chars": 715, "ms": 9},
+              {"chars": 748, "ms": 6},
+              {"chars": 781, "ms": 11}
+            ],
+            "gaps": [84,44,110,66,73,107,81,85,96,90,83,46],
+            "updates": 24,
+            "work": 165,
+            "perUpdate": 6.88,
+            "p95Update": 11,
+            "p95Gap": 110,
+            "maxGap": 110,
+            "above50": 10,
+            "tail": 781,
+            "frames": 12
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 50,
+            "first": 6,
+            "total": 1274,
+            "finalMs": 22,
+            "parts": [
+              {"chars": 30, "ms": 5},
+              {"chars": 62, "ms": 3},
+              {"chars": 94, "ms": 8},
+              {"chars": 126, "ms": 26},
+              {"chars": 190, "ms": 3},
+              {"chars": 222, "ms": 4},
+              {"chars": 254, "ms": 4},
+              {"chars": 286, "ms": 7},
+              {"chars": 319, "ms": 7},
+              {"chars": 352, "ms": 6},
+              {"chars": 385, "ms": 10},
+              {"chars": 418, "ms": 6},
+              {"chars": 451, "ms": 8},
+              {"chars": 484, "ms": 6},
+              {"chars": 517, "ms": 5},
+              {"chars": 550, "ms": 6},
+              {"chars": 583, "ms": 6},
+              {"chars": 616, "ms": 3},
+              {"chars": 649, "ms": 7},
+              {"chars": 682, "ms": 11},
+              {"chars": 715, "ms": 5},
+              {"chars": 748, "ms": 6},
+              {"chars": 781, "ms": 7}
+            ],
+            "gaps": [60,38,54,44,3,33,42,48,45,52,50,76,97,68,67,64,72,51,68],
+            "updates": 23,
+            "work": 159,
+            "perUpdate": 6.91,
+            "p95Update": 11,
+            "p95Gap": 97,
+            "maxGap": 97,
+            "above50": 11,
+            "tail": 781,
+            "frames": 19
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 104,
+            "first": 45,
+            "total": 1315,
+            "finalMs": 18,
+            "parts": [
+              {"chars": 62, "ms": 4},
+              {"chars": 94, "ms": 5},
+              {"chars": 126, "ms": 3},
+              {"chars": 158, "ms": 9},
+              {"chars": 190, "ms": 12},
+              {"chars": 222, "ms": 10},
+              {"chars": 254, "ms": 7},
+              {"chars": 286, "ms": 9},
+              {"chars": 319, "ms": 7},
+              {"chars": 352, "ms": 7},
+              {"chars": 385, "ms": 6},
+              {"chars": 418, "ms": 9},
+              {"chars": 451, "ms": 5},
+              {"chars": 484, "ms": 6},
+              {"chars": 517, "ms": 5},
+              {"chars": 550, "ms": 3},
+              {"chars": 583, "ms": 3},
+              {"chars": 616, "ms": 4},
+              {"chars": 649, "ms": 7},
+              {"chars": 682, "ms": 8},
+              {"chars": 715, "ms": 8},
+              {"chars": 748, "ms": 7},
+              {"chars": 781, "ms": 10}
+            ],
+            "gaps": [58,49,68,89,66,89,125,94,45,74,54,63,65,55],
+            "updates": 23,
+            "work": 154,
+            "perUpdate": 6.7,
+            "p95Update": 10,
+            "p95Gap": 125,
+            "maxGap": 125,
+            "above50": 12,
+            "tail": 781,
+            "frames": 14
+          },
+          {
+            "frameIntervalsRecorded": true,
+            "chunks": 24,
+            "prompt": 14,
+            "chars": 781,
+            "prepare": 71,
+            "first": 48,
+            "total": 1367,
+            "finalMs": 33,
+            "parts": [
+              {"chars": 62, "ms": 8},
+              {"chars": 94, "ms": 6},
+              {"chars": 126, "ms": 4},
+              {"chars": 158, "ms": 7},
+              {"chars": 190, "ms": 4},
+              {"chars": 222, "ms": 8},
+              {"chars": 254, "ms": 5},
+              {"chars": 286, "ms": 5},
+              {"chars": 319, "ms": 5},
+              {"chars": 352, "ms": 9},
+              {"chars": 385, "ms": 3},
+              {"chars": 418, "ms": 5},
+              {"chars": 451, "ms": 5},
+              {"chars": 484, "ms": 7},
+              {"chars": 517, "ms": 2},
+              {"chars": 550, "ms": 6},
+              {"chars": 583, "ms": 5},
+              {"chars": 616, "ms": 9},
+              {"chars": 649, "ms": 6},
+              {"chars": 682, "ms": 6},
+              {"chars": 715, "ms": 6},
+              {"chars": 748, "ms": 4},
+              {"chars": 781, "ms": 5}
+            ],
+            "gaps": [67,36,44,60,85,60,69,64,51,54,52,45,63,39,33,21,49,38,33,20,15],
+            "updates": 23,
+            "work": 130,
+            "perUpdate": 5.65,
+            "p95Update": 9,
+            "p95Gap": 69,
+            "maxGap": 85,
+            "above50": 10,
+            "tail": 781,
+            "frames": 21
+          }
+        ],
+        "panels": [
+          {
+            "active": 3,
+            "registered": 12,
+            "lastReady": 189,
+            "returnMs": 66
+          },
+          {
+            "active": 3,
+            "registered": 12,
+            "lastReady": 50,
+            "returnMs": 82
+          },
+          {
+            "active": 3,
+            "registered": 12,
+            "lastReady": 73,
+            "returnMs": 78
+          },
+          {
+            "active": 3,
+            "registered": 12,
+            "lastReady": 60,
+            "returnMs": 84
+          },
+          {
+            "active": 3,
+            "registered": 12,
+            "lastReady": 78,
+            "returnMs": 67
+          }
+        ],
+        "swipe": [
+          {
+            "first": 17,
+            "back": 19
+          },
+          {
+            "first": 13,
+            "back": 39
+          },
+          {
+            "first": 14,
+            "back": 15
+          },
+          {
+            "first": 10,
+            "back": 18
+          },
+          {
+            "first": 10,
+            "back": 16
+          }
+        ],
+        "characters": [
+          {
+            "dom": 44,
+            "frame": 63,
+            "done": 152,
+            "refresh": 4
+          },
+          {
+            "dom": 76,
+            "frame": 94,
+            "done": 198,
+            "refresh": 3
+          },
+          {
+            "dom": 37,
+            "frame": 54,
+            "done": 132,
+            "refresh": 2
+          },
+          {
+            "dom": 59,
+            "frame": 76,
+            "done": 169,
+            "refresh": 3
+          },
+          {
+            "dom": 75,
+            "frame": 100,
+            "done": 185,
+            "refresh": 5
+          },
+          {
+            "dom": 51,
+            "frame": 72,
+            "done": 202,
+            "refresh": 4
+          },
+          {
+            "dom": 66,
+            "frame": 84,
+            "done": 196,
+            "refresh": 19
+          }
+        ]
+      },
+      "tests": {
+        "savedAndReloaded": true,
+        "alternate": 73,
+        "first": 508,
+        "streamTextEqual": true,
+        "appReady": true,
+        "visibilityChecks": 44
+      },
+      "host": {
+        "profile": "auto",
+        "chatVirtualization": false,
+        "stored": "auto",
+        "runtime": "mobile-safe"
+      },
+      "config": {
+        "trials": 7,
+        "streams": 5,
+        "extras": 5
+      },
+      "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+      "appInput": "a05f7367c2f18ae11515ff3cc539f515b3f6ba74",
+      "probe": "07ef0761119b8a968031a41e086af7429f250634",
+      "step": "done"
+    }
+  ]
+}
