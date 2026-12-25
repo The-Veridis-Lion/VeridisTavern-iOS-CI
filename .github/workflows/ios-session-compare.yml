@@ -1,0 +1,53 @@
+name: iOS session comparison
+on:
+  push:
+    branches: ['release/vt-ios-1.0.0']
+    paths: ['bench-m2/ci-ios/sessions/**', '.github/workflows/ios-session-compare.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sessions:
+    runs-on: macos-26
+    timeout-minutes: 21
+    env:
+      ST_SHA: 82b64a45c34facbc98ff4b9f33c067d3ccab6a17
+      VT_SOURCE_SHA: a05f7367c2f18ae11515ff3cc539f515b3f6ba74
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            bench-m2/ci-ios
+      - uses: actions/checkout@v7
+        with:
+          repository: SillyTavern/SillyTavern
+          ref: 82b64a45c34facbc98ff4b9f33c067d3ccab6a17
+          path: stock
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install locked official dependencies without third-party extensions
+        run: |
+          test "$(git -C stock rev-parse HEAD)" = "$ST_SHA"
+          cd stock
+          npm ci --omit=dev --no-audit --no-fund
+          git diff --exit-code -- public/script.js src package.json package-lock.json
+      - name: Reuse simulator client built alongside the tested IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh run view 51829628862 --json headSha --jq .headSha)" = "$VT_SOURCE_SHA"
+          gh run download 51829628862 -n VT-1.0.0-Simulator -D "$RUNNER_TEMP/build"
+          mkdir -p "$RUNNER_TEMP/client"
+          ditto -x -k "$RUNNER_TEMP/build/VT-1.0.0-Simulator.zip" "$RUNNER_TEMP/client"
+      - name: Replay identical synthetic sessions in foreground on one iPhone
+        run: bash bench-m2/ci-ios/sessions/run.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-session-evidence
+          path: evidence
+          if-no-files-found: warn
+          retention-days: 14
