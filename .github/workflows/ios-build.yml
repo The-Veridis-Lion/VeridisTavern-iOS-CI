@@ -1,5 +1,5 @@
 name: VeridisTavern iPhone and simulator
-run-name: VeridisTavern 1.0.0 · build and verify
+run-name: VeridisTavern 1.0.1 · build and verify
 on:
   workflow_dispatch:
     inputs:
@@ -34,21 +34,21 @@ jobs:
           ref: 039a278448df37ac18f23d7015c06213bc6fcb36
           path: tt
           persist-credentials: false
-      - name: Verify source and apply the three public patches
+      - name: Verify source and apply the verified patch stack
         run: |
           set -euo pipefail
           test "$(git -C tt rev-parse HEAD)" = 039a278448df37ac18f23d7015c06213bc6fcb36
-          shasum -a 256 -c patches/VT-1.0.0.sha256
-          for name in After VTIcons VT-1.0.0; do
+          shasum -a 256 -c patches/VT-1.0.1.sha256
+          for name in After VTIcons VT-1.0.0 VT-1.0.1; do
             git -C tt apply --index "$GITHUB_WORKSPACE/patches/$name.patch"
           done
-          test "$(git -C tt write-tree)" = 06b9b417d73bc44088c31fc7685d0e05b25cd786
-          echo 'TAURITAVERN_BUILD_BRANCH=veridis/ios-1.0.0' >> "$GITHUB_ENV"
+          test "$(git -C tt write-tree)" = 3a8f17bc06894ce1f3eff05b6a3874c9b3d3c4c2
+          echo 'TAURITAVERN_BUILD_BRANCH=veridis/ios-1.0.1' >> "$GITHUB_ENV"
           echo "TAURITAVERN_BUILD_REVISION=${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node tt/scripts/ci/verify-release-version.mjs v1.0.0
+      - run: node tt/scripts/ci/verify-release-version.mjs v1.0.1
       - run: npm install --global pnpm@11.22.0
       - uses: dtolnay/rust-toolchain@stable
       - name: Build from verified source
@@ -56,7 +56,7 @@ jobs:
         run: bash bench-m2/ci-ios/build.sh "$GITHUB_WORKSPACE/tt" "$RUNNER_TEMP/m2-build"
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.target == 'After' && 'VeridisTavern-1.0.0-iPhone' || 'VT-1.0.0-Simulator' }}
+          name: ${{ matrix.target == 'After' && 'VeridisTavern-1.0.1-iPhone' || 'VT-1.0.1-Simulator' }}
           path: ${{ steps.app.outputs.ipa }}
           if-no-files-found: error
           compression-level: 0
@@ -65,6 +65,8 @@ jobs:
     needs: build
     runs-on: macos-26
     timeout-minutes: 14
+    env:
+      VT_READ_SAVE: '1'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,17 +75,98 @@ jobs:
             bench-m2/ci-ios
       - uses: actions/download-artifact@v5
         with:
-          name: VT-1.0.0-Simulator
+          name: VT-1.0.1-Simulator
           path: sim
       - name: Launch a clean iPhone simulation, verify content, save and reopen
         run: |
           mkdir -p "$RUNNER_TEMP/client" evidence
-          ditto -x -k sim/VT-1.0.0-Simulator.zip "$RUNNER_TEMP/client"
+          ditto -x -k sim/VT-1.0.1-Simulator.zip "$RUNNER_TEMP/client"
           bash bench-m2/ci-ios/first-chat/smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: VT-1.0.0-test
+          name: VT-1.0.1-test
+          path: evidence
+          if-no-files-found: error
+          retention-days: 14
+  sessions:
+    name: Verify VT chat and streaming on a fresh iPhone
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 18
+    env:
+      VT_SOURCE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            bench-m2/ci-ios
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v5
+        with:
+          name: VT-1.0.1-Simulator
+          path: sim
+      - name: Install and exercise the simulator app from this build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/client" evidence
+          ditto -x -k sim/VT-1.0.1-Simulator.zip "$RUNNER_TEMP/client"
+          app="$RUNNER_TEMP/client/TauriTavern.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.veridistavern.client
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = 1.0.1
+          test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneSimulator
+          if [[ -d /Applications/Xcode_26.3.app ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          fi
+          xcodebuild -version
+          VT_RUNTIME=$(xcrun simctl list runtimes -j | python3 -c '
+          import json,sys
+          choices = [r for r in json.load(sys.stdin)["runtimes"] if ".iOS-" in r["identifier"] and r["isAvailable"]]
+          print(max(choices, key=lambda r:tuple(map(int,r["version"].split("."))))["identifier"])
+          ')
+          export VT_RUNTIME
+          echo "Runtime $VT_RUNTIME"
+          SESSION_DEVICE=$(xcrun simctl create VTChat com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$VT_RUNTIME")
+          export SESSION_DEVICE
+          trap 'bash bench-m2/ci-ios/sessions/run.sh finish' EXIT
+          xcrun simctl boot "$SESSION_DEVICE"
+          xcrun simctl bootstatus "$SESSION_DEVICE" -b
+          xcrun simctl install "$SESSION_DEVICE" "$app"
+          bash bench-m2/ci-ios/sessions/run.sh vt
+      - name: Verify all session checks and the 90 measured rounds
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const data = require('./evidence/vt.json');
+          assert.equal(data.side, 'vt');
+          assert.equal(data.appInput, process.env.GITHUB_SHA);
+          assert.equal(data.probe, process.env.GITHUB_SHA);
+          assert.equal(data.step, 'done');
+          assert.equal(data.thirdParty, 0);
+          const checks = data.tests;
+          assert.ok(checks.appReady && checks.savedAndReloaded && checks.streamTextEqual);
+          assert.equal(checks.alternate, 73);
+          assert.equal(checks.first, 508);
+          assert.ok(checks.visibilityChecks > 0);
+          for (const [key, value] of Object.entries(checks)) {
+            if (key.endsWith('Error')) assert.fail(key + ' ' + value);
+          }
+          const chats = ['switch-rich','reload-rich','render-rich','switch-plain','reload-plain',
+            'render-plain','switch-long','reload-long','persist','characters'];
+          const extras = ['stream-long','stream-short','panels','swipe'];
+          for (const name of [...chats, ...extras]) {
+            assert.equal(data.measures[name]?.length, chats.includes(name) ? 7 : 5, name);
+          }
+          console.log(data.runtime, data.viewport, checks);
+          NODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: VT-1.0.1-sessions
           path: evidence
           if-no-files-found: warn
           retention-days: 14
