@@ -21,7 +21,13 @@ await until(()=>js('('+function(){
         wizard.closest('dialog').querySelector('.popup-button-ok')?.click();
         return false;
     }
-    return !!window.SillyTavern?.getContext?.() && !document.getElementById('loader');
+    if (!window.SillyTavern?.getContext?.()) return false;
+    if (!window._timelineWatching) {
+        window._timelineWatching=true;
+        const {eventSource,event_types}=window.SillyTavern.getContext();
+        eventSource.on(event_types.APP_READY,()=>{window._timelineReady=true;});
+    }
+    return !!window._timelineReady && !document.getElementById('loader');
 }.toString()+')()'),120);
 await sleep(1800);
 const html=fs.readFileSync('bench.html','utf8');
