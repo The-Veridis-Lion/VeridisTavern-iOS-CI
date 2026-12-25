@@ -30,7 +30,11 @@ fi
 xcodebuild -version
 
 cd "$checkout"
-rustup target add aarch64-apple-ios
+if [[ "$VT_TARGET" == Simulator ]]; then
+    rustup target add aarch64-apple-ios-sim
+else
+    rustup target add aarch64-apple-ios
+fi
 pnpm install --frozen-lockfile
 export TAURITAVERN_IOS_POLICY_PROFILE=full
 unset TAURITAVERN_SKIP_WEB_BUILD
@@ -42,8 +46,13 @@ sed -i '' 's/com\.tauritavern\.client/com.veridistavern.client/g' \
 bg="$apple/../../src/platform/generation_background.rs"
 sed -i '' 's/"com\.tauritavern\.client\.ai-generation"/"com.veridistavern.client.ai-generation"/' "$bg"
 grep -Fq '"com.veridistavern.client.ai-generation"' "$bg"
-node scripts/tauri-app.mjs --prepare-frontend ios build --ci \
-    --target aarch64 --no-sign -- --locked
+if [[ "$VT_TARGET" == Simulator ]]; then
+    node scripts/tauri-app.mjs --prepare-frontend ios build --ci --debug \
+        --target aarch64-sim --no-sign --features devtools-pilot -- --locked
+else
+    node scripts/tauri-app.mjs --prepare-frontend ios build --ci \
+        --target aarch64 --no-sign -- --locked
+fi
 
 app="$(find "$apple/build" -type d -name 'TauriTavern.app' -print -quit)"
 if [[ -z "$app" ]]; then
@@ -59,12 +68,29 @@ info="$bundle/Info.plist"
 plutil -replace CFBundleDisplayName -string VeridisTavern "$info"
 plutil -replace CFBundleName -string VeridisTavern "$info"
 test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.veridistavern.client
+python3 - "$info" <<'PY'
+import sys,plistlib
+info=plistlib.load(open(sys.argv[1],"rb"))
+for k in ["CFBundleIcons","CFBundleIcons~ipad"]:
+    if k not in info and k.endswith("ipad"): continue
+    icons=info[k]
+    print(k, icons)
+    assert icons["CFBundlePrimaryIcon"]["CFBundleIconName"]=="RosePath"
+    assert set(icons["CFBundleAlternateIcons"])==set("ForestPath DuskPath ForestCurtain DuskCurtain RoseCurtain".split())
+PY
+if [[ "$VT_TARGET" == Simulator ]]; then
+    test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneSimulator
+    archive="$output/VT-Icons-Simulator.zip"
+    ditto -c -k --keepParent "$bundle" "$archive"
+    printf 'ipa=%s\n' "$archive" >> "$GITHUB_OUTPUT"
+    exit 0
+fi
 test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$info")" = iPhoneOS
 test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw "$info")" = 'com.veridistavern.client.ai-generation.*'
 executable="$(plutil -extract CFBundleExecutable raw "$info")"
 test "$(xcrun lipo -archs "$bundle/$executable")" = arm64
 xcrun vtool -show-build "$bundle/$executable"
-ipa="$output/VeridisTavern-G3-VT-Live-iPhone.ipa"
+ipa="$output/VeridisTavern-G3-VT-Live-Icons-iPhone.ipa"
 (cd "$output" && /usr/bin/zip -qry "$ipa" Payload)
 shasum -a 256 "$ipa"
 printf 'ipa=%s\n' "$ipa" >> "$GITHUB_OUTPUT"

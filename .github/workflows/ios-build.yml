@@ -1,12 +1,12 @@
 name: iPhone IPA build
-run-name: ${{ inputs.variant || 'After' }} iPhone IPA build
+run-name: VT icons · ${{ inputs.variant }} build
 on:
   workflow_dispatch:
     inputs:
       variant:
         description: Product patch to build on the pinned upstream checkout
         type: choice
-        options: [After]
+        options: [After, Simulator]
         default: After
 permissions:
   contents: read
@@ -18,7 +18,8 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       CARGO_INCREMENTAL: 0
-      VT_IOS_BUILD_VARIANT: ${{ inputs.variant || 'After' }}
+      VT_IOS_BUILD_VARIANT: After
+      VT_TARGET: ${{ inputs.variant }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -49,6 +50,7 @@ jobs:
           [[ "$sha" =~ ^[a-f0-9]{64}$ && "$manifest_path" == "$patch" ]]
           printf '%s  %s\n' "$sha" "$patch" | shasum -a 256 -c -
           git -C tt apply "$GITHUB_WORKSPACE/$patch"
+          git -C tt apply "$GITHUB_WORKSPACE/patches/VTIcons.patch"
           printf 'TAURITAVERN_BUILD_BRANCH=%s\nTAURITAVERN_BUILD_REVISION=%s\n' \
             "$branch" "${revision:-after-${sha:0:9}}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
@@ -56,12 +58,12 @@ jobs:
           node-version: 24
       - run: npm install --global pnpm@11.22.0
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build arm64 for iPhone
+      - name: Build VT with the icon catalog
         id: app
         run: bash bench-m2/ci-ios/build.sh "$GITHUB_WORKSPACE/tt" "$RUNNER_TEMP/m2-build"
       - uses: actions/upload-artifact@v7
         with:
-          name: VeridisTavern-iPhone
+          name: VT-Icons-${{ inputs.variant }}
           path: ${{ steps.app.outputs.ipa }}
           if-no-files-found: error
           compression-level: 0
