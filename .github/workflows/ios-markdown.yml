@@ -1,5 +1,5 @@
 name: iOS icon verification
-run-name: VT icon selection and relaunch
+run-name: VT icon selection · ${{ inputs.runtime }}
 on:
   workflow_dispatch:
     inputs:
@@ -7,6 +7,10 @@ on:
         description: VT simulator build run or "settings" to run the picker test
         type: string
         required: true
+      runtime:
+        type: choice
+        options: [iOS27, iOS26]
+        default: iOS27
 permissions:
   actions: read
   contents: read
@@ -40,10 +44,11 @@ jobs:
           pnpm exec rstest run --browser.name webkit src/scripts/tauri/setting/settings-app/SettingsApp.test.tsx
   check:
     if: inputs.build != 'settings'
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runtime == 'iOS26' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: ${{ inputs.runtime == 'iOS26' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      IOS_RUNTIME: ${{ inputs.runtime }}
     steps:
       - uses: actions/checkout@v7
         with:
