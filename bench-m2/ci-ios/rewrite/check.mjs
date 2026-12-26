@@ -138,8 +138,8 @@ async function launch(version,avatar,cycle) {
     const socket=fs.mkdtempSync('/tmp/rewrite.');
     const js=script=>callPilot(join(socket,'tauri-pilot-'+app+'.sock'),'eval',{window:'main',script});
     execFileSync('xcrun',['simctl','launch',id,app],{env:{...process.env,SIMCTL_CHILD_XDG_RUNTIME_DIR:socket}});
+    let state=null,previous='',lastError='';
     try {
-        let state=null,previous='',lastError='';
         for(let i=0;i<440;i++){
             try{
                 const script='(()=>{('+installObserver.toString()+')();if(!window.rewriteJob){window.rewriteJob={};('+
@@ -174,6 +174,7 @@ for(const [block,version] of plan.entries()){
     const {avatar}=await launch(null,null,0);
     const container=sim('get_app_container',id,app,'data');
     const paths=fs.readdirSync(container,{recursive:true}).filter(name=>name==='data/default-user'||name.endsWith('/data/default-user'));
+    console.log('Synthetic profile paths:',paths);
     assert.equal(paths.length,1,'expected a single fresh data/default-user');
     const user=join(container,paths[0]);
     const zip=join(import.meta.dirname,'Veridis-Rewrite-VT-'+version+'-import.zip');
